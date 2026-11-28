@@ -3,6 +3,19 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.14 - Receipts with damaged details still open
+
+A small fix to the receipt screen. Install it over 0.3.13 as usual: your data stays, and
+household sync keeps working between 0.3.13 and 0.3.14.
+
+### Fixed
+
+- **A receipt with damaged saved details opens.** If some of a receipt's saved details could
+  not be read (after a failed update, for example, or from an older version), the receipt
+  screen said the receipt was not there, though it was still in the list. It now opens with its
+  shop, total and items, leaves out only what could not be read (payments or the VAT
+  breakdown), and says so with the receipt's other warnings.
+
 ## 0.3.13 - Scan a receipt again after it failed to save
 
 A small fix to the scanner. Install it over 0.3.12 as usual: your data stays, and household
