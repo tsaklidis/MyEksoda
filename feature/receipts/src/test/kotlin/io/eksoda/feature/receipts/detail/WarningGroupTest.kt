@@ -12,6 +12,15 @@ import org.junit.Test
 
 class WarningGroupTest {
     @Test
+    fun `stored details that could not be read say so, and are not an amount check`() {
+        // core:data StoredReceiptData.UNREADABLE.
+        val group = groupWarnings(listOf(ReceiptWarning("stored_data_unreadable", null))).single()
+        assertThat(group).isEqualTo(
+            WarningGroup(R.string.warning_stored_data, emptyList(), amountCheck = false),
+        )
+    }
+
+    @Test
     fun `warnings that read the same are one entry naming their lines in receipt order`() {
         val groups = groupWarnings(
             listOf(

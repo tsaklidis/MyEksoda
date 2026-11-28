@@ -21,7 +21,6 @@ import io.eksoda.core.model.ImportJob
 import io.eksoda.core.model.ImportOutcome
 import io.eksoda.core.model.ImportStatus
 import io.eksoda.core.model.ImportSubmission
-import io.eksoda.core.model.IssueTime
 import io.eksoda.core.model.LineType
 import io.eksoda.core.model.MatchStatus
 import io.eksoda.core.model.Merchant
@@ -31,10 +30,7 @@ import io.eksoda.core.model.Receipt
 import io.eksoda.core.model.ReceiptDetail
 import io.eksoda.core.model.ReceiptFilter
 import io.eksoda.core.model.ReceiptItem
-import io.eksoda.core.model.ReceiptPayment
-import io.eksoda.core.model.ReceiptWarning
 import io.eksoda.core.model.Store
-import io.eksoda.core.model.VatAmount
 import io.eksoda.engine.ReceiptException
 import io.eksoda.engine.sync.SyncSchema
 import kotlinx.coroutines.CoroutineDispatcher
@@ -42,16 +38,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -219,24 +205,18 @@ class ReceiptRepositoryImpl @Inject constructor(
         fromOtherPhone = fromOtherPhone,
     )
 
+    /** The stored JSON is read part by part: damage leaves a part out and says so. */
     private fun ReceiptRow.toDetail(items: List<ReceiptItemRow>, zone: ZoneId): ReceiptDetail {
-        val source = json.parseToJsonElement(receipt.sourceData).jsonObject
-        val coverage = source["coverage"] as? JsonObject
         val currency = receipt.currency
+        val stored = StoredReceiptData(receipt.sourceData, receipt.validationWarnings, currency)
         return ReceiptDetail(
             receipt = toModel(zone),
-            issueTime = issueTime(coverage?.get("issue_time")?.jsonPrimitive?.contentOrNull),
-            hasLineItems = coverage?.get("line_items")?.jsonPrimitive?.booleanOrNull != false,
+            issueTime = stored.issueTime,
+            hasLineItems = stored.hasLineItems,
             items = items.map { it.toModel(currency) },
-            payments = (source["payments"] as? JsonArray).orEmpty().map {
-                payment(it.jsonObject, currency)
-            },
-            vatBreakdown = (source["vat_breakdown"] as? JsonArray).orEmpty().map {
-                vatAmount(it.jsonObject, currency)
-            },
-            warnings = json.parseToJsonElement(receipt.validationWarnings).jsonArray.map {
-                warning(it.jsonObject)
-            },
+            payments = stored.payments,
+            vatBreakdown = stored.vatBreakdown,
+            warnings = stored.warnings,
             userNote = receipt.userNote,
             documentNumber = receipt.documentNumber,
             documentTypeCode = receipt.documentTypeCode,
@@ -297,36 +277,8 @@ class ReceiptRepositoryImpl @Inject constructor(
         const val MAX_NOTE_LENGTH = 2000
         const val STATUS_CANCELLED = "cancelled"
         const val DEFAULT_CURRENCY = "EUR"
-        val json = Json { ignoreUnknownKeys = true }
     }
 }
 
 private fun money(minor: Long, currency: String) =
     Money(Fixed.toDecimal(minor, Fixed.MINOR), currency)
-
-private fun decimal(json: JsonObject, key: String): BigDecimal? =
-    json[key]?.jsonPrimitive?.contentOrNull?.let(::BigDecimal)
-
-private fun issueTime(code: String?): IssueTime = when (code) {
-    "approximate" -> IssueTime.APPROXIMATE
-    "date_only" -> IssueTime.DATE_ONLY
-    else -> IssueTime.EXACT
-}
-
-private fun payment(payment: JsonObject, currency: String) = ReceiptPayment(
-    amount = Money(decimal(payment, "amount") ?: BigDecimal.ZERO, currency),
-    method = PaymentMethod.fromCode(payment["method"]?.jsonPrimitive?.contentOrNull),
-    label = payment["method_label"]?.jsonPrimitive?.contentOrNull,
-    estimated = payment["derived"]?.jsonPrimitive?.booleanOrNull == true,
-)
-
-private fun vatAmount(entry: JsonObject, currency: String) = VatAmount(
-    rate = decimal(entry, "rate"),
-    net = Money(decimal(entry, "net") ?: BigDecimal.ZERO, currency),
-    vat = Money(decimal(entry, "vat") ?: BigDecimal.ZERO, currency),
-)
-
-private fun warning(issue: JsonObject) = ReceiptWarning(
-    code = issue["code"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-    lineNumber = issue["line_number"]?.jsonPrimitive?.intOrNull,
-)

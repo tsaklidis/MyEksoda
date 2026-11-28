@@ -220,6 +220,11 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   `core:ui` `FromOtherPhoneMark` in the list and on Home); `ROW_SELECT` (`receipt.*`) is for one receipt (detail). Search
   is `instr(normalized_col, :key) > 0` on `normalizeText(query)`. Orderings end with the id in
   the same direction, matching the `(issued_at, id)` and `(gross_total_minor, id)` indexes.
+- The detail's payments, VAT analysis, time precision and warnings come from the row's JSON
+  (`source_data`, `validation_warnings`) through `repository/StoredReceiptData.kt`: the receipt
+  always opens (its total and lines are columns); a part that cannot be read (invalid JSON, wrong
+  shape or type, a malformed or missing required amount) is left out and the detail gets one
+  `stored_data_unreadable` warning, shown with the others. Absent optional fields keep defaults.
 - Database key (`db/KeyManager.kt`, the only code touching keys): 32 random bytes, wrapped by an
   AES-GCM Android Keystore key in `noBackupFilesDir`, passed in raw-key form
   (`sqlCipherRawKey`, no PBKDF2 per connection). If unwrapping fails, never create a new empty

@@ -86,18 +86,18 @@ class ReceiptDetailTest {
     }
 
     @Test
-    fun `payments and the VAT analysis are read field by field, with what is missing as zero`() =
+    fun `payments and the VAT analysis are read field by field, optional fields left empty`() =
         runTest {
             setSourceData(
                 """
                 {"payments":[
                   {"amount":"12.50","method":"card","method_label":"VISA","derived":true},
-                  {"method":"cash"},
+                  {"amount":"3.00","method":"cash","method_label":null},
                   {"amount":"1.00","method":"barter"}
                  ],
                  "vat_breakdown":[
                   {"rate":"13","net":"10.00","vat":"1.30"},
-                  {"net":"2.00"}
+                  {"net":"2.00","vat":"0"}
                  ]}
                 """.trimIndent(),
             )
@@ -108,9 +108,9 @@ class ReceiptDetailTest {
             assertThat(card.label).isEqualTo("VISA")
             assertThat(card.estimated).isTrue()
             assertThat(card.amount.currency).isEqualTo("EUR")
-            assertThat(cash.amount.amount.signum()).isEqualTo(0)
             assertThat(cash.label).isNull()
             assertThat(cash.estimated).isFalse()
+            // A method this version does not know is unknown, not damage.
             assertThat(unknown.method).isEqualTo(PaymentMethod.UNKNOWN)
 
             val (thirteen, noRate) = detail.vatBreakdown
@@ -118,7 +118,7 @@ class ReceiptDetailTest {
             assertThat(thirteen.vat.amount).isEqualTo(BigDecimal("1.30"))
             assertThat(noRate.rate).isNull()
             assertThat(noRate.net.amount).isEqualTo(BigDecimal("2.00"))
-            assertThat(noRate.vat.amount.signum()).isEqualTo(0)
+            assertThat(detail.warnings).isEqualTo(emptyList())
         }
 
     @Test
@@ -126,14 +126,13 @@ class ReceiptDetailTest {
         db.execSQL(
             "UPDATE receipt SET validation_warnings = ? WHERE id = ?",
             arrayOf(
-                """[{"code":"line_total_mismatch","line_number":3},{"code":"total_mismatch"},{}]""",
+                """[{"code":"line_total_mismatch","line_number":3},{"code":"total_mismatch"}]""",
                 receiptId,
             ),
         )
         assertThat(detail().warnings).containsExactly(
             ReceiptWarning("line_total_mismatch", 3),
             ReceiptWarning("total_mismatch", null),
-            ReceiptWarning("", null),
         )
     }
 
