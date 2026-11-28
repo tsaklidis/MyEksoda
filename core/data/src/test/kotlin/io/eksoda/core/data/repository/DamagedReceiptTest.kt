@@ -1,15 +1,22 @@
 package io.eksoda.core.data.repository
 
+import androidx.paging.testing.asSnapshot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import io.eksoda.core.data.imports.ImportHarness
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
+import io.eksoda.core.model.DocumentKind
+import io.eksoda.core.model.LineType
+import io.eksoda.core.model.MatchStatus
+import io.eksoda.core.model.PaymentMethod
+import io.eksoda.core.model.ReceiptFilter
 import io.eksoda.core.model.ReceiptWarning
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -20,6 +27,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.math.BigDecimal
+import java.time.LocalDate
 
 /**
  * A stored receipt whose row was damaged or left incomplete still opens through the repository:
@@ -47,6 +55,100 @@ class DamagedReceiptTest {
     }
 
     private suspend fun detail() = app.repository.getReceipt(receiptId).first()
+
+    private val damage = ReceiptWarning(ReceiptWarning.STORED_DATA_UNREADABLE, null)
+
+    /** Changes the row with SQL, then works its flag out the way every write path does. */
+    private fun damage(sql: String) {
+        db.execSQL(sql, arrayOf(receiptId))
+        ReceiptWarningFlags.refreshAll(db)
+    }
+
+    /** The list's mark, the "has warnings" filter, Home's recent list and the detail agree. */
+    private suspend fun assertWarnedEverywhere(expected: Boolean) {
+        val listed = app.repository.getReceipts(ReceiptFilter()).asSnapshot().single()
+        assertThat(listed.hasWarnings, name = "list mark").isEqualTo(expected)
+        val filtered = app.repository.getReceipts(ReceiptFilter(hasWarnings = true)).asSnapshot()
+        assertThat(filtered.map { it.id }, name = "filter")
+            .isEqualTo(if (expected) listOf(receiptId) else emptyList())
+        val recent = app.repository.getRecentReceipts(1).first().single()
+        assertThat(recent.hasWarnings, name = "recent").isEqualTo(expected)
+        val detail = checkNotNull(detail())
+        assertThat(detail.receipt.hasWarnings, name = "detail mark").isEqualTo(expected)
+        assertThat(detail.warnings.isNotEmpty(), name = "detail warnings").isEqualTo(expected)
+    }
+
+    @Test
+    fun `damaged details without stored warnings are marked everywhere`() = runTest {
+        assertWarnedEverywhere(false)
+        damage("UPDATE receipt SET source_data = '{not json' WHERE id = ?")
+        assertWarnedEverywhere(true)
+        assertThat(checkNotNull(detail()).warnings).containsExactly(damage)
+        // Damage inside valid JSON too: a payment without its amount.
+        damage("UPDATE receipt SET source_data = '{\"payments\":[{}]}' WHERE id = ?")
+        assertWarnedEverywhere(true)
+    }
+
+    @Test
+    fun `garbled stored warnings show the damage notice, with the mark and in the filter`() =
+        runTest {
+            damage("UPDATE receipt SET validation_warnings = '{' WHERE id = ?")
+            assertWarnedEverywhere(true)
+            assertThat(checkNotNull(detail()).warnings).containsExactly(damage)
+        }
+
+    @Test
+    fun `a stored flag that is out of date is set right on the next write`() = runTest {
+        damage("UPDATE receipt SET has_warnings = 1 WHERE id = ?")
+        assertWarnedEverywhere(false)
+        // Changed behind the app's back (no write path ran): the detail still tells the truth.
+        db.execSQL("UPDATE receipt SET source_data = '[' WHERE id = ?", arrayOf(receiptId))
+        assertThat(checkNotNull(detail()).receipt.hasWarnings).isTrue()
+        assertThat(app.repository.getRecentReceipts(1).first().single().hasWarnings).isFalse()
+    }
+
+    @Test
+    fun `a day that cannot be read shows the day of the receipt's time, and says so`() = runTest {
+        for (day in listOf("", "2026-13-01", "2026-11-31")) {
+            damage("UPDATE receipt SET issued_local_date = '$day' WHERE id = ?")
+            val listed = app.repository.getReceipts(ReceiptFilter()).asSnapshot().single()
+            assertThat(listed.issuedDate, name = day).isEqualTo(LocalDate.of(2026, 11, 21))
+            val detail = checkNotNull(detail())
+            assertThat(detail.receipt.issuedDate, name = day).isEqualTo(LocalDate.of(2026, 11, 21))
+            assertThat(detail.warnings, name = day).containsExactly(damage)
+            assertWarnedEverywhere(true)
+        }
+    }
+
+    @Test
+    fun `codes this version does not know read as unknown, and are not damage`() = runTest {
+        damage(
+            "UPDATE receipt SET payment_method = 'crypto', document_kind = 'voucher', " +
+                "status = 'paused' WHERE id = ?",
+        )
+        db.execSQL(
+            "UPDATE receipt_item SET line_type = 'bundle', match_status = 'maybe' " +
+                "WHERE receipt_id = ?",
+            arrayOf(receiptId),
+        )
+        val detail = checkNotNull(detail())
+        assertThat(detail.receipt.paymentMethod).isEqualTo(PaymentMethod.UNKNOWN)
+        assertThat(detail.receipt.documentKind).isEqualTo(DocumentKind.OTHER)
+        assertThat(detail.receipt.cancelled).isFalse()
+        assertThat(detail.items.size).isEqualTo(7)
+        assertThat(detail.items.all { it.lineType == LineType.OTHER }).isTrue()
+        assertThat(detail.items.all { it.matchStatus == MatchStatus.NOT_A_PRODUCT }).isTrue()
+        assertWarnedEverywhere(false)
+    }
+
+    @Test
+    fun `an import job with a status this version does not know is left out of the imports`() =
+        runTest {
+            db.execSQL("UPDATE import_job SET status = 'paused', outcome = 'merged'")
+            assertThat(app.repository.getImportJobs(null).asSnapshot()).isEqualTo(emptyList())
+            // The receipt it made is not affected.
+            assertThat(checkNotNull(detail()).receipt.id).isEqualTo(receiptId)
+        }
 
     @Test
     fun `a receipt whose stored JSON is damaged opens with its total and lines, and says so`() =

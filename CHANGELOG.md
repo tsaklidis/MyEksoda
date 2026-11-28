@@ -15,6 +15,13 @@ household sync keeps working between 0.3.13 and 0.3.14.
   screen said the receipt was not there, though it was still in the list. It now opens with its
   shop, total and items, leaves out only what could not be read (payments or the VAT
   breakdown), and says so with the receipt's other warnings.
+- **The receipt list marks the same receipts as their screens.** A receipt whose saved
+  details were damaged showed a warning on its own screen but had no warning mark in the list,
+  and the "Has warnings" filter left it out. The list's mark, the filter and the receipt
+  screen now agree. Your receipts are checked once, when the update first opens them.
+- **A receipt with a damaged date opens.** A receipt whose saved day could not be read now
+  shows the day of its time instead, and says some of its details could not be read, instead
+  of failing to open.
 
 ## 0.3.13 - Scan a receipt again after it failed to save
 

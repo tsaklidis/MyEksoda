@@ -65,6 +65,8 @@ internal object SyncRows {
         "source_key" to null,
         "user_note" to note,
         "source_url" to url,
+        // Local, like the link: every stored receipt has it, worked out on its own phone.
+        "has_warnings" to 0L,
         "updated_at" to updatedAt,
     )
 

@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import io.eksoda.core.data.repository.BackupError
 import io.eksoda.core.data.repository.BackupException
+import io.eksoda.core.data.repository.ReceiptWarningFlags
 import io.eksoda.core.data.util.Fixed
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -162,6 +163,8 @@ internal object BackupArchive {
     /**
      * Replaces every row with the archive's. Run it inside one transaction: any error (a
      * constraint, a bad value, a foreign key without its row) throws and rolls everything back.
+     * What this phone works out from the rows is worked out again, not taken from the file: an
+     * older file has no `receipt.has_warnings` at all ([ReceiptWarningFlags]).
      */
     fun restore(db: SupportSQLiteDatabase, archive: ByteArray) {
         // Rows are checked against their parents at commit, whatever the order in the file.
@@ -178,6 +181,7 @@ internal object BackupArchive {
                     db.insert(table, SQLiteDatabase.CONFLICT_ABORT, values(tableColumns, line))
                 }
         }
+        ReceiptWarningFlags.refreshAll(db)
         db.query("PRAGMA foreign_key_check").use { if (it.moveToFirst()) fail() }
     }
 

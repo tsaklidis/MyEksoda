@@ -210,6 +210,13 @@ data class ReceiptEntity(
     val status: String,
     /** JSON list of validation issues. */
     @ColumnInfo(name = "validation_warnings") val validationWarnings: String,
+    /**
+     * Whether the receipt screen shows a warning: a stored validation issue, or a stored detail
+     * it cannot read (schema 8). Worked out on this phone whenever the row is written (core:data
+     * `ReceiptWarningFlags`) and never synced; the list's mark and its filter read it. No Kotlin
+     * default, so every writer has to work it out; the SQL default is for the migration.
+     */
+    @ColumnInfo(name = "has_warnings", defaultValue = "0") val hasWarnings: Boolean,
     @ColumnInfo(name = "excluded_from_analytics") val excludedFromAnalytics: Boolean = false,
     @ColumnInfo(name = "user_note") val userNote: String = "",
     /**

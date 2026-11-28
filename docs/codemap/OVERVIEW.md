@@ -191,10 +191,12 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   another phone by sync.
   Local to the phone (`SyncEntities.kt`): sync_peer (paired phones) and sync_event (the sync
   history); never backed up and never synced.
-- `EksodaDatabase` version **7**, `exportSchema = true`; schema JSON in
+- `EksodaDatabase` version **8**, `exportSchema = true`; schema JSON in
   `core/database/schemas/`. Version 4 shipped in 0.1.1, so **every schema change needs a
   migration** that keeps the data: an `AutoMigration` when Room can derive it (4 → 5 and
-  5 → 6 and 6 → 7 are), else a manual `Migration`, plus a case in `core/database` `MigrationTest`
+  5 → 6 and 6 → 7 are), else a manual `Migration` in `core/database/Migrations.kt`, added in
+  `DatabaseModule.addMigrations` (7 → 8 adds `receipt.has_warnings` and takes its backfill,
+  `ReceiptWarningFlags.refreshAll`, from core:data), plus a case in `core/database` `MigrationTest`
   (`MigrationTestHelper` on Robolectric, schemas as test assets). There is no destructive
   fallback: a missing migration fails to open. A new table also goes in `BackupArchive.TABLES`
   (household data) or `BackupArchive.LOCAL_TABLES` (about this phone: not exported, left as it
@@ -226,7 +228,18 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   shape or type, a malformed or missing required amount) is left out and the detail gets one
   `ReceiptWarning.STORED_DATA_UNREADABLE` warning (core:model), shown with the others. Absent
   optional fields keep defaults; unreadable ones keep them too, and are reported. Texts and
-  amounts must be JSON strings, as the writer stores them; another type is damage.
+  amounts must be JSON strings, as the writer stores them; another type is damage. An
+  `issued_local_date` that is not a date is damage too, and shows as the day of `issued_at`
+  (`issuedDateOf`). Every other strictly read column has a stated fallback (the comment above
+  the mapping in `ReceiptRepositoryImpl`): unknown codes read as unknown, an import job with an
+  unknown status is left out; one row never breaks the list or the detail.
+- **Has warnings** is one answer everywhere: `receipt.has_warnings` (schema 8, a local column)
+  is `StoredReceiptData(...).warnings.isNotEmpty()`, stored by `repository/ReceiptWarningFlags`
+  whenever a row is written: Persister on import, `SnapshotStore.apply` for every receipt a
+  merge writes (VatRepair included), `BackupArchive.restore` (the file's value is not trusted)
+  and the 7 → 8 migration. The list's mark and the "has warnings" filter read the column; the
+  detail sets its mark from its own warnings. A new receipt writer must set it (no Kotlin
+  default on `ReceiptEntity.hasWarnings`).
 - Database key (`db/KeyManager.kt`, the only code touching keys): 32 random bytes, wrapped by an
   AES-GCM Android Keystore key in `noBackupFilesDir`, passed in raw-key form
   (`sqlCipherRawKey`, no PBKDF2 per connection). If unwrapping fails, never create a new empty
@@ -276,7 +289,11 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   tombstones by id or natural key). core:data `sync/SnapshotStore` reads the snapshot and
   applies a `MergeResult` (removals children first, then only changed rows parents first,
   then import jobs repointed); `SyncMerger` runs both under `WriteCoordinator`. A schema
-  change to a synced table may need its `TableSpec` updated.
+  change to a synced table may need its `TableSpec` updated. Phones sync when their
+  `SyncSchema.SHAPE` (the database version in which a synced column last changed, 7) is
+  equal, not their database version, so local columns can be added without splitting a
+  household between versions; core:data `SyncShapeTest` compares the synced columns with the
+  exported schema of SHAPE and fails until SHAPE is raised with a synced column.
 - **Household sync pairing:** the household key (`HouseholdKey`, 32 bytes) is held by
   core:data `sync/SyncDevice` (`KeystoreSyncDevice`: wrapped by its own Keystore alias in
   `noBackupFilesDir`, next to the device id; tests use a fake). The QR text is core:engine

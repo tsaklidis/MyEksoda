@@ -11,6 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.eksoda.core.data.db.KeyManager
 import io.eksoda.core.data.db.sqlCipherRawKey
+import io.eksoda.core.data.repository.ReceiptWarningFlags
 import io.eksoda.core.database.CategorySeed
 import io.eksoda.core.database.EksodaDatabase
 import io.eksoda.core.database.dao.AnalyticsDao
@@ -23,6 +24,7 @@ import io.eksoda.core.database.dao.ProductDao
 import io.eksoda.core.database.dao.ReceiptDao
 import io.eksoda.core.database.dao.SyncDao
 import io.eksoda.core.database.dao.TombstoneDao
+import io.eksoda.core.database.migration7To8
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.time.Clock
 import javax.inject.Singleton
@@ -47,6 +49,7 @@ object DatabaseModule {
         val factory = SupportOpenHelperFactory(key)
         return Room.databaseBuilder(context, EksodaDatabase::class.java, DATABASE_NAME)
             .openHelperFactory(factory)
+            .addMigrations(migration7To8(ReceiptWarningFlags::refreshAll))
             .addCallback(
                 object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {

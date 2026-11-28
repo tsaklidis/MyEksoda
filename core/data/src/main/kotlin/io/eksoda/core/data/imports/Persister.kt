@@ -1,6 +1,7 @@
 package io.eksoda.core.data.imports
 
 import android.database.sqlite.SQLiteConstraintException
+import io.eksoda.core.data.repository.ReceiptWarningFlags
 import io.eksoda.core.data.util.Fixed
 import io.eksoda.core.database.CategorySeed
 import io.eksoda.core.database.dao.MerchantDao
@@ -274,6 +275,9 @@ class Persister @Inject constructor(
         val totals = canonical.totals
         val issued = document.issuedAt.toInstant()
         val now = clock.millis()
+        val issuedLocalDate = issued.atZone(zone).toLocalDate().toString()
+        val validationWarnings = JsonArray(issues.map(::issueJson)).toString()
+        val stored = sourceData(canonical).toString()
         return ReceiptEntity(
             id = UUID.randomUUID().toString(),
             merchantId = merchantId,
@@ -290,7 +294,7 @@ class Persister @Inject constructor(
             documentTypeCode = document.typeCode?.ifEmpty { null },
             documentNumber = documentNumber(document),
             issuedAt = issued.toEpochMilli(),
-            issuedLocalDate = issued.atZone(zone).toLocalDate().toString(),
+            issuedLocalDate = issuedLocalDate,
             currency = document.currency,
             grossTotalMinor = Fixed.toLong(totals.gross, Fixed.MINOR),
             netTotalMinor = Fixed.toLongOrNull(totals.net, Fixed.MINOR),
@@ -298,10 +302,11 @@ class Persister @Inject constructor(
             discountTotalMinor = Fixed.toLongOrNull(totals.discount, Fixed.MINOR),
             paymentMethod = paymentMethod(canonical.payments),
             status = if (isCancelled(identity)) "cancelled" else "active",
-            validationWarnings = JsonArray(issues.map(::issueJson)).toString(),
+            validationWarnings = validationWarnings,
+            hasWarnings = ReceiptWarningFlags.of(stored, validationWarnings, issuedLocalDate),
             sourceUrl = canonical.sourceUrl,
             sourceUrlFingerprint = fingerprint(canonical.sourceUrl),
-            sourceData = sourceData(canonical).toString(),
+            sourceData = stored,
             createdAt = now,
             updatedAt = now,
         )

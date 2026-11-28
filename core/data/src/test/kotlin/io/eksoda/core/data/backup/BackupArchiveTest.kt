@@ -89,6 +89,27 @@ class BackupArchiveTest {
     }
 
     @Test
+    fun `a restore works each receipt's warning flag out, not taking the file's`() {
+        // Written wrong, or by a version before the flag (schema 7): the file cannot be trusted.
+        db.execSQL("UPDATE receipt SET validation_warnings = '[{\"code\":\"total_mismatch\"}]'")
+        val written = transaction { BackupArchive.write(db) }.bytes
+        val receipts = entry(written, "receipt.ndjson")
+        assertThat(receipts).contains("\"has_warnings\":0")
+        val older = replaced(written, "receipt.ndjson", receipts.replace("\"has_warnings\":0,", ""))
+
+        for (archive in listOf(written, older)) {
+            db.execSQL("UPDATE receipt SET has_warnings = 0")
+            transaction { BackupArchive.restore(db, archive) }
+            assertThat(count("receipt")).isEqualTo(1)
+            val flag = db.query("SELECT has_warnings FROM receipt").use {
+                it.moveToFirst()
+                it.getInt(0)
+            }
+            assertThat(flag).isEqualTo(1)
+        }
+    }
+
+    @Test
     fun `decimals are written as decimal strings without the scale suffix`() {
         val written = transaction { BackupArchive.write(db) }
         val receipts = entry(written.bytes, "receipt.ndjson")
@@ -166,6 +187,19 @@ class BackupArchiveTest {
             generateSequence { zip.nextEntry }.first { it.name == name }
             zip.readBytes().toString(Charsets.UTF_8)
         }
+
+    /** [archive] with the entry [name] replaced by [text]. */
+    private fun replaced(archive: ByteArray, name: String, text: String): ByteArray {
+        val entries = ZipInputStream(archive.inputStream()).use { zip ->
+            generateSequence { zip.nextEntry }
+                .map { it.name to zip.readBytes().toString(Charsets.UTF_8) }
+                .toList()
+        }
+        return zip(
+            *entries.map { (entry, body) -> entry to if (entry == name) text else body }
+                .toTypedArray(),
+        )
+    }
 
     private fun zip(vararg entries: Pair<String, String>): ByteArray {
         val bytes = ByteArrayOutputStream()

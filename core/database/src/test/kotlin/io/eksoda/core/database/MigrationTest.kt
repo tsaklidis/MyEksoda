@@ -111,6 +111,34 @@ class MigrationTest {
     }
 
     @Test
+    fun `7 to 8 keeps receipts and works out their warning flag`() {
+        helper.createDatabase(NAME, 7).use { db ->
+            db.merchant()
+            db.receipt("r1", mark = "1", url = "'https://a.invalid/1'")
+            db.receipt("r2", mark = "2", url = "NULL")
+        }
+        val seen = mutableListOf<Long>()
+        // core:data gives the real rule; this one marks r2, and sees the column already added.
+        val migration = migration7To8 { db ->
+            db.query("SELECT has_warnings FROM receipt").use {
+                while (it.moveToNext()) seen += it.getLong(0)
+            }
+            db.execSQL("UPDATE receipt SET has_warnings = 1 WHERE id = 'r2'")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 8, true, migration).use { db ->
+            assertThat(seen).isEqualTo(listOf(0L, 0L))
+            db.query("SELECT id, has_warnings, source_url FROM receipt ORDER BY id").use { row ->
+                assertThat(row.moveToFirst()).isTrue()
+                assertThat(row.getString(0) to row.getLong(1)).isEqualTo("r1" to 0L)
+                assertThat(row.getString(2)).isEqualTo("https://a.invalid/1")
+                assertThat(row.moveToNext()).isTrue()
+                assertThat(row.getString(0) to row.getLong(1)).isEqualTo("r2" to 1L)
+            }
+        }
+    }
+
+    @Test
     fun `the first release upgrades to the current schema in one go`() {
         // 0.1.1 shipped schema 4: its users go through every migration at once.
         helper.createDatabase(NAME, 4).use { db ->
@@ -135,7 +163,7 @@ class MigrationTest {
             db.execSQL("INSERT INTO tombstone (entity, id, deleted_at) VALUES ('receipt', 'r0', 1)")
         }
 
-        helper.runMigrationsAndValidate(NAME, 7, true).use { db ->
+        helper.runMigrationsAndValidate(NAME, 8, true, migration7To8 {}).use { db ->
             assertThat(db.count("household")).isEqualTo(1)
             assertThat(db.count("receipt")).isEqualTo(1)
             assertThat(db.count("receipt_item")).isEqualTo(1)
@@ -148,6 +176,14 @@ class MigrationTest {
             }
         }
     }
+
+    private fun SupportSQLiteDatabase.merchant() = execSQL(
+        """INSERT INTO merchant (id, country_code, vat_number, legal_name, display_name,
+           normalized_display_name, display_name_set_by_user, activity_description,
+           tax_office, gemi_number, street, street_number, city, postal_code,
+           details_as_of, created_at, updated_at) VALUES ('m1', 'GR', '094014201', 'A',
+           'A', 'a', 0, '', '', '', '', '', '', '', NULL, 1, 1)""",
+    )
 
     /** [url] is SQL: a quoted string or NULL. */
     private fun SupportSQLiteDatabase.receipt(id: String, mark: String, url: String) = execSQL(

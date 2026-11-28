@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import io.eksoda.core.data.repository.ReceiptWarningFlags
 import io.eksoda.engine.sync.MergeResult
 import io.eksoda.engine.sync.Row
 import io.eksoda.engine.sync.Snapshot
@@ -18,9 +19,12 @@ import io.eksoda.engine.sync.SyncSchema
 internal object SnapshotStore {
     private val TABLES = SyncSchema.TABLES.map { it.name }
 
-    /** Every synced table and the tombstones, all columns as stored (the URL included). */
+    /**
+     * Every synced table and the tombstones, all columns as stored (the local ones included), at
+     * the version of what is synced ([SyncSchema.SHAPE]).
+     */
     fun read(db: SupportSQLiteDatabase): Snapshot = Snapshot(
-        db.version,
+        SyncSchema.SHAPE,
         (TABLES + SyncSchema.TOMBSTONE).associateWith { rows(db, "SELECT * FROM `$it`") },
     )
 
@@ -28,7 +32,8 @@ internal object SnapshotStore {
      * Makes the tables equal to [result]: first the rows it dropped or renamed go (children
      * first), then changed rows are updated and new ones inserted (parents first). Deleting a
      * renamed receipt clears its import jobs' link (`SET NULL`), so the links are set again
-     * afterwards, to the receipt kept, or the job is marked `receipt_deleted`.
+     * afterwards, to the receipt kept, or the job is marked `receipt_deleted`. Each receipt
+     * written gets its `has_warnings` worked out from what it holds now ([withWarningFlag]).
      */
     fun apply(db: SupportSQLiteDatabase, result: MergeResult, now: Long) {
         // Rows are checked against their parents at commit, whatever the order of the writes.
@@ -38,13 +43,33 @@ internal object SnapshotStore {
             result.tables[table].orEmpty().associateBy { it.getValue(SyncSchema.ID) as String }
         }
         TABLES.asReversed().forEach { table -> removeDropped(db, table, kept.getValue(table).keys) }
-        TABLES.forEach { table -> write(db, table, kept.getValue(table)) }
+        TABLES.forEach { table ->
+            val rows = kept.getValue(table)
+            val written = when (table) {
+                SyncSchema.RECEIPT -> rows.mapValues { withWarningFlag(it.value) }
+                else -> rows
+            }
+            write(db, table, written)
+        }
         writeTombstones(db, result.tables[SyncSchema.TOMBSTONE].orEmpty())
         val receipts = kept.getValue(SyncSchema.RECEIPT).keys
         relinkJobs(db, links, result.remaps[SyncSchema.RECEIPT].orEmpty(), receipts, now)
         db.query("PRAGMA foreign_key_check").use {
             if (it.moveToFirst()) throw SyncException(SyncException.MERGE_FAILED)
         }
+    }
+
+    /**
+     * [receipt] with its local `has_warnings` worked out from its synced columns. A receipt new
+     * to this phone arrives without one; another phone's copy may have changed what it is from.
+     */
+    private fun withWarningFlag(receipt: Row): Row {
+        val flag = ReceiptWarningFlags.of(
+            (receipt["source_data"] as? String).orEmpty(),
+            (receipt["validation_warnings"] as? String).orEmpty(),
+            (receipt["issued_local_date"] as? String).orEmpty(),
+        )
+        return receipt + (ReceiptWarningFlags.COLUMN to if (flag) 1L else 0L)
     }
 
     private fun removeDropped(db: SupportSQLiteDatabase, table: String, keep: Set<String>) {

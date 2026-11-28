@@ -77,7 +77,8 @@ internal object ReceiptQuery {
 
         fun flags(filter: ReceiptFilter) {
             if (filter.needsReview) add(ITEM_NEEDS_REVIEW)
-            if (filter.hasWarnings) add("receipt.validation_warnings != '[]'")
+            // The same answer as the list's mark and the receipt screen (ReceiptWarningFlags).
+            if (filter.hasWarnings) add("receipt.has_warnings")
             filter.documentKind?.let { add("receipt.document_kind = ?", it.code) }
             if (filter.hideCancelled) add("receipt.status = 'active'")
         }

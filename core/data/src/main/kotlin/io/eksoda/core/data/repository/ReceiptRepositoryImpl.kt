@@ -2,6 +2,7 @@ package io.eksoda.core.data.repository
 
 import androidx.paging.Pager
 import androidx.paging.PagingData
+import androidx.paging.filter
 import androidx.paging.map
 import io.eksoda.core.data.db.WriteCoordinator
 import io.eksoda.core.data.di.DefaultDispatcher
@@ -40,7 +41,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 import java.time.Instant
-import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import javax.inject.Inject
@@ -93,9 +93,15 @@ class ReceiptRepositoryImpl @Inject constructor(
         }
     }
 
+    /**
+     * A job whose status this version does not know (one a newer version wrote, brought back by
+     * a restore) is left out: there is nothing true to say about it.
+     */
     override fun getImportJobs(status: ImportStatus?): Flow<PagingData<ImportJob>> =
         Pager(listPagingConfig(PAGE_SIZE)) { jobs.pagingRows(status?.code) }.flow
-            .map { page -> page.map { it.toModel() } }
+            .map { page ->
+                page.filter { importStatusOf(it.status) != null }.map { it.toModel() }
+            }
 
     override val pendingImportCount: Flow<Int> = jobs.observePendingCount()
 
@@ -151,6 +157,16 @@ class ReceiptRepositoryImpl @Inject constructor(
     override suspend fun originalLink(id: String): String? = receipts.sourceUrl(id)
 
     // --- mapping --------------------------------------------------------------------------------
+    //
+    // What each column that is not free text reads as when its stored value is not one this
+    // version writes (damage, or a newer version's code), so one row never breaks the list or
+    // the detail (DamagedReceiptTest):
+    // - issued_local_date: the day of issued_at (issuedDateOf), reported as damage.
+    // - payment_method: UNKNOWN. document_kind: OTHER. status: active unless `cancelled`.
+    // - receipt_item line_type: OTHER. match_status: NOT_A_PRODUCT.
+    // - import_job status: the job is left out (getImportJobs). outcome: none.
+    // The rest are numbers, flags, ids or text, which read as stored, and the merchant's brand,
+    // which is worked out, not stored.
 
     private fun ReceiptRow.toModel(zone: ZoneId): Receipt = ReceiptListRow(
         id = receipt.id,
@@ -173,7 +189,7 @@ class ReceiptRepositoryImpl @Inject constructor(
         storeCity = storeCity,
         itemCount = itemCount,
         needsReview = needsReview,
-        hasWarnings = hasWarnings,
+        hasWarnings = receipt.hasWarnings,
         fromOtherPhone = receipt.sourceUrl == null,
     ).toModel(zone)
 
@@ -193,7 +209,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             )
         },
         issuedAt = OffsetDateTime.ofInstant(Instant.ofEpochMilli(issuedAt), zone),
-        issuedDate = LocalDate.parse(issuedLocalDate),
+        issuedDate = issuedDateOf(issuedLocalDate, issuedAt, zone),
         totalAmount = money(grossTotalMinor, currency),
         itemCount = itemCount,
         paymentMethod = PaymentMethod.fromCode(paymentMethod),
@@ -205,18 +221,27 @@ class ReceiptRepositoryImpl @Inject constructor(
         fromOtherPhone = fromOtherPhone,
     )
 
-    /** The stored JSON is read part by part: damage leaves a part out and says so. */
+    /**
+     * The stored JSON is read part by part: damage leaves a part out and says so. The detail's
+     * own warnings decide its mark, even for a row whose stored flag is out of date.
+     */
     private fun ReceiptRow.toDetail(items: List<ReceiptItemRow>, zone: ZoneId): ReceiptDetail {
         val currency = receipt.currency
-        val stored = StoredReceiptData(receipt.sourceData, receipt.validationWarnings, currency)
+        val stored = StoredReceiptData(
+            receipt.sourceData,
+            receipt.validationWarnings,
+            receipt.issuedLocalDate,
+            currency,
+        )
+        val warnings = stored.warnings
         return ReceiptDetail(
-            receipt = toModel(zone),
+            receipt = toModel(zone).copy(hasWarnings = warnings.isNotEmpty()),
             issueTime = stored.issueTime,
             hasLineItems = stored.hasLineItems,
             items = items.map { it.toModel(currency) },
             payments = stored.payments,
             vatBreakdown = stored.vatBreakdown,
-            warnings = stored.warnings,
+            warnings = warnings,
             userNote = receipt.userNote,
             documentNumber = receipt.documentNumber,
             documentTypeCode = receipt.documentTypeCode,
@@ -252,7 +277,7 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     private fun ImportJobRow.toModel() = ImportJob(
         id = id,
-        status = ImportStatus.entries.first { it.code == status },
+        status = checkNotNull(importStatusOf(status)),
         outcome = outcome?.let { code ->
             ImportOutcome.entries.firstOrNull { it.code == code }
         },
@@ -282,3 +307,6 @@ class ReceiptRepositoryImpl @Inject constructor(
 
 private fun money(minor: Long, currency: String) =
     Money(Fixed.toDecimal(minor, Fixed.MINOR), currency)
+
+private fun importStatusOf(code: String): ImportStatus? =
+    ImportStatus.entries.firstOrNull { it.code == code }

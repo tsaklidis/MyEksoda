@@ -9,6 +9,7 @@ import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import io.eksoda.core.data.backup.BackupArchive
 import io.eksoda.core.database.EksodaDatabase
 import io.eksoda.engine.sync.MergeResult
@@ -112,6 +113,28 @@ class SnapshotStoreTest {
         assertThat(value(b, "SELECT outcome FROM import_job WHERE id = 'jB'"))
             .isEqualTo("receipt_deleted")
         assertThat(value(b, "SELECT receipt_id FROM import_job WHERE id = 'jB'")).isNull()
+    }
+
+    @Test
+    fun `a receipt's warning flag is worked out on each phone and never sent`() {
+        b.execSQL("UPDATE receipt SET source_data = '{', has_warnings = 1 WHERE id = 'r2'")
+        // A's own flag on its copy is wrong: the merge works it out again.
+        a.execSQL("UPDATE receipt SET has_warnings = 1 WHERE id = 'rA'")
+        val sent = transaction(b) { SnapshotStore.read(b) }.forPeer()
+        assertThat(sent.tables.getValue(SyncSchema.RECEIPT).none { "has_warnings" in it }).isTrue()
+
+        sync()
+
+        // A receipt new to A arrives without a flag; A works it out from the damaged JSON.
+        assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'r2'")).isEqualTo("1")
+        assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'rA'")).isEqualTo("0")
+        // A newer copy from the other phone changes what the flag follows from.
+        b.execSQL(
+            "UPDATE receipt SET validation_warnings = '[{\"code\":\"total_mismatch\"}]', " +
+                "updated_at = 50 WHERE id = 'rA'",
+        )
+        sync()
+        assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'rA'")).isEqualTo("1")
     }
 
     @Test

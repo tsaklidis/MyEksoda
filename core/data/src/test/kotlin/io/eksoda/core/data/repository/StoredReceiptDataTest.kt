@@ -11,6 +11,9 @@ import io.eksoda.core.model.ReceiptWarning
 import io.eksoda.core.model.ReceiptWarning.Companion.STORED_DATA_UNREADABLE
 import org.junit.Test
 import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 /**
  * The stored-data contract of the receipt detail: an old, foreign or damaged `source_data` or
@@ -18,8 +21,8 @@ import java.math.BigDecimal
  * cannot is left out, and [STORED_DATA_UNREADABLE] says so. One condition per case.
  */
 class StoredReceiptDataTest {
-    private fun stored(source: String, warnings: String = "[]") =
-        StoredReceiptData(source, warnings, currency = "EUR")
+    private fun stored(source: String, warnings: String = "[]", day: String = "2026-11-21") =
+        StoredReceiptData(source, warnings, day, currency = "EUR")
 
     private val damage = ReceiptWarning(STORED_DATA_UNREADABLE, lineNumber = null)
 
@@ -29,6 +32,24 @@ class StoredReceiptDataTest {
         assertThat(data.vatBreakdown).isEqualTo(emptyList())
         assertThat(data.issueTime).isEqualTo(IssueTime.EXACT)
         assertThat(data.warnings).containsExactly(damage)
+    }
+
+    @Test
+    fun `a day that is not a date is damage, and the receipt shows the day of its time`() {
+        for (day in listOf("", "2026-13-01", "2026-02-30", "2026-1-05", "21/11/2026", "x")) {
+            assertThat(stored("{}", day = day).warnings, name = day).containsExactly(damage)
+            assertThat(storedLocalDate(day), name = day).isNull()
+        }
+        assertThat(stored("{}", day = "2024-02-29").warnings).isEqualTo(emptyList())
+        // 2026-11-20 23:30 UTC is already the 21st in Athens.
+        val lateEvening = 1_795_217_400_000L
+        val athens = ZoneId.of("Europe/Athens")
+        assertThat(issuedDateOf("", lateEvening, athens)).isEqualTo(LocalDate.of(2026, 11, 21))
+        assertThat(issuedDateOf("", lateEvening, ZoneOffset.UTC))
+            .isEqualTo(LocalDate.of(2026, 11, 20))
+        // A readable day is kept as stored, even when it is not the time's day in this zone.
+        assertThat(issuedDateOf("2026-11-19", lateEvening, athens))
+            .isEqualTo(LocalDate.of(2026, 11, 19))
     }
 
     @Test

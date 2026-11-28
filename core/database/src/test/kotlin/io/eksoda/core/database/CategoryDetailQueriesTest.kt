@@ -190,6 +190,7 @@ class CategoryDetailQueriesTest {
         paymentMethod = "card",
         status = "active",
         validationWarnings = "[]",
+        hasWarnings = false,
         sourceUrl = "",
         sourceUrlFingerprint = id,
         sourceData = "{}",

@@ -7,6 +7,7 @@ import io.eksoda.engine.sync.Snapshot
 import io.eksoda.engine.sync.SyncCounts
 import io.eksoda.engine.sync.SyncException
 import io.eksoda.engine.sync.SyncMerge
+import io.eksoda.engine.sync.SyncSchema
 import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,8 +23,11 @@ class SyncMerger @Inject constructor(
     private val coordinator: WriteCoordinator,
     private val clock: Clock,
 ) {
-    /** The schema version both phones must share. */
-    val schema: Int get() = database.openHelper.readableDatabase.version
+    /**
+     * The version both phones must share: of what is synced ([SyncSchema.SHAPE]), not of the
+     * database, so a change to local columns alone does not stop the sync.
+     */
+    val schema: Int get() = SyncSchema.SHAPE
 
     /** This phone's data as another phone receives it: no receipt links. */
     suspend fun snapshotForPeer(): Snapshot =

@@ -27,7 +27,6 @@ data class ReceiptRow(
     @ColumnInfo(name = "store_city") val storeCity: String?,
     @ColumnInfo(name = "item_count") val itemCount: Int,
     @ColumnInfo(name = "needs_review") val needsReview: Boolean,
-    @ColumnInfo(name = "has_warnings") val hasWarnings: Boolean,
 )
 
 /** A receipt's unique columns, for its tombstone's natural key (household sync). */
@@ -66,6 +65,7 @@ data class ReceiptListRow(
     @ColumnInfo(name = "store_city") val storeCity: String?,
     @ColumnInfo(name = "item_count") val itemCount: Int,
     @ColumnInfo(name = "needs_review") val needsReview: Boolean,
+    /** `receipt.has_warnings`: the same answer as the receipt screen's (schema 8). */
     @ColumnInfo(name = "has_warnings") val hasWarnings: Boolean,
     /** No link on this phone: the receipt came from another phone by household sync. */
     @ColumnInfo(name = "from_other_phone") val fromOtherPhone: Boolean,
@@ -217,8 +217,7 @@ interface ReceiptDao {
             store.display_name AS store_name, store.street AS store_street, store.city AS store_city,
             (SELECT COUNT(*) FROM receipt_item i WHERE i.receipt_id = receipt.id) AS item_count,
             EXISTS (SELECT 1 FROM receipt_item i WHERE i.receipt_id = receipt.id
-                AND i.match_status = 'needs_review') AS needs_review,
-            (receipt.validation_warnings != '[]') AS has_warnings
+                AND i.match_status = 'needs_review') AS needs_review
             FROM receipt JOIN merchant ON merchant.id = receipt.merchant_id
             LEFT JOIN store ON store.id = receipt.store_id"""
 
@@ -232,6 +231,7 @@ interface ReceiptDao {
             receipt.currency AS currency, receipt.gross_total_minor AS gross_total_minor,
             receipt.payment_method AS payment_method, receipt.document_kind AS document_kind,
             receipt.status AS status, receipt.excluded_from_analytics AS excluded_from_analytics,
+            receipt.has_warnings AS has_warnings,
             (receipt.source_url IS NULL) AS from_other_phone,
             $ROW_EXTRAS"""
     }

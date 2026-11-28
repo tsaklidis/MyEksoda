@@ -18,11 +18,16 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeParseException
 
 /**
  * The parts of a receipt's detail read from its stored JSON: `source_data` (the canonical
- * receipt, core:engine `sourceData`) and `validation_warnings`. Older versions or another phone
- * may have written them, and a row may be damaged, so they are read leniently, part by part:
+ * receipt, core:engine `sourceData`) and `validation_warnings`, and whether its day
+ * `issued_local_date` can be read. Older versions or another phone may have written them, and a
+ * row may be damaged, so they are read leniently, part by part:
  *
  * - An optional field that is absent keeps its default (no coverage: an exact time, with lines).
  *   An issue time this version does not know (a newer version's) reads as exact.
@@ -31,14 +36,23 @@ import java.math.BigDecimal
  * - An optional field that cannot be read keeps its default too, and its entry still shows.
  * - A part that cannot be read (invalid JSON, the wrong shape or type, or a required amount,
  *   which the writer always stores, that is missing or not a number) is left out; the rest shows.
+ * - A day that is not a date (`YYYY-MM-DD`) is damage too; the receipt shows the day of its
+ *   `issued_at` instead ([issuedDateOf]).
  * - Damage is reported, not hidden: [warnings] then ends with [STORED_DATA_UNREADABLE], which
  *   the receipt screen shows with the other warnings.
  *
  * The receipt itself (merchant, total, lines) is in the table's columns and never depends on this.
+ * Whether [warnings] is empty is also stored, as `receipt.has_warnings`, for the list's mark and
+ * filter ([ReceiptWarningFlags]).
  */
-internal class StoredReceiptData(sourceData: String, validationWarnings: String, currency: String) {
+internal class StoredReceiptData(
+    sourceData: String,
+    validationWarnings: String,
+    issuedLocalDate: String,
+    currency: String,
+) {
     /** Whether some part could not be read; set while the properties below are read. */
-    private var damaged = false
+    private var damaged = storedLocalDate(issuedLocalDate) == null
 
     private val source: JsonObject? = read { Json.parseToJsonElement(sourceData).jsonObject }
     private val coverage: JsonObject? = read { source?.present("coverage")?.jsonObject }
@@ -130,3 +144,17 @@ private fun JsonObject.string(key: String): String? = present(key)?.let { value 
 }
 
 private fun unreadable(): Nothing = throw IllegalArgumentException("not the stored shape")
+
+/** `issued_local_date` as a date, or null when it is not one (damaged, or not `YYYY-MM-DD`). */
+internal fun storedLocalDate(text: String): LocalDate? = try {
+    LocalDate.parse(text)
+} catch (_: DateTimeParseException) {
+    null
+}
+
+/**
+ * The day a receipt counts for: its stored `issued_local_date`, or, when that cannot be read, the
+ * day of `issued_at` in [zone], which is how the importer works it out.
+ */
+internal fun issuedDateOf(issuedLocalDate: String, issuedAt: Long, zone: ZoneId): LocalDate =
+    storedLocalDate(issuedLocalDate) ?: Instant.ofEpochMilli(issuedAt).atZone(zone).toLocalDate()

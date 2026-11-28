@@ -33,8 +33,11 @@ import io.eksoda.core.database.entity.TombstoneEntity
  *
  * Version 4 shipped in the first release (0.1.1), so every schema change from then on needs a
  * migration that keeps the user's data: an [AutoMigration] where Room can derive it from the
- * exported schemas in core/database/schemas, a manual one otherwise, and a test in
- * `MigrationTest`. There is no destructive fallback: a missing migration fails to open.
+ * exported schemas in core/database/schemas, a manual one otherwise (Migrations.kt, added where
+ * the database is built), and a test in `MigrationTest`. There is no destructive fallback: a
+ * missing migration fails to open.
+ *
+ * 8 (manual, [migration7To8]): receipt.has_warnings, worked out from the stored JSON.
  */
 @Database(
     entities = [
@@ -52,7 +55,7 @@ import io.eksoda.core.database.entity.TombstoneEntity
         SyncPeerEntity::class,
         SyncEventEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
     autoMigrations = [
         // 5: the budget table and household.annual_income_minor.

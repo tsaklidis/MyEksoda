@@ -82,6 +82,7 @@ class ReceiptListQueriesTest {
         paymentMethod = "card",
         status = "active",
         validationWarnings = "[]",
+        hasWarnings = false,
         sourceUrl = sourceUrl,
         sourceUrlFingerprint = id,
         sourceData = "{}",
