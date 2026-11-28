@@ -231,23 +231,28 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   is set and the detail gets one `ReceiptWarning.STORED_DATA_UNREADABLE` warning (core:model),
   shown with the others. Absent optional fields keep defaults; unreadable ones keep them too
   (a payment's method, a VAT rate, a warning's line number), and are reported. Texts and
-  amounts must be JSON strings, as the writer stores them; another type is damage. An
-  `issued_local_date` that is not exactly a `YYYY-MM-DD` date (`storedLocalDate`) is damage too,
-  and shows as the day of `issued_at` (`issuedDateOf`); SQL that ranges over days (list date
-  filters, `AnalyticsDao`, the backup manifest's dates) keeps `ReceiptDao.READABLE_DAY`, the
-  same rule, so such a receipt is in no range of days. Every other strictly read column has a
-  stated fallback (the comment above the mapping in `ReceiptRepositoryImpl`): unknown codes read
-  as unknown, an import job with an unknown status is left out; one row never breaks the list
-  or the detail.
+  amounts must be JSON strings, flags JSON booleans and line numbers JSON numbers, as the writer
+  stores them; another type is damage. The e-payment total reads payments the same way
+  (`electronicPartOf` on `StoredReceipt.payments`), so it counts what the screen shows. An
+  `issued_local_date` that is not exactly a `YYYY-MM-DD` date (`storedLocalDate`) is derived
+  again from `issued_at` in the household zone whenever the row is written
+  (`ReceiptWarningFlags.repairedDay`: the importer's own rule, the same on every phone, so it
+  needs no new row version). Until then it is damage and shows as the day of `issued_at`
+  (`issuedDateOf`), and SQL that ranges over days (list date filters, `AnalyticsDao`, the backup
+  manifest's dates) keeps `ReceiptDao.READABLE_DAY`, the same rule, so it is counted on no day
+  rather than a wrong one. Every other strictly read column has a stated fallback (the comment
+  above the mapping in `ReceiptRepositoryImpl`): unknown codes read as unknown, an import job
+  with an unknown status is left out by the query (`ImportJobDao.pagingRows`' known statuses,
+  before paging); one row never breaks the list or the detail.
 - **Has warnings** is one answer everywhere: `receipt.has_warnings` (schema 8, a local column)
-  is `StoredReceipt(...).hasWarnings`, kept by `repository/ReceiptWarningFlags`: Persister on
-  import (`issues.isNotEmpty()`: what was just written reads back whole), `SnapshotStore.apply`
+  is `StoredReceipt(...).hasWarnings`, kept by `repository/ReceiptWarningFlags` (always through
+  `ReceiptWarningFlags.of`, never a copy of the rule): Persister on import, `SnapshotStore.apply`
   for a receipt new to the phone or whose data changed (VatRepair included; the others keep
   theirs), `BackupArchive.restore` (the file's value is not trusted), and
   `ReceiptWarningRefresh` at the first start under each `StoredReceipt.RULES` (after the 7 → 8
   migration's seed, and whenever what counts as damage changes: raise RULES with the rule).
-  `refreshAll` reads one row at a time, so a row that cannot be read at all is marked, not
-  fatal. The list's mark and the "has warnings" filter read the column; the detail sets its
+  `refreshAll` reads the table in one pass and, if a row cannot be read at all, the rest one
+  at a time, marking that row: never fatal to a start or a restore. The list's mark and the "has warnings" filter read the column; the detail sets its
   mark from its own warnings. A new receipt writer must set it (no Kotlin default on
   `ReceiptEntity.hasWarnings`).
 - Database key (`db/KeyManager.kt`, the only code touching keys): 32 random bytes, wrapped by an

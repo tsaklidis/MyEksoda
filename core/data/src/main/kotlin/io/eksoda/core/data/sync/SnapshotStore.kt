@@ -5,11 +5,13 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import io.eksoda.core.data.repository.ReceiptWarningFlags
+import io.eksoda.engine.persist.storedLocalDate
 import io.eksoda.engine.sync.MergeResult
 import io.eksoda.engine.sync.Row
 import io.eksoda.engine.sync.Snapshot
 import io.eksoda.engine.sync.SyncException
 import io.eksoda.engine.sync.SyncSchema
+import java.time.ZoneId
 
 /**
  * Household sync's side of the database: reads this phone's synced tables as a [Snapshot], and
@@ -33,7 +35,8 @@ internal object SnapshotStore {
      * first), then changed rows are updated and new ones inserted (parents first). Deleting a
      * renamed receipt clears its import jobs' link (`SET NULL`), so the links are set again
      * afterwards, to the receipt kept, or the job is marked `receipt_deleted`. A receipt new to
-     * this phone, or whose data changed, gets its `has_warnings` worked out ([withWarningFlag]).
+     * this phone, or whose data changed, gets its `has_warnings` (and a damaged day) worked out
+     * ([withWarningFlag]).
      */
     fun apply(db: SupportSQLiteDatabase, result: MergeResult, now: Long) {
         // Rows are checked against their parents at commit, whatever the order of the writes.
@@ -53,20 +56,26 @@ internal object SnapshotStore {
     }
 
     /**
-     * [receipt] with its local `has_warnings`: the [stored] one when what it follows from is
-     * unchanged, else worked out from the synced columns. A receipt new to this phone arrives
-     * without one; another phone's newer copy may have changed what it follows from. Only those
-     * are read, so a merge does not parse every receipt in the household.
+     * [merged] with what this phone works out for itself ([ReceiptWarningFlags]): a day that is
+     * not a date derived again from `issued_at` (every phone derives the same one), then its local
+     * `has_warnings`: the [stored] one when what it follows from is unchanged, else worked out
+     * from the synced columns. A receipt new to this phone arrives without one; another phone's
+     * newer copy may have changed what it follows from. Only those are read, so a merge does not
+     * parse every receipt in the household.
      */
-    private fun withWarningFlag(receipt: Row, stored: Row?): Row {
+    private fun withWarningFlag(merged: Row, stored: Row?, zone: () -> ZoneId): Row {
+        val day = merged[ReceiptWarningFlags.DAY] as? String
+        val receipt = if (day != null && storedLocalDate(day) != null) {
+            merged
+        } else {
+            val issuedAt = merged[ReceiptWarningFlags.ISSUED_AT] as? Long ?: 0L
+            val repaired = ReceiptWarningFlags.repairedDay(day, issuedAt, zone())
+            merged + (ReceiptWarningFlags.DAY to repaired)
+        }
         if (stored != null && ReceiptWarningFlags.SOURCES.all { receipt[it] == stored[it] }) {
             return receipt + (ReceiptWarningFlags.COLUMN to stored[ReceiptWarningFlags.COLUMN])
         }
-        val flag = ReceiptWarningFlags.of(
-            (receipt["source_data"] as? String).orEmpty(),
-            (receipt["validation_warnings"] as? String).orEmpty(),
-            (receipt["issued_local_date"] as? String).orEmpty(),
-        )
+        val flag = ReceiptWarningFlags.of { receipt[it] as? String }
         return receipt + (ReceiptWarningFlags.COLUMN to if (flag) 1L else 0L)
     }
 
@@ -81,9 +90,13 @@ internal object SnapshotStore {
     private fun write(db: SupportSQLiteDatabase, table: String, rows: Map<String, Row>) {
         val current = rows(db, "SELECT * FROM `$table`")
             .associateBy { it.getValue(SyncSchema.ID) as String }
+        val zone by lazy { ReceiptWarningFlags.zone(db) }
         rows.forEach { (id, merged) ->
             val stored = current[id]
-            val row = if (table == SyncSchema.RECEIPT) withWarningFlag(merged, stored) else merged
+            val row = when (table) {
+                SyncSchema.RECEIPT -> withWarningFlag(merged, stored) { zone }
+                else -> merged
+            }
             when {
                 stored == null -> db.insert(table, SQLiteDatabase.CONFLICT_ABORT, row.values())
 

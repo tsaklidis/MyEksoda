@@ -12,7 +12,9 @@ import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import io.eksoda.core.data.imports.ImportHarness
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
+import io.eksoda.core.data.imports.ImportHarness.Companion.NOW
 import io.eksoda.core.model.DocumentKind
+import io.eksoda.core.model.ImportStatus
 import io.eksoda.core.model.LineType
 import io.eksoda.core.model.MatchStatus
 import io.eksoda.core.model.PaymentMethod
@@ -108,17 +110,28 @@ class DamagedReceiptTest {
     }
 
     @Test
-    fun `a day that cannot be read shows the day of the receipt's time, and says so`() = runTest {
-        for (day in listOf("", "2026-13-01", "2026-11-31")) {
-            damage("UPDATE receipt SET issued_local_date = '$day' WHERE id = ?")
-            val listed = app.repository.getReceipts(ReceiptFilter()).asSnapshot().single()
-            assertThat(listed.issuedDate, name = day).isEqualTo(LocalDate.of(2026, 11, 21))
-            val detail = checkNotNull(detail())
-            assertThat(detail.receipt.issuedDate, name = day).isEqualTo(LocalDate.of(2026, 11, 21))
-            assertThat(detail.warnings, name = day).containsExactly(damage)
-            assertWarnedEverywhere(true)
+    fun `a day that cannot be read shows the day of the receipt's time, then is stored so`() =
+        runTest {
+            for (day in listOf("", "2026-13-01", "2026-11-31")) {
+                // Damaged behind the app's back: shown with the day of its time, and as damage.
+                db.execSQL(
+                    "UPDATE receipt SET issued_local_date = '$day' WHERE id = ?",
+                    arrayOf(receiptId),
+                )
+                val listed = app.repository.getReceipts(ReceiptFilter()).asSnapshot().single()
+                assertThat(listed.issuedDate, name = day).isEqualTo(LocalDate.of(2026, 11, 21))
+                val detail = checkNotNull(detail())
+                assertThat(detail.receipt.issuedDate, name = day)
+                    .isEqualTo(LocalDate.of(2026, 11, 21))
+                assertThat(detail.warnings, name = day).containsExactly(damage)
+                // Worked out again (a start, a restore, a sync): the day is derived from the
+                // receipt's time, as the importer does, so nothing is missing any more.
+                ReceiptWarningFlags.refreshAll(db)
+                assertThat(app.text("SELECT issued_local_date FROM receipt"), name = day)
+                    .isEqualTo("2026-11-21")
+                assertWarnedEverywhere(false)
+            }
         }
-    }
 
     @Test
     fun `codes this version does not know read as unknown, and are not damage`() = runTest {
@@ -144,7 +157,24 @@ class DamagedReceiptTest {
     @Test
     fun `an import job with a status this version does not know is left out of the imports`() =
         runTest {
-            db.execSQL("UPDATE import_job SET status = 'paused', outcome = 'merged'")
+            val known = app.repository.getImportJobs(null).asSnapshot().single().id
+            // More than the first load of jobs a newer version wrote, all newer than the one this
+            // version knows: left out before paging, so the known one still shows.
+            repeat(UNKNOWN_JOBS) { i ->
+                db.execSQL(
+                    "INSERT INTO import_job (id, provider_code, url_identity, submitted_url, " +
+                        "url_fingerprint, source_host, status, outcome, attempt_count, " +
+                        "receipt_id, created_at, updated_at) VALUES (?, 'impact', ?, " +
+                        "'https://x.invalid', 'fp', 'x.invalid', 'paused', 'merged', 1, " +
+                        "NULL, ?, ?)",
+                    arrayOf<Any>("new-$i", "new-$i", NOW + 1 + i, NOW + 1 + i),
+                )
+            }
+            assertThat(app.repository.getImportJobs(null).asSnapshot().map { it.id })
+                .containsExactly(known)
+            val completed = app.repository.getImportJobs(ImportStatus.COMPLETED).asSnapshot()
+            assertThat(completed.map { it.id }).containsExactly(known)
+            db.execSQL("UPDATE import_job SET status = 'paused' WHERE id = ?", arrayOf(known))
             assertThat(app.repository.getImportJobs(null).asSnapshot()).isEqualTo(emptyList())
             // The receipt it made is not affected.
             assertThat(checkNotNull(detail()).receipt.id).isEqualTo(receiptId)
@@ -189,5 +219,10 @@ class DamagedReceiptTest {
         assertFailure { db.execSQL("DELETE FROM merchant WHERE id = ?", arrayOf(merchantId)) }
         assertThat(app.count("SELECT COUNT(*) FROM merchant WHERE id = ?", merchantId) == 1L)
             .isTrue()
+    }
+
+    private companion object {
+        /** More than the imports list's first load (two pages of 40). */
+        const val UNKNOWN_JOBS = 150
     }
 }

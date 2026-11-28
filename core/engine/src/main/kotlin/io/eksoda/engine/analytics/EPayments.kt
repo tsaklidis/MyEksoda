@@ -1,11 +1,6 @@
 package io.eksoda.engine.analytics
 
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
+import io.eksoda.engine.persist.StoredReceipt
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -48,32 +43,16 @@ public fun electronicPart(payments: List<PaymentPart>): BigDecimal =
 
 /**
  * The electronic part of one receipt paid in several ways, read from its stored canonical JSON
- * (the `payments` array of `CanonicalJson`). A [creditNote] gives money back, so its part is
- * negative. Data that cannot be read counts 0, and a payment whose amount is not a number is left
- * out: one bad receipt never hides the year's total.
+ * the way its receipt screen reads it ([StoredReceipt.payments]), so the total counts exactly the
+ * payments the screen shows. A [creditNote] gives money back, so its part is negative. Data that
+ * cannot be read counts 0, and a payment without a readable amount is left out: one bad receipt
+ * never hides the year's total.
  */
 public fun electronicPartOf(canonicalJson: String, creditNote: Boolean): BigDecimal {
-    val part = electronicPart(paymentsOf(canonicalJson))
+    val payments = StoredReceipt(canonicalJson).payments.map { PaymentPart(it.method, it.amount) }
+    val part = electronicPart(payments)
     return if (creditNote) part.negate() else part
 }
-
-private fun paymentsOf(canonicalJson: String): List<PaymentPart> {
-    val root = try {
-        Json.parseToJsonElement(canonicalJson)
-    } catch (_: SerializationException) {
-        return emptyList()
-    }
-    val payments = (root as? JsonObject)?.get("payments") as? JsonArray ?: return emptyList()
-    return payments.mapNotNull { element ->
-        val payment = element as? JsonObject ?: return@mapNotNull null
-        val amount = payment.text("amount")?.toBigDecimalOrNull() ?: return@mapNotNull null
-        PaymentPart(payment.text("method"), amount)
-    }
-}
-
-/** A string or number field's text; null when it is missing, null, or not a primitive. */
-private fun JsonObject.text(key: String): String? =
-    (get(key) as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
 
 /** How the year is going against the target ([ePaymentPace]). */
 public data class EPaymentPace(

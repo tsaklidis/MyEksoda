@@ -2,7 +2,6 @@ package io.eksoda.core.data.repository
 
 import androidx.paging.Pager
 import androidx.paging.PagingData
-import androidx.paging.filter
 import androidx.paging.map
 import io.eksoda.core.data.db.WriteCoordinator
 import io.eksoda.core.data.di.DefaultDispatcher
@@ -102,13 +101,12 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     /**
      * A job whose status this version does not know (one a newer version wrote, brought back by
-     * a restore) is left out: there is nothing true to say about it.
+     * a restore) is left out: there is nothing true to say about it. The query leaves it out,
+     * before paging, so no page is emptied after it was loaded.
      */
     override fun getImportJobs(status: ImportStatus?): Flow<PagingData<ImportJob>> =
-        Pager(listPagingConfig(PAGE_SIZE)) { jobs.pagingRows(status?.code) }.flow
-            .map { page ->
-                page.filter { importStatusOf(it.status) != null }.map { it.toModel() }
-            }
+        Pager(listPagingConfig(PAGE_SIZE)) { jobs.pagingRows(status?.code, KNOWN_STATUSES) }.flow
+            .map { page -> page.map { it.toModel() } }
 
     override val pendingImportCount: Flow<Int> = jobs.observePendingCount()
 
@@ -316,6 +314,9 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     private companion object {
         const val PAGE_SIZE = 40
+
+        /** The import statuses this version can show. */
+        val KNOWN_STATUSES = ImportStatus.entries.map { it.code }
 
         /** `user_note` is up to 2000 characters. */
         const val MAX_NOTE_LENGTH = 2000

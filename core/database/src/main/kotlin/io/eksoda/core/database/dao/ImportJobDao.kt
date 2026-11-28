@@ -48,7 +48,10 @@ interface ImportJobDao {
 
     /**
      * Jobs newest first, with the merchant and total of an imported receipt; only those with
-     * [status] when it is set. Paged, so the list never loads every import ever made.
+     * [status] when it is set, and only those whose status is one of [known] (the ones this
+     * version can show: a newer version's, brought back by a restore, are left out here, before
+     * paging, so a page is never emptied after it was loaded). Paged, so the list never loads
+     * every import ever made.
      */
     @Query(
         """SELECT import_job.id, import_job.provider_code, import_job.source_host,
@@ -59,9 +62,10 @@ interface ImportJobDao {
            FROM import_job LEFT JOIN receipt ON receipt.id = import_job.receipt_id
            LEFT JOIN merchant ON merchant.id = receipt.merchant_id
            WHERE (:status IS NULL OR import_job.status = :status)
+           AND import_job.status IN (:known)
            ORDER BY import_job.created_at DESC, import_job.id""",
     )
-    fun pagingRows(status: String?): PagingSource<Int, ImportJobRow>
+    fun pagingRows(status: String?, known: List<String>): PagingSource<Int, ImportJobRow>
 
     /** The jobs still importing (Home's counter). */
     @Query("SELECT COUNT(*) FROM import_job WHERE status = 'pending'")

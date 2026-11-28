@@ -86,6 +86,8 @@ class StoredReceiptTest {
             """{"amount":"5.00","method_label":["VISA"]}""",
             """{"amount":"5.00","method_label":true}""",
             """{"amount":"5.00","derived":"yes"}""",
+            // A flag is a JSON boolean: the text "true" is the wrong type, not an estimate.
+            """{"amount":"5.00","derived":"true"}""",
         )
         for (entry in cases) {
             val payment = stored("""{"payments":[$entry]}""").let { data ->
@@ -133,11 +135,15 @@ class StoredReceiptTest {
             assertThat(data.hasLineItems).isEqualTo(true)
             assertThat(data.reported()).containsExactly(DAMAGE)
         }
-        val garbledLines = stored("""{"coverage":{"issue_time":"date_only","line_items":"no"}}""")
-        // What could be read still shows.
-        assertThat(garbledLines.issueTime).isEqualTo(IssueTime.DATE_ONLY)
-        assertThat(garbledLines.hasLineItems).isEqualTo(true)
-        assertThat(garbledLines.reported()).containsExactly(DAMAGE)
+        // The text "false" is not the JSON boolean false: it is the wrong type too.
+        for (lines in listOf("\"no\"", "\"false\"", "0")) {
+            val garbledLines =
+                stored("""{"coverage":{"issue_time":"date_only","line_items":$lines}}""")
+            // What could be read still shows.
+            assertThat(garbledLines.issueTime, name = lines).isEqualTo(IssueTime.DATE_ONLY)
+            assertThat(garbledLines.hasLineItems, name = lines).isEqualTo(true)
+            assertThat(garbledLines.reported(), name = lines).containsExactly(DAMAGE)
+        }
         // A newer version's issue time, and an explicit null, read as an exact time.
         for (time in listOf("\"to_the_second\"", "null")) {
             val data = stored("""{"coverage":{"issue_time":$time,"line_items":false}}""")

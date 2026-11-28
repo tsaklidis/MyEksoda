@@ -10,7 +10,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -26,7 +25,8 @@ import java.time.format.DateTimeParseException
  * - An optional field that is absent keeps its default (no coverage: an exact time, with lines).
  *   An issue time this version does not know (a newer version's) reads as exact.
  * - Texts and amounts are JSON strings, as the writer stores them (amounts with their printed
- *   scale); a number, boolean, array or object in their place is the wrong type.
+ *   scale); a number, boolean, array or object in their place is the wrong type. Flags are JSON
+ *   booleans and line numbers JSON numbers: a string in their place (`"true"`, `"2"`) is too.
  * - An optional field that cannot be read keeps its default too, and its entry still shows: a
  *   payment's method, label or estimated flag, a VAT line's rate, a warning's line number.
  * - A part that cannot be read (invalid JSON, the wrong shape or type, or a required amount,
@@ -39,14 +39,17 @@ import java.time.format.DateTimeParseException
  * Whether the screen shows any warning ([hasWarnings]) is also stored, as `receipt.has_warnings`,
  * for the list's mark and filter (core:data `ReceiptWarningFlags`). Raise [RULES] whenever what
  * this class reads as damage changes, so the stored flags are worked out again.
+ *
+ * Analytics that need only the payments (core:engine `electronicPartOf`) leave out the warnings
+ * and the day: none, and a day that is not read.
  */
 public class StoredReceipt(
     sourceData: String,
-    validationWarnings: String,
-    issuedLocalDate: String,
+    validationWarnings: String = "[]",
+    issuedLocalDate: String? = null,
 ) {
     /** Whether some part could not be read; set while the properties below are read. */
-    private var unreadable = storedLocalDate(issuedLocalDate) == null
+    private var unreadable = issuedLocalDate != null && storedLocalDate(issuedLocalDate) == null
 
     private val source: JsonObject? = read { Json.parseToJsonElement(sourceData).jsonObject }
     private val coverage: JsonObject? = read { source?.present("coverage")?.jsonObject }
@@ -57,7 +60,7 @@ public class StoredReceipt(
     } ?: IssueTime.EXACT
 
     public val hasLineItems: Boolean = read {
-        coverage?.present("line_items")?.let { it.jsonPrimitive.booleanOrNull ?: unreadable() }
+        coverage?.present("line_items")?.let(::flag)
     } ?: true
 
     public val payments: List<StoredPayment> = entries("payments") { payment ->
@@ -86,8 +89,7 @@ public class StoredReceipt(
                     StoredWarning(
                         code = issue.string("code") ?: unreadable(),
                         lineNumber = read {
-                            issue.present("line_number")
-                                ?.let { it.jsonPrimitive.intOrNull ?: unreadable() }
+                            issue.present("line_number")?.let(::lineNumber)
                         },
                     )
                 }
@@ -121,7 +123,10 @@ public class StoredReceipt(
         decimal(entry, key) ?: unreadable()
 
     private fun flag(element: JsonElement): Boolean =
-        element.jsonPrimitive.booleanOrNull ?: unreadable()
+        element.nonString().booleanOrNull ?: unreadable()
+
+    private fun lineNumber(element: JsonElement): Int =
+        element.nonString().intOrNull ?: unreadable()
 
     public companion object {
         /**
@@ -174,5 +179,9 @@ private fun JsonObject.present(key: String): JsonElement? = get(key)?.takeUnless
 private fun JsonObject.string(key: String): String? = present(key)?.let { value ->
     (value as? JsonPrimitive)?.takeIf { it.isString }?.content ?: unreadable()
 }
+
+/** A JSON boolean or number; a string is the wrong type, even one that reads as either. */
+private fun JsonElement.nonString(): JsonPrimitive =
+    (this as? JsonPrimitive)?.takeUnless { it.isString } ?: unreadable()
 
 private fun unreadable(): Nothing = throw IllegalArgumentException("not the stored shape")

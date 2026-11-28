@@ -47,8 +47,12 @@ class GoalsTest {
               "not an object"
             ]}
         """.trimIndent()
-        assertThat(electronicPartOf(json, creditNote = false).toPlainString()).isEqualTo("13.50")
-        assertThat(electronicPartOf(json, creditNote = true).toPlainString()).isEqualTo("-13.50")
+        // Only what the receipt screen shows counts (StoredReceipt): an amount stored as a
+        // number is the wrong type, and is left out there and here.
+        assertThat(electronicPartOf(json, creditNote = false).toPlainString()).isEqualTo("12.50")
+        assertThat(electronicPartOf(json, creditNote = true).toPlainString()).isEqualTo("-12.50")
+        val bank = """{"payments": [{"amount": "1.00", "method": "bank"}]}"""
+        assertThat(electronicPartOf(bank, creditNote = false).toPlainString()).isEqualTo("1.00")
     }
 
     @Test

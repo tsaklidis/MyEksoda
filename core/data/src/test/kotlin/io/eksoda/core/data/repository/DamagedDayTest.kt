@@ -4,6 +4,7 @@ import androidx.paging.testing.asSnapshot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import io.eksoda.core.data.backup.BackupArchive
@@ -12,6 +13,7 @@ import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
 import io.eksoda.core.database.dao.ReceiptDao
 import io.eksoda.core.model.ReceiptFilter
 import io.eksoda.engine.persist.storedLocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -23,9 +25,11 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 /**
- * A receipt whose stored day cannot be read lists with the day of its time, marked as damaged,
- * but is in no range of days: SQL cannot know its day, so it is never counted under a wrong one,
- * and nothing that reads days back (analytics, a backup's manifest) meets it.
+ * A receipt whose stored day cannot be read. Every write path derives the day again from the
+ * receipt's time (ReceiptWarningFlags), as the importer does; until one runs (the row was damaged
+ * behind the app's back), it lists with the day of its time but is in no range of days: SQL cannot
+ * know its day, so it is never counted under a wrong one, and nothing that reads days back
+ * (analytics, a backup's manifest) meets it.
  */
 @RunWith(AndroidJUnit4::class)
 class DamagedDayTest {
@@ -46,7 +50,6 @@ class DamagedDayTest {
             "UPDATE receipt SET issued_local_date = '2026-11-1x' WHERE id = ?",
             arrayOf(receiptId),
         )
-        ReceiptWarningFlags.refreshAll(db)
     }
 
     @After
@@ -64,18 +67,31 @@ class DamagedDayTest {
         app.dispatcher,
     )
 
+    private val november = ReceiptFilter(
+        issuedFrom = LocalDate.of(2026, 11, 1),
+        issuedTo = LocalDate.of(2026, 11, 30),
+    )
+
     @Test
     fun `it lists, and is in no range of days`() = runTest {
         val listed = app.repository.getReceipts(ReceiptFilter()).asSnapshot().single()
         assertThat(listed.issuedDate).isEqualTo(LocalDate.of(2026, 11, 21))
-        assertThat(listed.hasWarnings).isTrue()
-        val november = ReceiptFilter(
-            issuedFrom = LocalDate.of(2026, 11, 1),
-            issuedTo = LocalDate.of(2026, 11, 30),
-        )
+        assertThat(checkNotNull(app.repository.getReceipt(receiptId).first()).receipt.hasWarnings)
+            .isTrue()
         assertThat(app.repository.getReceipts(november).asSnapshot()).isEqualTo(emptyList())
         val untilToday = ReceiptFilter(issuedTo = LocalDate.of(2026, 11, 22))
         assertThat(app.repository.getReceipts(untilToday).asSnapshot()).isEqualTo(emptyList())
+    }
+
+    @Test
+    fun `once worked out again it is stored on the day of its time, and counted there`() = runTest {
+        ReceiptWarningFlags.refreshAll(db)
+        assertThat(app.text("SELECT issued_local_date FROM receipt")).isEqualTo("2026-11-21")
+        assertThat(app.repository.getReceipts(november).asSnapshot().map { it.id })
+            .isEqualTo(listOf(receiptId))
+        val days = app.database.analyticsDao().dayTotals("2026-10-01", "2026-11-30", "EUR")
+        assertThat(days.map { it.key }).isEqualTo(listOf("2026-11-21"))
+        assertThat(app.repository.getRecentReceipts(1).first().single().hasWarnings).isFalse()
     }
 
     @Test

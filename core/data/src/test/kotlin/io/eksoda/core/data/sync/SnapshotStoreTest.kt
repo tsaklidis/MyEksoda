@@ -151,6 +151,24 @@ class SnapshotStoreTest {
     }
 
     @Test
+    fun `a damaged day is derived again from the receipt's time, the same on both phones`() {
+        b.execSQL("UPDATE receipt SET issued_local_date = '2026-13-01' WHERE id = 'r2'")
+
+        sync()
+
+        // issued_at 1763200000000 is 2025-11-15 in Athens, the household's zone.
+        assertThat(value(a, "SELECT issued_local_date FROM receipt WHERE id = 'r2'"))
+            .isEqualTo("2025-11-15")
+        assertThat(value(b, "SELECT issued_local_date FROM receipt WHERE id = 'r2'"))
+            .isEqualTo("2025-11-15")
+        assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'r2'")).isEqualTo("0")
+        // The repair is the same on both phones, so syncing again changes nothing.
+        val (onA, onB) = sync()
+        assertThat(synced(a)).isEqualTo(synced(b))
+        listOf(onA, onB).forEach { assertThat(it.updated).isEqualTo(0) }
+    }
+
+    @Test
     fun `the synced tables are the backup's tables except the local import queue`() {
         val synced = SyncSchema.TABLES.map { it.name }
         assertThat(synced + SyncSchema.TOMBSTONE + "import_job")

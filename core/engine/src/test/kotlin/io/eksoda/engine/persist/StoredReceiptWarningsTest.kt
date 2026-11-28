@@ -32,7 +32,8 @@ class StoredReceiptWarningsTest {
 
     @Test
     fun `a warning whose line number cannot be read keeps its code, without the line`() {
-        for (line in listOf("\"two\"", "2.5", "true", "[2]", "{\"n\":2}")) {
+        // A line number is a JSON number: the text "2" is the wrong type too.
+        for (line in listOf("\"two\"", "\"2\"", "2.5", "true", "[2]", "{\"n\":2}")) {
             val data = stored(
                 "{}",
                 """[{"code":"line_total_mismatch","line_number":$line},""" +
