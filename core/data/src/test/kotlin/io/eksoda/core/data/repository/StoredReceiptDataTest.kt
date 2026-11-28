@@ -64,6 +64,9 @@ class StoredReceiptDataTest {
             """{"amount":"","method":"card"}""",
             """{"amount":"five","method":"card"}""",
             """{"amount":{"value":"5"},"method":"card"}""",
+            // The writer stores amounts as strings, with their printed scale.
+            """{"amount":5,"method":"card"}""",
+            """{"amount":true,"method":"card"}""",
             """{"method":"card"}""",
         )
         for (entry in bad) {
@@ -78,7 +81,9 @@ class StoredReceiptDataTest {
     fun `a payment's unreadable optional field keeps its default, the payment still shows`() {
         val cases = listOf(
             """{"amount":"5.00","method":{"code":"card"}}""",
+            """{"amount":"5.00","method":123}""",
             """{"amount":"5.00","method_label":["VISA"]}""",
+            """{"amount":"5.00","method_label":true}""",
             """{"amount":"5.00","derived":"yes"}""",
         )
         for (entry in cases) {
@@ -99,6 +104,7 @@ class StoredReceiptDataTest {
             """{"rate":"24","vat":"0.24"}""",
             """{"rate":"24","net":"1.00"}""",
             """{"rate":"24","net":"1,00","vat":"0.24"}""",
+            """{"rate":"24","net":1,"vat":"0.24"}""",
         )
         for (entry in bad) {
             val data = stored("""{"vat_breakdown":[$entry]}""")
@@ -108,7 +114,7 @@ class StoredReceiptDataTest {
         val noRate = stored("""{"vat_breakdown":[{"rate":null,"net":"1.00","vat":"0"}]}""")
         assertThat(noRate.vatBreakdown.single().rate).isNull()
         assertThat(noRate.warnings).isEqualTo(emptyList())
-        for (rate in listOf("\"twenty\"", "{\"value\":24}")) {
+        for (rate in listOf("\"twenty\"", "24", "{\"value\":24}")) {
             val data = stored("""{"vat_breakdown":[{"rate":$rate,"net":"1.00","vat":"0.24"}]}""")
             val line = data.vatBreakdown.single()
             assertThat(line.rate, name = rate).isNull()
@@ -138,6 +144,13 @@ class StoredReceiptDataTest {
             assertThat(data.hasLineItems).isFalse()
             assertThat(data.warnings).isEqualTo(emptyList())
         }
+        // An issue time that is not a string is the wrong type, not a newer version's code.
+        for (time in listOf("123", "true", "[\"date_only\"]")) {
+            val data = stored("""{"coverage":{"issue_time":$time,"line_items":false}}""")
+            assertThat(data.issueTime, name = time).isEqualTo(IssueTime.EXACT)
+            assertThat(data.hasLineItems).isFalse()
+            assertThat(data.warnings, name = time).containsExactly(damage)
+        }
     }
 
     @Test
@@ -148,7 +161,8 @@ class StoredReceiptDataTest {
         }
         val mixed = stored(
             "{}",
-            """[{"code":"total_mismatch"},{"line_number":2},{"code":"x","line_number":"two"},7]""",
+            """[{"code":"total_mismatch"},{"line_number":2},{"code":7},""" +
+                """{"code":"x","line_number":"two"},7]""",
         )
         assertThat(mixed.warnings).containsExactly(ReceiptWarning("total_mismatch", null), damage)
     }

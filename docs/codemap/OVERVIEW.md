@@ -225,7 +225,8 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   always opens (its total and lines are columns); a part that cannot be read (invalid JSON, wrong
   shape or type, a malformed or missing required amount) is left out and the detail gets one
   `ReceiptWarning.STORED_DATA_UNREADABLE` warning (core:model), shown with the others. Absent
-  optional fields keep defaults; unreadable ones keep them too, and are reported.
+  optional fields keep defaults; unreadable ones keep them too, and are reported. Texts and
+  amounts must be JSON strings, as the writer stores them; another type is damage.
 - Database key (`db/KeyManager.kt`, the only code touching keys): 32 random bytes, wrapped by an
   AES-GCM Android Keystore key in `noBackupFilesDir`, passed in raw-key form
   (`sqlCipherRawKey`, no PBKDF2 per connection). If unwrapping fails, never create a new empty

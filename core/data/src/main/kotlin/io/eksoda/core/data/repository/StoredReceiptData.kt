@@ -11,8 +11,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -26,6 +26,8 @@ import java.math.BigDecimal
  *
  * - An optional field that is absent keeps its default (no coverage: an exact time, with lines).
  *   An issue time this version does not know (a newer version's) reads as exact.
+ * - Texts and amounts are JSON strings, as the writer stores them (amounts with their printed
+ *   scale); a number, boolean, array or object in their place is the wrong type.
  * - An optional field that cannot be read keeps its default too, and its entry still shows.
  * - A part that cannot be read (invalid JSON, the wrong shape or type, or a required amount,
  *   which the writer always stores, that is missing or not a number) is left out; the rest shows.
@@ -42,7 +44,7 @@ internal class StoredReceiptData(sourceData: String, validationWarnings: String,
     private val coverage: JsonObject? = read { source?.present("coverage")?.jsonObject }
 
     val issueTime: IssueTime = read {
-        when (coverage?.present("issue_time")?.jsonPrimitive?.content) {
+        when (coverage?.string("issue_time")) {
             "approximate" -> IssueTime.APPROXIMATE
             "date_only" -> IssueTime.DATE_ONLY
             else -> IssueTime.EXACT
@@ -56,8 +58,8 @@ internal class StoredReceiptData(sourceData: String, validationWarnings: String,
     val payments: List<ReceiptPayment> = entries("payments") { payment ->
         ReceiptPayment(
             amount = Money(required(payment, "amount"), currency),
-            method = PaymentMethod.fromCode(read { text(payment, "method") }),
-            label = read { text(payment, "method_label") },
+            method = PaymentMethod.fromCode(read { payment.string("method") }),
+            label = read { payment.string("method_label") },
             estimated = read { payment.present("derived")?.let(::flag) } ?: false,
         )
     }
@@ -76,7 +78,7 @@ internal class StoredReceiptData(sourceData: String, validationWarnings: String,
                 read {
                     val issue = element.jsonObject
                     ReceiptWarning(
-                        code = issue.present("code")?.jsonPrimitive?.contentOrNull ?: unreadable(),
+                        code = issue.string("code") ?: unreadable(),
                         lineNumber = issue.present("line_number")
                             ?.let { it.jsonPrimitive.intOrNull ?: unreadable() },
                     )
@@ -109,11 +111,8 @@ internal class StoredReceiptData(sourceData: String, validationWarnings: String,
         return array.mapNotNull { element -> read { map(element.jsonObject) } }
     }
 
-    private fun text(entry: JsonObject, key: String): String? =
-        entry.present(key)?.jsonPrimitive?.content
-
     private fun decimal(entry: JsonObject, key: String): BigDecimal? =
-        entry.present(key)?.let { BigDecimal(it.jsonPrimitive.content) }
+        entry.string(key)?.let(::BigDecimal)
 
     private fun required(entry: JsonObject, key: String): BigDecimal =
         decimal(entry, key) ?: unreadable()
@@ -124,5 +123,10 @@ internal class StoredReceiptData(sourceData: String, validationWarnings: String,
 
 /** The value of [key], or null when it is absent or JSON null. */
 private fun JsonObject.present(key: String): JsonElement? = get(key)?.takeUnless { it is JsonNull }
+
+/** The string [key], or null when it is absent or JSON null; any other type is unreadable. */
+private fun JsonObject.string(key: String): String? = present(key)?.let { value ->
+    (value as? JsonPrimitive)?.takeIf { it.isString }?.content ?: unreadable()
+}
 
 private fun unreadable(): Nothing = throw IllegalArgumentException("not the stored shape")
