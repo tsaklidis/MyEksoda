@@ -107,7 +107,12 @@ public data class ReceiptPayment(
 
 public data class VatAmount(val rate: BigDecimal?, val net: Money, val vat: Money)
 
-public data class ReceiptWarning(val code: String, val lineNumber: Int?)
+public data class ReceiptWarning(val code: String, val lineNumber: Int?) {
+    public companion object {
+        /** Part of a receipt's stored details could not be read (core:data), so it is left out. */
+        public const val STORED_DATA_UNREADABLE: String = "stored_data_unreadable"
+    }
+}
 
 /** Everything Receipt detail shows. */
 public data class ReceiptDetail(

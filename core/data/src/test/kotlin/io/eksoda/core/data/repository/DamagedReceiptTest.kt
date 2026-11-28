@@ -61,7 +61,7 @@ class DamagedReceiptTest {
             assertThat(detail.items.size).isEqualTo(7)
             assertThat(detail.payments).isEqualTo(emptyList())
             assertThat(detail.warnings)
-                .containsExactly(ReceiptWarning(StoredReceiptData.UNREADABLE, null))
+                .containsExactly(ReceiptWarning(ReceiptWarning.STORED_DATA_UNREADABLE, null))
             // The list still shows it.
             assertThat(app.repository.getRecentReceipts(1).first().single().id).isEqualTo(receiptId)
         }

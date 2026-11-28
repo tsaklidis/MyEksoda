@@ -4,24 +4,24 @@ import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
-import assertk.assertions.isNotNull
 import assertk.assertions.isNull
-import io.eksoda.core.data.repository.StoredReceiptData.Companion.UNREADABLE
 import io.eksoda.core.model.IssueTime
+import io.eksoda.core.model.PaymentMethod
 import io.eksoda.core.model.ReceiptWarning
+import io.eksoda.core.model.ReceiptWarning.Companion.STORED_DATA_UNREADABLE
 import org.junit.Test
 import java.math.BigDecimal
 
 /**
  * The stored-data contract of the receipt detail: an old, foreign or damaged `source_data` or
  * `validation_warnings` never stops the receipt from opening. What can be read shows; what
- * cannot is left out, and [UNREADABLE] says so. One condition per case.
+ * cannot is left out, and [STORED_DATA_UNREADABLE] says so. One condition per case.
  */
 class StoredReceiptDataTest {
     private fun stored(source: String, warnings: String = "[]") =
         StoredReceiptData(source, warnings, currency = "EUR")
 
-    private val damage = ReceiptWarning(UNREADABLE, lineNumber = null)
+    private val damage = ReceiptWarning(STORED_DATA_UNREADABLE, lineNumber = null)
 
     /** Nothing from the source shows, and the damage is reported once. */
     private fun assertNothingRead(data: StoredReceiptData) {
@@ -29,7 +29,6 @@ class StoredReceiptDataTest {
         assertThat(data.vatBreakdown).isEqualTo(emptyList())
         assertThat(data.issueTime).isEqualTo(IssueTime.EXACT)
         assertThat(data.warnings).containsExactly(damage)
-        assertThat(data.damage).isNotNull()
     }
 
     @Test
@@ -66,8 +65,6 @@ class StoredReceiptDataTest {
             """{"amount":"five","method":"card"}""",
             """{"amount":{"value":"5"},"method":"card"}""",
             """{"method":"card"}""",
-            """{"amount":"5.00","method":{"code":"card"}}""",
-            """{"amount":"5.00","derived":"yes"}""",
         )
         for (entry in bad) {
             val data = stored("""{"payments":[{"amount":"1.00","method":"cash"},$entry]}""")
@@ -78,12 +75,30 @@ class StoredReceiptDataTest {
     }
 
     @Test
-    fun `a VAT line needs its net and VAT amounts, its rate may be absent but not garbled`() {
+    fun `a payment's unreadable optional field keeps its default, the payment still shows`() {
+        val cases = listOf(
+            """{"amount":"5.00","method":{"code":"card"}}""",
+            """{"amount":"5.00","method_label":["VISA"]}""",
+            """{"amount":"5.00","derived":"yes"}""",
+        )
+        for (entry in cases) {
+            val payment = stored("""{"payments":[$entry]}""").let { data ->
+                assertThat(data.warnings, name = entry).containsExactly(damage)
+                data.payments.single()
+            }
+            assertThat(payment.amount.amount, name = entry).isEqualTo(BigDecimal("5.00"))
+            assertThat(payment.method, name = entry).isEqualTo(PaymentMethod.fromCode(null))
+            assertThat(payment.label, name = entry).isNull()
+            assertThat(payment.estimated, name = entry).isFalse()
+        }
+    }
+
+    @Test
+    fun `a VAT line needs its net and VAT, a garbled rate is dropped but the line kept`() {
         val bad = listOf(
             """{"rate":"24","vat":"0.24"}""",
             """{"rate":"24","net":"1.00"}""",
             """{"rate":"24","net":"1,00","vat":"0.24"}""",
-            """{"rate":"twenty","net":"1.00","vat":"0.24"}""",
         )
         for (entry in bad) {
             val data = stored("""{"vat_breakdown":[$entry]}""")
@@ -93,6 +108,14 @@ class StoredReceiptDataTest {
         val noRate = stored("""{"vat_breakdown":[{"rate":null,"net":"1.00","vat":"0"}]}""")
         assertThat(noRate.vatBreakdown.single().rate).isNull()
         assertThat(noRate.warnings).isEqualTo(emptyList())
+        for (rate in listOf("\"twenty\"", "{\"value\":24}")) {
+            val data = stored("""{"vat_breakdown":[{"rate":$rate,"net":"1.00","vat":"0.24"}]}""")
+            val line = data.vatBreakdown.single()
+            assertThat(line.rate, name = rate).isNull()
+            assertThat(line.net.amount).isEqualTo(BigDecimal("1.00"))
+            assertThat(line.vat.amount).isEqualTo(BigDecimal("0.24"))
+            assertThat(data.warnings, name = rate).containsExactly(damage)
+        }
     }
 
     @Test
@@ -165,6 +188,5 @@ class StoredReceiptDataTest {
         assertThat(data.vatBreakdown).isEqualTo(emptyList())
         assertThat(data.hasLineItems).isFalse()
         assertThat(data.warnings).isEqualTo(emptyList())
-        assertThat(data.damage).isNull()
     }
 }

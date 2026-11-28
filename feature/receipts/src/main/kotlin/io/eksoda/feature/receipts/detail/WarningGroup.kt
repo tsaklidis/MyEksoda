@@ -94,35 +94,19 @@ private val AMOUNT_CHECKS = setOf(
 @StringRes
 internal fun warningRes(code: String): Int = when (code) {
     "line_amount_mismatch" -> R.string.warning_line_amount
-
     "unit_price_mismatch" -> R.string.warning_unit_price
-
     "discount_mismatch" -> R.string.warning_discount
-
     "discount_unreadable" -> R.string.warning_discount_unreadable
-
     "vat_rate_mismatch" -> R.string.warning_vat_rate
-
     "total_mismatch", "receipt_amount_mismatch" -> R.string.warning_total
-
     "total_discount_mismatch", "line_discounts_mismatch" -> R.string.warning_total_discount
-
     "vat_breakdown_mismatch", "vat_breakdown_rate_mismatch" -> R.string.warning_vat_breakdown
-
     "payment_mismatch" -> R.string.warning_payment
-
     "signature_mismatch" -> R.string.warning_signature_mismatch
-
     "amount_mismatch" -> R.string.warning_qr_amount
-
     "mark_missing" -> R.string.warning_mark_missing
-
     "non_eur_currency" -> R.string.warning_currency
-
     "unknown_document_type" -> R.string.warning_document_type
-
-    // core:data StoredReceiptData.UNREADABLE: part of the stored receipt could not be read.
-    "stored_data_unreadable" -> R.string.warning_stored_data
-
+    ReceiptWarning.STORED_DATA_UNREADABLE -> R.string.warning_stored_data
     else -> R.string.warning_other
 }

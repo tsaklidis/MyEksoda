@@ -5,6 +5,7 @@ import io.eksoda.core.model.Money
 import io.eksoda.core.model.PaymentMethod
 import io.eksoda.core.model.ReceiptPayment
 import io.eksoda.core.model.ReceiptWarning
+import io.eksoda.core.model.ReceiptWarning.Companion.STORED_DATA_UNREADABLE
 import io.eksoda.core.model.VatAmount
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -25,19 +26,19 @@ import java.math.BigDecimal
  *
  * - An optional field that is absent keeps its default (no coverage: an exact time, with lines).
  *   An issue time this version does not know (a newer version's) reads as exact.
- * - A part that cannot be read (invalid JSON, the wrong shape or type, an amount that is not a
- *   number, a required amount the writer always stores missing) is left out; the rest shows.
- * - Damage is reported, not hidden: [warnings] then ends with [UNREADABLE], which the receipt
- *   screen shows with the other warnings.
+ * - An optional field that cannot be read keeps its default too, and its entry still shows.
+ * - A part that cannot be read (invalid JSON, the wrong shape or type, or a required amount,
+ *   which the writer always stores, that is missing or not a number) is left out; the rest shows.
+ * - Damage is reported, not hidden: [warnings] then ends with [STORED_DATA_UNREADABLE], which
+ *   the receipt screen shows with the other warnings.
  *
  * The receipt itself (merchant, total, lines) is in the table's columns and never depends on this.
  */
 internal class StoredReceiptData(sourceData: String, validationWarnings: String, currency: String) {
-    /** The first part that could not be read, if any: why [UNREADABLE] is in [warnings]. */
-    var damage: IllegalArgumentException? = null
-        private set
+    /** Whether some part could not be read; set while the properties below are read. */
+    private var damaged = false
 
-    private val source: JsonObject? = read { json.parseToJsonElement(sourceData).jsonObject }
+    private val source: JsonObject? = read { Json.parseToJsonElement(sourceData).jsonObject }
     private val coverage: JsonObject? = read { source?.present("coverage")?.jsonObject }
 
     val issueTime: IssueTime = read {
@@ -55,41 +56,50 @@ internal class StoredReceiptData(sourceData: String, validationWarnings: String,
     val payments: List<ReceiptPayment> = entries("payments") { payment ->
         ReceiptPayment(
             amount = Money(required(payment, "amount"), currency),
-            method = PaymentMethod.fromCode(payment.present("method")?.jsonPrimitive?.content),
-            label = payment.present("method_label")?.jsonPrimitive?.content,
-            estimated = payment.present("derived")?.let { flag(it) } ?: false,
+            method = PaymentMethod.fromCode(read { text(payment, "method") }),
+            label = read { text(payment, "method_label") },
+            estimated = read { payment.present("derived")?.let(::flag) } ?: false,
         )
     }
 
     val vatBreakdown: List<VatAmount> = entries("vat_breakdown") { entry ->
         VatAmount(
-            rate = decimal(entry, "rate"),
+            rate = read { decimal(entry, "rate") },
             net = Money(required(entry, "net"), currency),
             vat = Money(required(entry, "vat"), currency),
         )
     }
 
-    val warnings: List<ReceiptWarning> = run {
-        val issues = read { json.parseToJsonElement(validationWarnings).jsonArray }.orEmpty()
-        val readable = issues.mapNotNull { element ->
-            read {
-                val issue = element.jsonObject
-                ReceiptWarning(
-                    code = issue.present("code")?.jsonPrimitive?.contentOrNull ?: unreadable(),
-                    lineNumber = issue.present("line_number")
-                        ?.let { it.jsonPrimitive.intOrNull ?: unreadable() },
-                )
+    private val readableWarnings: List<ReceiptWarning> =
+        read { Json.parseToJsonElement(validationWarnings).jsonArray }.orEmpty()
+            .mapNotNull { element ->
+                read {
+                    val issue = element.jsonObject
+                    ReceiptWarning(
+                        code = issue.present("code")?.jsonPrimitive?.contentOrNull ?: unreadable(),
+                        lineNumber = issue.present("line_number")
+                            ?.let { it.jsonPrimitive.intOrNull ?: unreadable() },
+                    )
+                }
             }
+
+    /**
+     * The stored warnings, then [STORED_DATA_UNREADABLE] when some part could not be read. A
+     * getter, so every part is read by the time it is asked, whatever the declaration order.
+     */
+    val warnings: List<ReceiptWarning>
+        get() = if (damaged) {
+            readableWarnings + ReceiptWarning(STORED_DATA_UNREADABLE, lineNumber = null)
+        } else {
+            readableWarnings
         }
-        if (damage != null) readable + ReceiptWarning(UNREADABLE, lineNumber = null) else readable
-    }
 
     /** [block]'s value, or null when the stored JSON does not have the shape it reads. */
     private fun <T> read(block: () -> T): T? = try {
         block()
-    } catch (exception: IllegalArgumentException) {
+    } catch (_: IllegalArgumentException) {
         // Invalid JSON (SerializationException), a wrong shape or type, a malformed number.
-        if (damage == null) damage = exception
+        damaged = true
         null
     }
 
@@ -99,6 +109,9 @@ internal class StoredReceiptData(sourceData: String, validationWarnings: String,
         return array.mapNotNull { element -> read { map(element.jsonObject) } }
     }
 
+    private fun text(entry: JsonObject, key: String): String? =
+        entry.present(key)?.jsonPrimitive?.content
+
     private fun decimal(entry: JsonObject, key: String): BigDecimal? =
         entry.present(key)?.let { BigDecimal(it.jsonPrimitive.content) }
 
@@ -107,12 +120,6 @@ internal class StoredReceiptData(sourceData: String, validationWarnings: String,
 
     private fun flag(element: JsonElement): Boolean =
         element.jsonPrimitive.booleanOrNull ?: unreadable()
-
-    companion object {
-        /** The warning code of a receipt whose stored details could not all be read. */
-        const val UNREADABLE = "stored_data_unreadable"
-        private val json = Json { ignoreUnknownKeys = true }
-    }
 }
 
 /** The value of [key], or null when it is absent or JSON null. */
