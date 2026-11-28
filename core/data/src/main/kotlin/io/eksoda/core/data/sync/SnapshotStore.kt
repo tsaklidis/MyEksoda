@@ -32,8 +32,8 @@ internal object SnapshotStore {
      * Makes the tables equal to [result]: first the rows it dropped or renamed go (children
      * first), then changed rows are updated and new ones inserted (parents first). Deleting a
      * renamed receipt clears its import jobs' link (`SET NULL`), so the links are set again
-     * afterwards, to the receipt kept, or the job is marked `receipt_deleted`. Each receipt
-     * written gets its `has_warnings` worked out from what it holds now ([withWarningFlag]).
+     * afterwards, to the receipt kept, or the job is marked `receipt_deleted`. A receipt new to
+     * this phone, or whose data changed, gets its `has_warnings` worked out ([withWarningFlag]).
      */
     fun apply(db: SupportSQLiteDatabase, result: MergeResult, now: Long) {
         // Rows are checked against their parents at commit, whatever the order of the writes.
@@ -43,14 +43,7 @@ internal object SnapshotStore {
             result.tables[table].orEmpty().associateBy { it.getValue(SyncSchema.ID) as String }
         }
         TABLES.asReversed().forEach { table -> removeDropped(db, table, kept.getValue(table).keys) }
-        TABLES.forEach { table ->
-            val rows = kept.getValue(table)
-            val written = when (table) {
-                SyncSchema.RECEIPT -> rows.mapValues { withWarningFlag(it.value) }
-                else -> rows
-            }
-            write(db, table, written)
-        }
+        TABLES.forEach { table -> write(db, table, kept.getValue(table)) }
         writeTombstones(db, result.tables[SyncSchema.TOMBSTONE].orEmpty())
         val receipts = kept.getValue(SyncSchema.RECEIPT).keys
         relinkJobs(db, links, result.remaps[SyncSchema.RECEIPT].orEmpty(), receipts, now)
@@ -60,10 +53,15 @@ internal object SnapshotStore {
     }
 
     /**
-     * [receipt] with its local `has_warnings` worked out from its synced columns. A receipt new
-     * to this phone arrives without one; another phone's copy may have changed what it is from.
+     * [receipt] with its local `has_warnings`: the [stored] one when what it follows from is
+     * unchanged, else worked out from the synced columns. A receipt new to this phone arrives
+     * without one; another phone's newer copy may have changed what it follows from. Only those
+     * are read, so a merge does not parse every receipt in the household.
      */
-    private fun withWarningFlag(receipt: Row): Row {
+    private fun withWarningFlag(receipt: Row, stored: Row?): Row {
+        if (stored != null && ReceiptWarningFlags.SOURCES.all { receipt[it] == stored[it] }) {
+            return receipt + (ReceiptWarningFlags.COLUMN to stored[ReceiptWarningFlags.COLUMN])
+        }
         val flag = ReceiptWarningFlags.of(
             (receipt["source_data"] as? String).orEmpty(),
             (receipt["validation_warnings"] as? String).orEmpty(),
@@ -83,8 +81,9 @@ internal object SnapshotStore {
     private fun write(db: SupportSQLiteDatabase, table: String, rows: Map<String, Row>) {
         val current = rows(db, "SELECT * FROM `$table`")
             .associateBy { it.getValue(SyncSchema.ID) as String }
-        rows.forEach { (id, row) ->
+        rows.forEach { (id, merged) ->
             val stored = current[id]
+            val row = if (table == SyncSchema.RECEIPT) withWarningFlag(merged, stored) else merged
             when {
                 stored == null -> db.insert(table, SQLiteDatabase.CONFLICT_ABORT, row.values())
 

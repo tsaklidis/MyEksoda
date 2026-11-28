@@ -210,6 +210,18 @@ interface ReceiptDao {
     suspend fun productOption(id: String): OptionRow?
 
     companion object {
+        /**
+         * The receipt's `issued_local_date` is a date: exactly `YYYY-MM-DD` and a real day.
+         * `julianday()` gives NULL for anything else and turns an impossible day (`2026-11-31`)
+         * into the next real one, so `date()` of it gives the text back only for a real day
+         * (`date()` alone keeps `2026-11-31` as it is). The same rule as core:engine
+         * `storedLocalDate` (DamagedDayTest). SQL that ranges over days keeps it, so a damaged day
+         * is never counted under a day it does not have (the receipt still lists, with the day of
+         * its time, and is marked as damaged).
+         */
+        const val READABLE_DAY: String =
+            "date(julianday(receipt.issued_local_date)) IS receipt.issued_local_date"
+
         /** What both selects add to the receipt's own columns. */
         const val ROW_EXTRAS: String = """merchant.display_name AS merchant_name,
             merchant.country_code AS merchant_country, merchant.vat_number AS merchant_vat,

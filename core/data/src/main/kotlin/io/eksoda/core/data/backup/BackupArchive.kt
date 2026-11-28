@@ -8,6 +8,7 @@ import io.eksoda.core.data.repository.BackupError
 import io.eksoda.core.data.repository.BackupException
 import io.eksoda.core.data.repository.ReceiptWarningFlags
 import io.eksoda.core.data.util.Fixed
+import io.eksoda.core.database.dao.ReceiptDao
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -100,7 +101,9 @@ internal object BackupArchive {
             if (it.moveToFirst()) it.getString(0) else null
         }
         val (first, last) = db.query(
-            "SELECT MIN(issued_local_date), MAX(issued_local_date) FROM receipt",
+            // A damaged day is no day: the manifest's dates must read back.
+            "SELECT MIN(issued_local_date), MAX(issued_local_date) FROM receipt " +
+                "WHERE ${ReceiptDao.READABLE_DAY}",
         ).use {
             it.moveToFirst()
             it.getStringOrNull(0) to it.getStringOrNull(1)

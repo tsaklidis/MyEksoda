@@ -67,10 +67,14 @@ internal object ReceiptQuery {
             filter.product?.let { add(ITEM_PRODUCT, it.id) }
         }
 
-        /** Days in the household timezone (`issued_local_date`) and totals, both inclusive. */
+        /**
+         * Days in the household timezone (`issued_local_date`) and totals, both inclusive. A
+         * receipt whose day cannot be read is in no range of days ([ReceiptDao.READABLE_DAY]).
+         */
         fun ranges(filter: ReceiptFilter) {
             filter.issuedFrom?.let { add("receipt.issued_local_date >= ?", it.toString()) }
             filter.issuedTo?.let { add("receipt.issued_local_date <= ?", it.toString()) }
+            if (filter.issuedFrom != null || filter.issuedTo != null) add(ReceiptDao.READABLE_DAY)
             filter.minTotal?.let { add("receipt.gross_total_minor >= ?", minor(it)) }
             filter.maxTotal?.let { add("receipt.gross_total_minor <= ?", minor(it)) }
         }

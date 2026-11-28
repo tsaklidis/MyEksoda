@@ -118,7 +118,8 @@ class SnapshotStoreTest {
     @Test
     fun `a receipt's warning flag is worked out on each phone and never sent`() {
         b.execSQL("UPDATE receipt SET source_data = '{', has_warnings = 1 WHERE id = 'r2'")
-        // A's own flag on its copy is wrong: the merge works it out again.
+        // A marker on A's own flag: a merge that leaves the receipt's data as it is keeps it,
+        // without reading the receipt again.
         a.execSQL("UPDATE receipt SET has_warnings = 1 WHERE id = 'rA'")
         val sent = transaction(b) { SnapshotStore.read(b) }.forPeer()
         assertThat(sent.tables.getValue(SyncSchema.RECEIPT).none { "has_warnings" in it }).isTrue()
@@ -127,11 +128,23 @@ class SnapshotStoreTest {
 
         // A receipt new to A arrives without a flag; A works it out from the damaged JSON.
         assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'r2'")).isEqualTo("1")
+        assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'rA'")).isEqualTo("1")
+        // B's copy of 400001 is now rA, new to B: B works its flag out.
+        assertThat(value(b, "SELECT has_warnings FROM receipt WHERE id = 'rA'")).isEqualTo("0")
+        // A newer copy that changes only a note keeps A's flag.
+        b.execSQL("UPDATE receipt SET user_note = 'x', updated_at = 50 WHERE id = 'rA'")
+        sync()
+        assertThat(value(a, "SELECT user_note FROM receipt WHERE id = 'rA'")).isEqualTo("x")
+        assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'rA'")).isEqualTo("1")
+        // A newer copy that changes what the flag follows from has it worked out again.
+        b.execSQL(
+            "UPDATE receipt SET issued_local_date = '2026-11-16', updated_at = 60 WHERE id = 'rA'",
+        )
+        sync()
         assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'rA'")).isEqualTo("0")
-        // A newer copy from the other phone changes what the flag follows from.
         b.execSQL(
             "UPDATE receipt SET validation_warnings = '[{\"code\":\"total_mismatch\"}]', " +
-                "updated_at = 50 WHERE id = 'rA'",
+                "updated_at = 70 WHERE id = 'rA'",
         )
         sync()
         assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'rA'")).isEqualTo("1")

@@ -54,6 +54,8 @@ class ImportWarningsTest {
         assertThat(detail.warnings).isEqualTo(listOf(ReceiptWarning("discount_unreadable", null)))
         assertThat(detail.receipt.hasWarnings).isTrue()
         assertThat(app.repository.getRecentReceipts(1).first().single().hasWarnings).isTrue()
+        // The import stores the flag the list's mark and filter read.
+        assertThat(app.count("SELECT has_warnings FROM receipt")).isEqualTo(1L)
         // The discount is left out, not guessed.
         val unread = "SELECT COUNT(*) FROM receipt_item WHERE line_number = 7 " +
             "AND discount_amount_minor IS NULL"

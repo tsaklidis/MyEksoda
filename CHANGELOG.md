@@ -18,10 +18,13 @@ household sync keeps working between 0.3.13 and 0.3.14.
 - **The receipt list marks the same receipts as their screens.** A receipt whose saved
   details were damaged showed a warning on its own screen but had no warning mark in the list,
   and the "Has warnings" filter left it out. The list's mark, the filter and the receipt
-  screen now agree. Your receipts are checked once, when the update first opens them.
+  screen now agree. Your receipts are checked once, the first time the app starts after the
+  update.
 - **A receipt with a damaged date opens.** A receipt whose saved day could not be read now
   shows the day of its time instead, and says some of its details could not be read, instead
-  of failing to open.
+  of failing to open. Since its saved day is unknown, it is left out of date filters and
+  spending totals instead of being counted on a wrong day, and it no longer breaks the month's
+  spending pace on Home or a backup.
 
 ## 0.3.13 - Scan a receipt again after it failed to save
 

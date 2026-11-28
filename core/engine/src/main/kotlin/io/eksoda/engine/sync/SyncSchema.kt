@@ -40,8 +40,9 @@ public object SyncSchema {
      * The version of what is synced: the database schema in which a synced column last changed.
      * Phones sync when theirs are equal, so a schema change to local columns or tables only (8:
      * `receipt.has_warnings`) does not stop a phone syncing with one that has not updated yet.
-     * Raise it to the new database version whenever a synced table gains, loses or changes a
-     * column; core:data `SyncShapeTest` fails until it is.
+     * Raise it to the new database version whenever a synced table changes: a column, its key,
+     * an index that makes rows unique, a foreign key (core:data `SyncShapeTest` fails until it
+     * is), or its [TableSpec] here.
      */
     public const val SHAPE: Int = 7
 

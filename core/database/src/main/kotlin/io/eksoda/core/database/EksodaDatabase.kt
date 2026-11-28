@@ -37,7 +37,7 @@ import io.eksoda.core.database.entity.TombstoneEntity
  * the database is built), and a test in `MigrationTest`. There is no destructive fallback: a
  * missing migration fails to open.
  *
- * 8 (manual, [migration7To8]): receipt.has_warnings, worked out from the stored JSON.
+ * 8 (manual, [MIGRATION_7_8]): receipt.has_warnings, seeded in SQL; core:data works it out.
  */
 @Database(
     entities = [

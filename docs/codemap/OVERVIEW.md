@@ -195,8 +195,9 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   `core/database/schemas/`. Version 4 shipped in 0.1.1, so **every schema change needs a
   migration** that keeps the data: an `AutoMigration` when Room can derive it (4 → 5 and
   5 → 6 and 6 → 7 are), else a manual `Migration` in `core/database/Migrations.kt`, added in
-  `DatabaseModule.addMigrations` (7 → 8 adds `receipt.has_warnings` and takes its backfill,
-  `ReceiptWarningFlags.refreshAll`, from core:data), plus a case in `core/database` `MigrationTest`
+  `DatabaseModule.addMigrations` (`MIGRATION_7_8` adds `receipt.has_warnings`, seeded in SQL;
+  a migration never reads receipt JSON, so one damaged row cannot stop the database opening),
+  plus a case in `core/database` `MigrationTest`
   (`MigrationTestHelper` on Robolectric, schemas as test assets). There is no destructive
   fallback: a missing migration fails to open. A new table also goes in `BackupArchive.TABLES`
   (household data) or `BackupArchive.LOCAL_TABLES` (about this phone: not exported, left as it
@@ -223,23 +224,32 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   is `instr(normalized_col, :key) > 0` on `normalizeText(query)`. Orderings end with the id in
   the same direction, matching the `(issued_at, id)` and `(gross_total_minor, id)` indexes.
 - The detail's payments, VAT analysis, time precision and warnings come from the row's JSON
-  (`source_data`, `validation_warnings`) through `repository/StoredReceiptData.kt`: the receipt
+  (`source_data`, `validation_warnings`) through core:engine `persist/StoredReceipt.kt` (next to
+  the writer, `sourceData`), mapped to core:model in `ReceiptRepositoryImpl`: the receipt
   always opens (its total and lines are columns); a part that cannot be read (invalid JSON, wrong
-  shape or type, a malformed or missing required amount) is left out and the detail gets one
-  `ReceiptWarning.STORED_DATA_UNREADABLE` warning (core:model), shown with the others. Absent
-  optional fields keep defaults; unreadable ones keep them too, and are reported. Texts and
+  shape or type, a malformed or missing required amount) is left out, `StoredReceipt.damaged`
+  is set and the detail gets one `ReceiptWarning.STORED_DATA_UNREADABLE` warning (core:model),
+  shown with the others. Absent optional fields keep defaults; unreadable ones keep them too
+  (a payment's method, a VAT rate, a warning's line number), and are reported. Texts and
   amounts must be JSON strings, as the writer stores them; another type is damage. An
-  `issued_local_date` that is not a date is damage too, and shows as the day of `issued_at`
-  (`issuedDateOf`). Every other strictly read column has a stated fallback (the comment above
-  the mapping in `ReceiptRepositoryImpl`): unknown codes read as unknown, an import job with an
-  unknown status is left out; one row never breaks the list or the detail.
+  `issued_local_date` that is not exactly a `YYYY-MM-DD` date (`storedLocalDate`) is damage too,
+  and shows as the day of `issued_at` (`issuedDateOf`); SQL that ranges over days (list date
+  filters, `AnalyticsDao`, the backup manifest's dates) keeps `ReceiptDao.READABLE_DAY`, the
+  same rule, so such a receipt is in no range of days. Every other strictly read column has a
+  stated fallback (the comment above the mapping in `ReceiptRepositoryImpl`): unknown codes read
+  as unknown, an import job with an unknown status is left out; one row never breaks the list
+  or the detail.
 - **Has warnings** is one answer everywhere: `receipt.has_warnings` (schema 8, a local column)
-  is `StoredReceiptData(...).warnings.isNotEmpty()`, stored by `repository/ReceiptWarningFlags`
-  whenever a row is written: Persister on import, `SnapshotStore.apply` for every receipt a
-  merge writes (VatRepair included), `BackupArchive.restore` (the file's value is not trusted)
-  and the 7 → 8 migration. The list's mark and the "has warnings" filter read the column; the
-  detail sets its mark from its own warnings. A new receipt writer must set it (no Kotlin
-  default on `ReceiptEntity.hasWarnings`).
+  is `StoredReceipt(...).hasWarnings`, kept by `repository/ReceiptWarningFlags`: Persister on
+  import (`issues.isNotEmpty()`: what was just written reads back whole), `SnapshotStore.apply`
+  for a receipt new to the phone or whose data changed (VatRepair included; the others keep
+  theirs), `BackupArchive.restore` (the file's value is not trusted), and
+  `ReceiptWarningRefresh` at the first start under each `StoredReceipt.RULES` (after the 7 → 8
+  migration's seed, and whenever what counts as damage changes: raise RULES with the rule).
+  `refreshAll` reads one row at a time, so a row that cannot be read at all is marked, not
+  fatal. The list's mark and the "has warnings" filter read the column; the detail sets its
+  mark from its own warnings. A new receipt writer must set it (no Kotlin default on
+  `ReceiptEntity.hasWarnings`).
 - Database key (`db/KeyManager.kt`, the only code touching keys): 32 random bytes, wrapped by an
   AES-GCM Android Keystore key in `noBackupFilesDir`, passed in raw-key form
   (`sqlCipherRawKey`, no PBKDF2 per connection). If unwrapping fails, never create a new empty
@@ -292,8 +302,10 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   change to a synced table may need its `TableSpec` updated. Phones sync when their
   `SyncSchema.SHAPE` (the database version in which a synced column last changed, 7) is
   equal, not their database version, so local columns can be added without splitting a
-  household between versions; core:data `SyncShapeTest` compares the synced columns with the
-  exported schema of SHAPE and fails until SHAPE is raised with a synced column.
+  household between versions; core:data `SyncShapeTest` compares each synced table (columns
+  with type, NOT NULL and default, primary key, unique indices, foreign keys; local columns left
+  out) with the exported schema of SHAPE and fails until SHAPE is raised. A `TableSpec` change
+  also raises SHAPE.
 - **Household sync pairing:** the household key (`HouseholdKey`, 32 bytes) is held by
   core:data `sync/SyncDevice` (`KeystoreSyncDevice`: wrapped by its own Keystore alias in
   `noBackupFilesDir`, next to the device id; tests use a fake). The QR text is core:engine

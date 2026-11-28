@@ -22,6 +22,7 @@ import io.eksoda.core.model.ImportJob
 import io.eksoda.core.model.ImportOutcome
 import io.eksoda.core.model.ImportStatus
 import io.eksoda.core.model.ImportSubmission
+import io.eksoda.core.model.IssueTime
 import io.eksoda.core.model.LineType
 import io.eksoda.core.model.MatchStatus
 import io.eksoda.core.model.Merchant
@@ -31,8 +32,13 @@ import io.eksoda.core.model.Receipt
 import io.eksoda.core.model.ReceiptDetail
 import io.eksoda.core.model.ReceiptFilter
 import io.eksoda.core.model.ReceiptItem
+import io.eksoda.core.model.ReceiptPayment
+import io.eksoda.core.model.ReceiptWarning
 import io.eksoda.core.model.Store
+import io.eksoda.core.model.VatAmount
 import io.eksoda.engine.ReceiptException
+import io.eksoda.engine.persist.StoredReceipt
+import io.eksoda.engine.persist.issuedDateOf
 import io.eksoda.engine.sync.SyncSchema
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +51,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
+import io.eksoda.engine.canonical.IssueTime as EngineIssueTime
 
 @Singleton
 class ReceiptRepositoryImpl @Inject constructor(
@@ -222,25 +229,37 @@ class ReceiptRepositoryImpl @Inject constructor(
     )
 
     /**
-     * The stored JSON is read part by part: damage leaves a part out and says so. The detail's
-     * own warnings decide its mark, even for a row whose stored flag is out of date.
+     * The stored JSON is read part by part (core:engine [StoredReceipt]): damage leaves a part
+     * out and says so, with [ReceiptWarning.STORED_DATA_UNREADABLE] after the stored warnings.
+     * The detail's own warnings decide its mark, even for a row whose stored flag is out of date.
      */
     private fun ReceiptRow.toDetail(items: List<ReceiptItemRow>, zone: ZoneId): ReceiptDetail {
         val currency = receipt.currency
-        val stored = StoredReceiptData(
-            receipt.sourceData,
-            receipt.validationWarnings,
-            receipt.issuedLocalDate,
-            currency,
-        )
-        val warnings = stored.warnings
+        val stored =
+            StoredReceipt(receipt.sourceData, receipt.validationWarnings, receipt.issuedLocalDate)
+        val damage = ReceiptWarning(ReceiptWarning.STORED_DATA_UNREADABLE, lineNumber = null)
+        val warnings = stored.warnings.map { ReceiptWarning(it.code, it.lineNumber) } +
+            listOfNotNull(damage.takeIf { stored.damaged })
         return ReceiptDetail(
             receipt = toModel(zone).copy(hasWarnings = warnings.isNotEmpty()),
-            issueTime = stored.issueTime,
+            issueTime = when (stored.issueTime) {
+                EngineIssueTime.EXACT -> IssueTime.EXACT
+                EngineIssueTime.APPROXIMATE -> IssueTime.APPROXIMATE
+                EngineIssueTime.DATE_ONLY -> IssueTime.DATE_ONLY
+            },
             hasLineItems = stored.hasLineItems,
             items = items.map { it.toModel(currency) },
-            payments = stored.payments,
-            vatBreakdown = stored.vatBreakdown,
+            payments = stored.payments.map {
+                ReceiptPayment(
+                    amount = Money(it.amount, currency),
+                    method = PaymentMethod.fromCode(it.method),
+                    label = it.label,
+                    estimated = it.estimated,
+                )
+            },
+            vatBreakdown = stored.vatBreakdown.map {
+                VatAmount(it.rate, Money(it.net, currency), Money(it.vat, currency))
+            },
             warnings = warnings,
             userNote = receipt.userNote,
             documentNumber = receipt.documentNumber,
