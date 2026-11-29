@@ -70,4 +70,74 @@ class CombineTest {
         assertThat(totalBySameDay(february, 31)).isEqualTo(d("7"))
         assertThat(totalBySameDay(listOf(d("1"), d("4")), 31)).isEqualTo(d("4"))
     }
+
+    @Test
+    fun `a leap February has its 29th, and the same day as the 30th or 31st is the 29th`() {
+        val leap = runningTotals(
+            mapOf(LocalDate.of(2028, 2, 28) to d("1.00"), LocalDate.of(2028, 2, 29) to d("2.00")),
+            YearMonth.of(2028, 2),
+        )
+        assertThat(leap.size).isEqualTo(29)
+        assertThat(listOf(28, 29, 30, 31).map { totalBySameDay(leap, it) })
+            .isEqualTo(listOf(d("1.00"), d("3.00"), d("3.00"), d("3.00")))
+        // A day of another month in the map is not counted.
+        val march = runningTotals(
+            mapOf(LocalDate.of(2028, 2, 29) to d("2.00"), LocalDate.of(2028, 3, 1) to d("5.00")),
+            YearMonth.of(2028, 3),
+        )
+        assertThat(march.first()).isEqualTo(d("5.00"))
+    }
+
+    @Test
+    fun `running totals run from the month's first day through its last, or the day given`() {
+        val month = YearMonth.of(2026, 11)
+        val daily = mapOf(month.atDay(1) to d("4.00"), month.atEndOfMonth() to d("6.00"))
+        // Through the last day is the whole month; through a day before the month, none of it.
+        assertThat(runningTotals(daily, month, through = month.atEndOfMonth()).last())
+            .isEqualTo(d("10.00"))
+        assertThat(runningTotals(daily, month, through = month.atDay(1).minusDays(1)).toSet())
+            .isEqualTo(setOf(null))
+        val firstDay = runningTotals(daily, month, through = month.atDay(1))
+        assertThat(firstDay.take(2)).containsExactly(d("4.00"), null)
+        // A day still to come counts as nothing in the same-day comparison.
+        assertThat(totalBySameDay(firstDay, 2)).isEqualTo(BigDecimal.ZERO)
+        assertThat(totalBySameDay(emptyList(), 5)).isEqualTo(BigDecimal.ZERO)
+    }
+
+    @Test
+    fun `a refund lowers the running total, below zero when nothing was bought before it`() {
+        val month = YearMonth.of(2026, 11)
+        val running = runningTotals(
+            mapOf(
+                month.atDay(1) to d("-3.00"),
+                month.atDay(2) to d("10.00"),
+                month.atDay(3) to d("-10.00"),
+            ),
+            month,
+        )
+        assertThat(running.take(4)).containsExactly(d("-3.00"), d("7.00"), d("-3.00"), d("-3.00"))
+    }
+
+    @Test
+    fun `a category a refund cancels out is dropped, and a refund alone is a negative bucket`() {
+        val (buckets, spending) = combineCategoryBuckets(
+            lines = listOf(
+                // A sale and its refund: the dairy nets to nothing.
+                LineTotal("product", "dairy", d("5.00")),
+                LineTotal("product", "dairy", d("-5.00")),
+                LineTotal("product", "bakery", d("-2.50")),
+            ),
+            receiptsByDefault = listOf(DefaultCategoryTotal(null, d("-2.50"))),
+            linesByDefault = listOf(DefaultCategoryTotal(null, d("-2.50"))),
+        )
+        assertThat(spending).isEqualTo(d("-2.50"))
+        assertThat(buckets).containsExactly(BucketTotal(CATEGORY, "bakery", d("-2.50")))
+    }
+
+    @Test
+    fun `nothing spent is no buckets and zero`() {
+        val (buckets, spending) = combineCategoryBuckets(emptyList(), emptyList(), emptyList())
+        assertThat(buckets).isEqualTo(emptyList())
+        assertThat(spending.signum()).isEqualTo(0)
+    }
 }
