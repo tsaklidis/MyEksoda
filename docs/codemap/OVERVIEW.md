@@ -86,8 +86,13 @@ Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link alr
      CONNECTED; user-started runs are expedited (foreground notification below Android 12)
  → ImportWorker (HiltWorker)                          core:data/imports/ImportWorker
      claim → engine.read(link) [fetch → parse → validate] → Persister.persist + complete
+     (one transaction: all of it or none). A receipt deleted after the job's requested_at
+     (a scan, share, paste or Retry; not the after-update retry), by any of its unique keys in
+     a tombstone, local or synced, is not written: the job completes as receipt_deleted
+     (Persister.deletedSince)
      failure → recordFailure: retry schedule [60s,5m,30m,2h,6h,24h] ±10% as NEW delayed
-     work (never Result.retry()), or fail
+     work (never Result.retry() for the schedule), or fail; a run that cannot even write its
+     failure returns Result.retry() (the job is still pending; the claim's attempt count ends it)
  → Persister.persist (one transaction)                core:data/imports/Persister
      resolveMerchant → resolveStore → findExisting (duplicate) → receipt row →
      items (classify, match via mappings + code-reuse guard, createProductAndMapping with
@@ -191,12 +196,14 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   another phone by sync.
   Local to the phone (`SyncEntities.kt`): sync_peer (paired phones) and sync_event (the sync
   history); never backed up and never synced.
-- `EksodaDatabase` version **8**, `exportSchema = true`; schema JSON in
+- `EksodaDatabase` version **9**, `exportSchema = true`; schema JSON in
   `core/database/schemas/`. Version 4 shipped in 0.1.1, so **every schema change needs a
   migration** that keeps the data: an `AutoMigration` when Room can derive it (4 → 5 and
   5 → 6 and 6 → 7 are), else a manual `Migration` in `core/database/Migrations.kt`, added in
   `DatabaseModule.addMigrations` (`MIGRATION_7_8` adds `receipt.has_warnings`, seeded in SQL;
-  a migration never reads receipt JSON, so one damaged row cannot stop the database opening),
+  a migration never reads receipt JSON, so one damaged row cannot stop the database opening;
+  `MIGRATION_8_9` adds `import_job.requested_at`, seeded from `updated_at`, null only in a job
+  restored from an older backup, where `updated_at` stands in),
   plus a case in `core/database` `MigrationTest`
   (`MigrationTestHelper` on Robolectric, schemas as test assets). There is no destructive
   fallback: a missing migration fails to open. A new table also goes in `BackupArchive.TABLES`
@@ -445,6 +452,9 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   `core:data` tests run the real import pipeline on the fixtures with `ImportHarness`
   (in-memory Room seeded like the app, WorkManager test driver, a fetcher serving
   `testdata/fixtures/`); paged lists are read with `asSnapshot()` (paging-testing).
+  `ImportConsistencyTest` is the import's all-or-nothing contract: a write refused by an SQL
+  trigger (`RAISE(ABORT)`), a run cut short in the fetch (`FixtureFetcher.hold`), runs and
+  links racing for one receipt, and deletions racing an import.
   `FakeAndroidKeyStore` stands in for the Android Keystore (KeyManager, KeystoreSyncDevice);
   `SyncDiscovery` runs on Robolectric's NSD and connectivity shadows; `SyncRuntimeTest`
   syncs two phones over loopback through a fake `PeerDiscovery` (`SyncTestPhone` is the

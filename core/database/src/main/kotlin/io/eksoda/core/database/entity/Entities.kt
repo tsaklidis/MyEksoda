@@ -328,6 +328,12 @@ data class ImportJobEntity(
     @ColumnInfo(name = "app_version_at_failure") val appVersionAtFailure: Long?,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    /**
+     * When the user last asked for this import (a scan, share, paste or Retry; not the retry
+     * after an update), schema 9: a receipt deleted since then is not brought back by it. Null
+     * only in a job restored from a backup made before schema 9: `updated_at` stands in.
+     */
+    @ColumnInfo(name = "requested_at") val requestedAt: Long?,
 )
 
 /** Deleted rows, so household sync deletes them on the other phones too (core:engine `sync/`). */

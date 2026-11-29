@@ -141,6 +141,25 @@ class MigrationTest {
     }
 
     @Test
+    fun `8 to 9 keeps import jobs and seeds their request time from their last change`() {
+        helper.createDatabase(NAME, 8).use { db ->
+            db.job("j1", status = "pending", updatedAt = 1_000)
+            db.job("j2", status = "failed", updatedAt = 2_000)
+        }
+
+        helper.runMigrationsAndValidate(NAME, 9, true, MIGRATION_8_9).use { db ->
+            db.query("SELECT id, status, requested_at FROM import_job ORDER BY id").use { row ->
+                assertThat(row.moveToFirst()).isTrue()
+                assertThat(Triple(row.getString(0), row.getString(1), row.getLong(2)))
+                    .isEqualTo(Triple("j1", "pending", 1_000L))
+                assertThat(row.moveToNext()).isTrue()
+                assertThat(Triple(row.getString(0), row.getString(1), row.getLong(2)))
+                    .isEqualTo(Triple("j2", "failed", 2_000L))
+            }
+        }
+    }
+
+    @Test
     fun `the first release upgrades to the current schema in one go`() {
         // 0.1.1 shipped schema 4: its users go through every migration at once.
         helper.createDatabase(NAME, 4).use { db ->
@@ -165,7 +184,7 @@ class MigrationTest {
             db.execSQL("INSERT INTO tombstone (entity, id, deleted_at) VALUES ('receipt', 'r0', 1)")
         }
 
-        helper.runMigrationsAndValidate(NAME, 8, true, MIGRATION_7_8).use { db ->
+        helper.runMigrationsAndValidate(NAME, 9, true, MIGRATION_7_8, MIGRATION_8_9).use { db ->
             assertThat(db.count("household")).isEqualTo(1)
             assertThat(db.count("receipt")).isEqualTo(1)
             assertThat(db.count("receipt_item")).isEqualTo(1)
@@ -204,6 +223,13 @@ class MigrationTest {
            ('$id', 'm1', NULL, 'impact', '1', 'GR', '094014201', NULL, '$mark', NULL, NULL,
            'sale', NULL, 'A-1', 1, '2026-11-15', 'EUR', 100, NULL, NULL, NULL, 'card',
            'active', '$warnings', 0, '', $url, 'fp', '$source', 1, 1)""",
+    )
+
+    private fun SupportSQLiteDatabase.job(id: String, status: String, updatedAt: Long) = execSQL(
+        """INSERT INTO import_job (id, provider_code, url_identity, submitted_url,
+           url_fingerprint, source_host, status, attempt_count, created_at, updated_at)
+           VALUES (?, 'impact', ?, 'https://a.invalid/1', 'fp', 'a.invalid', ?, 1, 1, ?)""",
+        arrayOf<Any>(id, id, status, updatedAt),
     )
 
     private fun SupportSQLiteDatabase.count(table: String): Int =
