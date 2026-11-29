@@ -1,9 +1,15 @@
 package io.eksoda.core.data.repository
 
+import android.database.Cursor
+import android.database.sqlite.SQLiteBlobTooBigException
+import android.database.sqlite.SQLiteDiskIOException
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
 import io.eksoda.core.data.imports.ImportHarness
 import io.eksoda.core.data.imports.ImportHarness.Companion.KOGIMOU
 import io.eksoda.core.data.imports.ImportHarness.Companion.METRO_SAMPLE
@@ -113,6 +119,56 @@ class ReceiptWarningRefreshTest {
         assertThat(HouseholdZone.of("Mars/Base")).isEqualTo(HouseholdZone.DEFAULT)
         assertThat(HouseholdZone.of(null)).isEqualTo(HouseholdZone.DEFAULT)
         assertThat(HouseholdZone.of("UTC")).isEqualTo(java.time.ZoneId.of("UTC"))
+    }
+
+    /** Stored warnings that cannot be read, on every receipt: each should be marked. */
+    private fun garbleWarnings() = db.execSQL("UPDATE receipt SET validation_warnings = '['")
+
+    /**
+     * The database, except that reading all of a receipt's values fails for [bad] rows (and for
+     * the whole batch, which holds them) as a row too large for a cursor window does. With
+     * [down], reading any one receipt fails, its id included, as when the database itself
+     * cannot be read.
+     */
+    private fun failing(bad: Set<String>, down: Boolean = false) =
+        object : SupportSQLiteDatabase by db {
+            override fun query(query: String, bindArgs: Array<out Any?>): Cursor {
+                val one = "WHERE id = ?" in query
+                val values = "source_data" in query
+                if (down && one) throw SQLiteDiskIOException("disk I/O error")
+                if (values && (!one || bindArgs.any { it in bad })) {
+                    throw SQLiteBlobTooBigException("row too big for the cursor window")
+                }
+                return db.query(query, bindArgs)
+            }
+        }
+
+    @Test
+    fun `several receipts that cannot be read in one batch are each marked, and it ends`() {
+        // Seeded as the migration does: no flag, though the warnings cannot be read either.
+        garbleWarnings()
+        val (first, second, third) = ids
+
+        val last = ReceiptWarningFlags.refreshBatch(failing(setOf(first, second)), "", 10)
+
+        assertThat(last).isEqualTo(ids.max())
+        assertThat(ids.map(::flag)).isEqualTo(listOf(1L, 1L, 1L))
+        // Every receipt of the batch, too.
+        db.execSQL("UPDATE receipt SET has_warnings = 0")
+        ReceiptWarningFlags.refreshBatch(failing(setOf(first, second, third)), "", 10)
+        assertThat(ids.map(::flag)).isEqualTo(listOf(1L, 1L, 1L))
+    }
+
+    @Test
+    fun `a database that cannot be read stops the batch, and nothing is marked`() {
+        garbleWarnings()
+        val down = failing(emptySet(), down = true)
+
+        assertFailure { ReceiptWarningFlags.refreshBatch(down, "", 10) }
+            .isInstanceOf(SQLiteDiskIOException::class)
+
+        // Left for the next start to try again.
+        assertThat(ids.map(::flag)).isEqualTo(listOf(0L, 0L, 0L))
     }
 
     @Test

@@ -86,10 +86,10 @@ internal object ReceiptWarningFlags {
      * Works the flag and day out again for up to [limit] receipts whose id comes after [after],
      * in id order, and writes them where they changed, so unchanged rows do not wake the lists.
      * Returns the last id read, or null when there were none left. One pass over the batch; if a
-     * row cannot even be read (too large for a cursor window, or not text), the rest are read
-     * one at a time and that row is marked, so it never stops the others, a start or a restore.
-     * If no row of the batch can be read at all, the fault is not in one row: it is thrown, and
-     * nothing is marked.
+     * row cannot even be read, the rest are read one at a time ([readOne]): a row whose values
+     * cannot be read (too large for a cursor window, or not text) is marked, however many there
+     * are, so they never stop the others, a start or a restore. A fault of the database itself
+     * (one that stops reading even a row's id) is thrown, and nothing of the batch is written.
      */
     fun refreshBatch(db: SupportSQLiteDatabase, after: String, limit: Int): String? {
         val zone = zone(db)
@@ -102,43 +102,55 @@ internal object ReceiptWarningFlags {
                         cursor.worked(zone)
                 }
             }
-        } catch (e: SQLiteException) {
-            readEach(db, zone, after, limit, worked, e)
-        } catch (e: IllegalStateException) {
+        } catch (_: SQLiteException) {
+            readEach(db, zone, after, limit, worked)
+        } catch (_: IllegalStateException) {
             // Some Android versions report a row too large for the window this way.
-            readEach(db, zone, after, limit, worked, e)
+            readEach(db, zone, after, limit, worked)
         }
         worked.forEach { (id, row) -> update(db, id, row) }
         return worked.keys.lastOrNull()
     }
 
     /** Reads the rows of the batch not in [worked] yet one at a time ([refreshBatch]). */
-    @Suppress("LongParameterList")
     private fun readEach(
         db: SupportSQLiteDatabase,
         zone: ZoneId,
         after: String,
         limit: Int,
         worked: MutableMap<String, Worked>,
-        failure: RuntimeException,
     ) {
         val ids = db.query("SELECT id FROM receipt $AFTER", arrayOf<Any>(after, limit)).use {
             buildList { while (it.moveToNext()) add(it.getString(0)) }
         }
-        val unread = ids.filterNot { it in worked }
-        val read = unread.mapNotNull { id ->
-            try {
-                db.query("$SELECT WHERE id = ?", arrayOf(id)).use { cursor ->
-                    if (cursor.moveToFirst()) id to cursor.worked(zone) else null
-                }
-            } catch (_: SQLiteException) {
-                null
-            } catch (_: IllegalStateException) {
-                null
+        ids.filterNot { it in worked }.forEach { id ->
+            readOne(db, zone, id)?.let { worked[id] = it }
+        }
+    }
+
+    /**
+     * One row, or null when it is gone. When its values cannot be read, its id alone is read
+     * again: if that works the fault is the row's own, and the row is [UNREADABLE]; if not, the
+     * database itself cannot be read, and the first failure is thrown.
+     */
+    private fun readOne(db: SupportSQLiteDatabase, zone: ZoneId, id: String): Worked? {
+        val failure = try {
+            return db.query("$SELECT WHERE id = ?", arrayOf(id)).use { cursor ->
+                if (cursor.moveToFirst()) cursor.worked(zone) else null
             }
-        }.toMap()
-        if (ids.size > 1 && worked.isEmpty() && read.isEmpty()) throw failure
-        unread.forEach { id -> worked[id] = read[id] ?: UNREADABLE }
+        } catch (e: SQLiteException) {
+            e
+        } catch (e: IllegalStateException) {
+            e
+        }
+        val present = try {
+            db.query("SELECT id FROM receipt WHERE id = ?", arrayOf(id)).use { it.moveToFirst() }
+        } catch (_: SQLiteException) {
+            throw failure
+        } catch (_: IllegalStateException) {
+            throw failure
+        }
+        return UNREADABLE.takeIf { present }
     }
 
     /**

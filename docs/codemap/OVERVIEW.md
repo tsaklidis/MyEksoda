@@ -254,8 +254,10 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   `ReceiptWarningRefresh` at the first start under each `StoredReceipt.RULES` (after the 7 → 8
   migration's seed, and whenever what counts as damage changes: raise RULES with the rule).
   `refreshBatch` reads its batch in one pass and, if a row cannot be read at all, the rest one
-  at a time, marking that row: never fatal to a start or a restore; if no row of a batch can be
-  read, the error is not one row's and is thrown, so nothing is marked and the start tries again.
+  at a time, marking each row whose values cannot be read (however many): never fatal to a start
+  or a restore. When a row's values fail, its id alone is read again; if even that fails, the
+  database itself is at fault and the error is thrown, so nothing is marked and the start tries
+  again.
   The start runs `BATCH` receipts per transaction, so imports, sync and edits wait at most one
   batch; a restore runs `refreshAll` inside its own transaction. The list's mark and the "has warnings" filter read the column; the detail sets its
   mark from its own warnings. A new receipt writer must set it (no Kotlin default on
