@@ -6,6 +6,8 @@ import io.eksoda.core.database.EksodaDatabase
 import io.eksoda.core.database.dao.AnalyticsDao
 import io.eksoda.core.database.dao.CategoryDao
 import io.eksoda.core.database.dao.HouseholdDao
+import io.eksoda.core.database.dao.KeyTotalRow
+import io.eksoda.core.database.dao.ManualTotalsRow
 import io.eksoda.core.database.dao.MerchantTotalRow
 import io.eksoda.core.database.dao.TotalsRow
 import io.eksoda.core.model.Category
@@ -47,6 +49,8 @@ import javax.inject.Singleton
 /**
  * Spending analytics over the local database: the included receipts are
  * active, not excluded, and in the household's currency; credit notes count as negative.
+ * Expenses entered by hand count in spending, the trends and their category (never at a merchant
+ * or for a product), queried apart from the receipts and added here.
  * The math and model building run on the Default dispatcher, never on the caller's (often Main).
  */
 @Singleton
@@ -64,6 +68,7 @@ class AnalyticsRepositoryImpl @Inject constructor(
         .createFlow(
             "receipt",
             "receipt_item",
+            "manual_expense",
             "product",
             "category",
             "merchant",
@@ -101,18 +106,23 @@ class AnalyticsRepositoryImpl @Inject constructor(
         return Period.Range(last.minusDays(days), last)
     }
 
-    private suspend fun totals(first: LocalDate, last: LocalDate, currency: String): PeriodTotals =
-        analytics.totals(first.toString(), last.toString(), currency).toModel(first, last)
+    private suspend fun totals(first: LocalDate, last: LocalDate, currency: String): PeriodTotals {
+        val start = first.toString()
+        val end = last.toString()
+        return analytics.totals(start, end, currency)
+            .toModel(first, last, analytics.manualTotals(start, end, currency))
+    }
 
     override suspend fun getMonthlyTrend(months: Int): Result<MonthlyTrend> = compute {
         val currency = currency()
         val thisMonth = YearMonth.from(today())
         val firstMonth = thisMonth.minusMonths((months - 1).toLong())
-        val rows = analytics.monthTotals(
-            firstMonth.atDay(1).toString(),
-            thisMonth.atEndOfMonth().toString(),
-            currency,
-        ).associateBy { YearMonth.parse(it.key) }
+        val start = firstMonth.atDay(1).toString()
+        val end = thisMonth.atEndOfMonth().toString()
+        val rows = sumByKey(
+            analytics.monthTotals(start, end, currency),
+            analytics.manualMonthTotals(start, end, currency),
+        ).mapKeys { YearMonth.parse(it.key) }
         MonthlyTrend(
             currency = currency,
             months = (0 until months).map { index ->
@@ -134,6 +144,8 @@ class AnalyticsRepositoryImpl @Inject constructor(
             receiptsByDefault = analytics.receiptTotalsByDefaultCategory(start, end, currency)
                 .map { DefaultCategoryTotal(it.defaultCategoryId, money(it.totalMinor)) },
             linesByDefault = analytics.lineTotalsByDefaultCategory(start, end, currency)
+                .map { DefaultCategoryTotal(it.defaultCategoryId, money(it.totalMinor)) },
+            manual = analytics.manualByCategory(start, end, currency)
                 .map { DefaultCategoryTotal(it.defaultCategoryId, money(it.totalMinor)) },
         )
         val byId = categories.all().associate {
@@ -178,7 +190,7 @@ class AnalyticsRepositoryImpl @Inject constructor(
             to = period.end,
             currency = currency,
             total = total,
-            share = percentOf(total, money(analytics.totals(start, end, currency).spendingMinor)),
+            share = percentOf(total, totals(period.start, period.end, currency).spending),
             previousTotal = categoryParts(categoryId, previous, currency).total,
             previousFrom = previous.start,
             previousTo = previous.end,
@@ -196,13 +208,16 @@ class AnalyticsRepositoryImpl @Inject constructor(
             shops = current.shops.map {
                 CategoryShop(it.key, it.name, it.total, percentOf(it.total, total))
             },
+            manual = current.manual,
+            manualCount = current.manualCount,
         )
     }
 
     /**
-     * A category's shops ([categoryShopTotals]) in [period], and the part not on its lines. The
-     * uncategorized bucket (null [categoryId]) has no such part: receipts at shops with no default
-     * category leave it to "unallocated".
+     * A category's shops ([categoryShopTotals]) in [period], the part not on its lines, and its
+     * manual expenses. The uncategorized bucket (null [categoryId]) has no part off its lines:
+     * receipts at shops with no default category leave it to "unallocated"; it has the manual
+     * expenses without a category, as [combineCategoryBuckets] counts them.
      */
     private suspend fun categoryParts(
         categoryId: String?,
@@ -217,9 +232,12 @@ class AnalyticsRepositoryImpl @Inject constructor(
             .map { it.keyed() }
         val lines = analytics.categoryLinesByMerchant(categoryId, start, end, currency)
             .map { it.keyed() }
+        val manual = analytics.manualInCategory(categoryId, start, end, currency)
         return CategoryParts(
             shops = categoryShopTotals(lines, remainders),
             unitemized = remainders.fold(BigDecimal.ZERO) { sum, part -> sum + part.total },
+            manual = money(manual.totalMinor),
+            manualCount = manual.expenses,
         )
     }
 
@@ -264,11 +282,12 @@ class AnalyticsRepositoryImpl @Inject constructor(
         val today = today()
         val month = YearMonth.from(today)
         val previousMonth = month.minusMonths(1)
-        val daily = analytics.dayTotals(
-            previousMonth.atDay(1).toString(),
-            today.toString(),
-            currency,
-        ).associate { LocalDate.parse(it.key) to money(it.totalMinor) }
+        val start = previousMonth.atDay(1).toString()
+        val end = today.toString()
+        val daily = sumByKey(
+            analytics.dayTotals(start, end, currency),
+            analytics.manualDayTotals(start, end, currency),
+        ).entries.associate { LocalDate.parse(it.key) to money(it.value.totalMinor) }
         val current = runningTotals(daily, month, through = today)
         val previous = runningTotals(daily, previousMonth).map { it ?: BigDecimal.ZERO }
         MonthPace(
@@ -281,26 +300,40 @@ class AnalyticsRepositoryImpl @Inject constructor(
         )
     }
 
-    private fun TotalsRow.toModel(first: LocalDate, last: LocalDate) = PeriodTotals(
-        from = first,
-        to = last,
-        spending = money(spendingMinor),
-        receiptCount = receiptCount,
-        salesCount = salesCount,
-        averageSale = if (salesCount == 0) {
-            null
-        } else {
-            money(salesTotalMinor).divide(BigDecimal(salesCount), 2, RoundingMode.HALF_UP)
-        },
-        creditNotesTotal = money(creditNotesMinor),
-        otherCurrencyReceipts = otherCurrencyReceipts,
-    )
+    /** The receipts' totals with the [manual] expenses: purchases, like the sales. */
+    private fun TotalsRow.toModel(first: LocalDate, last: LocalDate, manual: ManualTotalsRow) =
+        PeriodTotals(
+            from = first,
+            to = last,
+            spending = money(spendingMinor + manual.spendingMinor),
+            receiptCount = receiptCount,
+            salesCount = salesCount + manual.expenses,
+            averageSale = (salesCount + manual.expenses).takeIf { it > 0 }?.let { count ->
+                money(salesTotalMinor + manual.spendingMinor)
+                    .divide(BigDecimal(count), 2, RoundingMode.HALF_UP)
+            },
+            creditNotesTotal = money(creditNotesMinor),
+            otherCurrencyReceipts = otherCurrencyReceipts + manual.otherCurrencyExpenses,
+            manualCount = manual.expenses,
+        )
+
+    /** Receipts' and manual expenses' totals under the same key, added. */
+    private fun sumByKey(vararg parts: List<KeyTotalRow>): Map<String, KeyTotalRow> =
+        parts.flatMap { it }.groupBy { it.key }.mapValues { (key, rows) ->
+            KeyTotalRow(key, rows.sumOf { it.totalMinor }, rows.sumOf { it.receipts })
+        }
 
     private fun money(minor: Long): BigDecimal = Fixed.toDecimal(minor, Fixed.MINOR)
 
     /** One category in a period, by shop; [total] is what its bucket in Insights shows. */
-    private class CategoryParts(val shops: List<KeyedTotal>, val unitemized: BigDecimal) {
-        val total: BigDecimal = shops.fold(BigDecimal.ZERO) { sum, shop -> sum + shop.total }
+    private class CategoryParts(
+        val shops: List<KeyedTotal>,
+        val unitemized: BigDecimal,
+        val manual: BigDecimal,
+        val manualCount: Int,
+    ) {
+        val total: BigDecimal =
+            shops.fold(BigDecimal.ZERO) { sum, shop -> sum + shop.total } + manual
     }
 
     private companion object {

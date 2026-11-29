@@ -68,6 +68,19 @@ data class MixedPaymentRow(
     @ColumnInfo(name = "source_data") val sourceData: String,
 )
 
+/** The expenses entered by hand in a period: their total and number, by currency. */
+data class ManualTotalsRow(
+    @ColumnInfo(name = "spending_minor") val spendingMinor: Long,
+    val expenses: Int,
+    @ColumnInfo(name = "other_currency_expenses") val otherCurrencyExpenses: Int,
+)
+
+/** The expenses entered by hand in one category. */
+data class ManualCategoryRow(
+    @ColumnInfo(name = "total_minor") val totalMinor: Long,
+    val expenses: Int,
+)
+
 /** Counted in a period: active, not excluded, and on a day of it (a damaged day is on none). */
 private const val INCLUDED = """receipt.status = 'active' AND receipt.excluded_from_analytics = 0
     AND receipt.issued_local_date >= :start AND receipt.issued_local_date <= :end
@@ -86,6 +99,15 @@ private const val SIGNED_LINE =
  */
 private const val LINE_IN_CATEGORY = """receipt_item.line_type = 'product'
     AND COALESCE(product.category_id, merchant.default_category_id) IS :categoryId"""
+
+/**
+ * A manual expense counted in a period, like [INCLUDED]: not excluded, and on a day of it (a day
+ * that is not a date, from a damaged copy, is on none, as for receipts).
+ */
+private const val MANUAL_INCLUDED = """manual_expense.excluded_from_analytics = 0
+    AND manual_expense.spent_local_date >= :start AND manual_expense.spent_local_date <= :end
+    AND ${ManualExpenseDao.READABLE_DAY}"""
+private const val MANUAL_OWN = "manual_expense.currency = :currency"
 
 /** The lines of the included receipts, with their merchant and product. */
 private const val LINES = """receipt_item
@@ -281,4 +303,63 @@ interface AnalyticsDao {
            FROM receipt WHERE $INCLUDED AND $OWN AND receipt.payment_method = 'mixed'""",
     )
     suspend fun mixedPayments(start: String, end: String, currency: String): List<MixedPaymentRow>
+
+    // Expenses entered by hand (schema 9), counted next to the receipts: never as receipt lines,
+    // at a merchant or for a product. core:data adds them to the receipts' figures.
+
+    @Query(
+        """SELECT COALESCE(SUM(CASE WHEN $MANUAL_OWN THEN amount_minor END), 0) AS spending_minor,
+            COUNT(CASE WHEN $MANUAL_OWN THEN 1 END) AS expenses,
+            COUNT(CASE WHEN manual_expense.currency != :currency THEN 1 END)
+                AS other_currency_expenses
+           FROM manual_expense WHERE $MANUAL_INCLUDED""",
+    )
+    suspend fun manualTotals(start: String, end: String, currency: String): ManualTotalsRow
+
+    /** By their category (null: none), as [DefaultCategoryTotalRow]s. */
+    @Query(
+        """SELECT category_id AS default_category_id, SUM(amount_minor) AS total_minor
+           FROM manual_expense WHERE $MANUAL_INCLUDED AND $MANUAL_OWN GROUP BY 1""",
+    )
+    suspend fun manualByCategory(
+        start: String,
+        end: String,
+        currency: String,
+    ): List<DefaultCategoryTotalRow>
+
+    /** In category :categoryId; with a null one, those without a category (`IS`). */
+    @Query(
+        """SELECT COALESCE(SUM(amount_minor), 0) AS total_minor, COUNT(*) AS expenses
+           FROM manual_expense WHERE $MANUAL_INCLUDED AND $MANUAL_OWN
+             AND category_id IS :categoryId""",
+    )
+    suspend fun manualInCategory(
+        categoryId: String?,
+        start: String,
+        end: String,
+        currency: String,
+    ): ManualCategoryRow
+
+    @Query(
+        """SELECT substr(spent_local_date, 1, 7) AS period_key,
+            SUM(amount_minor) AS total_minor, COUNT(*) AS receipts
+           FROM manual_expense WHERE $MANUAL_INCLUDED AND $MANUAL_OWN
+           GROUP BY 1 ORDER BY 1""",
+    )
+    suspend fun manualMonthTotals(start: String, end: String, currency: String): List<KeyTotalRow>
+
+    @Query(
+        """SELECT spent_local_date AS period_key,
+            SUM(amount_minor) AS total_minor, COUNT(*) AS receipts
+           FROM manual_expense WHERE $MANUAL_INCLUDED AND $MANUAL_OWN
+           GROUP BY 1 ORDER BY 1""",
+    )
+    suspend fun manualDayTotals(start: String, end: String, currency: String): List<KeyTotalRow>
+
+    /** Paid by card or bank payment: they count to the e-payment goal like receipts. */
+    @Query(
+        """SELECT COALESCE(SUM(amount_minor), 0) FROM manual_expense
+           WHERE $MANUAL_INCLUDED AND $MANUAL_OWN AND payment_method IN ('card', 'bank')""",
+    )
+    suspend fun manualElectronicTotal(start: String, end: String, currency: String): Long
 }

@@ -11,6 +11,7 @@ import io.eksoda.core.data.imports.ImportHarness.Companion.KOGIMOU
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
 import io.eksoda.core.data.repository.AnalyticsRepositoryImpl
 import io.eksoda.core.data.repository.HouseholdZone
+import io.eksoda.core.data.repository.receipts
 import io.eksoda.core.model.ImportSubmission
 import io.eksoda.core.model.IssueTime
 import io.eksoda.core.model.Period
@@ -152,7 +153,8 @@ class CriticalJourneysTest {
             app.repository.setExcludedFromAnalytics(id, true).getOrThrow()
             assertThat(counted()).isEqualTo(0)
             assertThat(analytics.getMonthPace().getOrThrow().spentSoFar.signum()).isEqualTo(0)
-            val listed = app.repository.getReceipts(ReceiptFilter()).asSnapshot().single()
+            val rows = app.repository.getReceipts(ReceiptFilter()).asSnapshot()
+            val listed = rows.receipts().single()
             assertThat(listed.excludedFromAnalytics).isEqualTo(true)
         }
 

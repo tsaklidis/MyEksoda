@@ -153,4 +153,33 @@
     <string name="swipe_deleted">Η απόδειξη διαγράφηκε</string>
     <string name="undo">Αναίρεση</string>
     <string name="receipts_title">Αποδείξεις</string>
+    <!-- An expense entered by hand, for a purchase without a receipt -->
+    <string name="manual_add">Προσθήκη εξόδου χωρίς απόδειξη</string>
+    <string name="manual_title">Έξοδο χωρίς απόδειξη</string>
+    <string name="manual_amount">Ποσό</string>
+    <string name="manual_paid_with">Τρόπος πληρωμής</string>
+    <string name="manual_category">Κατηγορία</string>
+    <string name="manual_no_category">Χωρίς κατηγορία</string>
+    <string name="manual_date">Ημερομηνία</string>
+    <string name="manual_description">Κατάστημα ή περιγραφή (προαιρετικά)</string>
+    <string name="manual_note">Σημείωση (προαιρετικά)</string>
+    <string name="manual_save">Αποθήκευση</string>
+    <string name="manual_hint">Μετράει στα έξοδά σας και στην κατηγορία του, με την ένδειξη «Χωρίς απόδειξη».</string>
+    <string name="manual_badge">Χωρίς απόδειξη</string>
+    <string name="manual_untitled">Έξοδο</string>
+    <string name="manual_error_amount_missing">Γράψτε το ποσό που πληρώσατε.</string>
+    <string name="manual_error_amount_unreadable">Γράψτε το ποσό με έως δύο δεκαδικά, π.χ. 12,50.</string>
+    <string name="manual_error_amount_not_positive">Το ποσό πρέπει να είναι πάνω από 0.</string>
+    <string name="manual_error_amount_too_precise">Το ποσό έχει έως δύο δεκαδικά ψηφία.</string>
+    <string name="manual_error_amount_too_large">Το ποσό είναι πολύ μεγάλο.</string>
+    <string name="manual_error_payment">Επιλέξτε πώς πληρώσατε.</string>
+    <string name="manual_error_date">Η ημερομηνία δεν μπορεί να είναι στο μέλλον.</string>
+    <string name="manual_error_category">Η κατηγορία δεν υπάρχει πια. Επιλέξτε άλλη.</string>
+    <string name="manual_missing">Το έξοδο αυτό δεν υπάρχει πια.</string>
+    <string name="manual_delete">Διαγραφή εξόδου</string>
+    <string name="manual_delete_title">Διαγραφή του εξόδου;</string>
+    <string name="manual_delete_body">Θα αφαιρεθεί από τα έξοδα και τα στατιστικά σας.</string>
+    <string name="manual_swipe_excluded">Το έξοδο δεν μετράει στα στατιστικά</string>
+    <string name="manual_swipe_included">Το έξοδο μετράει στα στατιστικά</string>
+    <string name="manual_deleted">Το έξοδο διαγράφηκε</string>
 </resources>

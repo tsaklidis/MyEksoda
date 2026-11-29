@@ -8,6 +8,8 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.RawQuery
 import androidx.sqlite.db.SimpleSQLiteQuery
+import io.eksoda.core.database.entity.CategoryEntity
+import io.eksoda.core.database.entity.ManualExpenseEntity
 import io.eksoda.core.database.entity.MerchantEntity
 import io.eksoda.core.database.entity.ProductEntity
 import io.eksoda.core.database.entity.ReceiptEntity
@@ -69,6 +71,16 @@ data class ReceiptListRow(
     @ColumnInfo(name = "has_warnings") val hasWarnings: Boolean,
     /** No link on this phone: the receipt came from another phone by household sync. */
     @ColumnInfo(name = "from_other_phone") val fromOtherPhone: Boolean,
+    /**
+     * The row is an expense entered by hand ([ReceiptDao.MANUAL_LIST_SELECT], schema 9): its
+     * description is in `merchant_name`, and the columns below are its own. Receipts have none.
+     */
+    val manual: Boolean = false,
+    @ColumnInfo(name = "category_id") val categoryId: String? = null,
+    @ColumnInfo(name = "category_slug") val categorySlug: String? = null,
+    @ColumnInfo(name = "category_name") val categoryName: String? = null,
+    @ColumnInfo(name = "category_is_system") val categoryIsSystem: Boolean? = null,
+    val note: String = "",
 )
 
 /** A line with its product's name and category slug. */
@@ -107,7 +119,10 @@ interface ReceiptDao {
         sourceKey: String?,
     ): ReceiptEntity?
 
-    /** The filtered list; core:data builds the query from [LIST_SELECT] (ReceiptQuery). */
+    /**
+     * The filtered list; core:data builds the query from [LIST_SELECT] and, unless a filter only
+     * receipts can match is set, [MANUAL_LIST_SELECT] (ReceiptQuery).
+     */
     @RawQuery(
         observedEntities = [
             ReceiptEntity::class,
@@ -115,9 +130,24 @@ interface ReceiptDao {
             MerchantEntity::class,
             StoreEntity::class,
             ProductEntity::class,
+            ManualExpenseEntity::class,
+            CategoryEntity::class,
         ],
     )
     fun pagingRows(query: SimpleSQLiteQuery): PagingSource<Int, ReceiptListRow>
+
+    /** A short list of rows (Home's latest), built like [pagingRows]' query. */
+    @RawQuery(
+        observedEntities = [
+            ReceiptEntity::class,
+            ReceiptItemEntity::class,
+            MerchantEntity::class,
+            StoreEntity::class,
+            ManualExpenseEntity::class,
+            CategoryEntity::class,
+        ],
+    )
+    fun observeRows(query: SimpleSQLiteQuery): Flow<List<ReceiptListRow>>
 
     @RawQuery(
         observedEntities = [
@@ -128,10 +158,6 @@ interface ReceiptDao {
         ],
     )
     fun observeRow(query: SimpleSQLiteQuery): Flow<ReceiptRow?>
-
-    /** The newest receipts (Home's "Recent receipts"). */
-    @Query("$LIST_SELECT ORDER BY receipt.issued_at DESC, receipt.id DESC LIMIT :limit")
-    fun observeRecent(limit: Int): Flow<List<ReceiptListRow>>
 
     @Query(
         """SELECT receipt_item.*, product.name AS product_name, $CATEGORY_KEY AS category_slug
@@ -245,6 +271,31 @@ interface ReceiptDao {
             receipt.status AS status, receipt.excluded_from_analytics AS excluded_from_analytics,
             receipt.has_warnings AS has_warnings,
             (receipt.source_url IS NULL) AS from_other_phone,
+            0 AS manual, NULL AS category_id, NULL AS category_slug, NULL AS category_name,
+            NULL AS category_is_system, '' AS note,
             $ROW_EXTRAS"""
+
+        /**
+         * Expenses entered by hand as [ReceiptListRow]s, column for column in [LIST_SELECT]'s
+         * order, so the two can be one list (`UNION ALL`): the description where the merchant's
+         * name is, the day and time where the receipt's are. Filters are appended.
+         */
+        const val MANUAL_LIST_SELECT: String = """SELECT manual_expense.id AS id,
+            '' AS merchant_id, NULL AS store_id,
+            manual_expense.spent_at AS issued_at,
+            manual_expense.spent_local_date AS issued_local_date,
+            manual_expense.currency AS currency, manual_expense.amount_minor AS gross_total_minor,
+            manual_expense.payment_method AS payment_method, 'sale' AS document_kind,
+            'active' AS status,
+            manual_expense.excluded_from_analytics AS excluded_from_analytics,
+            0 AS has_warnings, 0 AS from_other_phone,
+            1 AS manual, manual_expense.category_id AS category_id,
+            category.slug AS category_slug, category.name AS category_name,
+            category.is_system AS category_is_system, manual_expense.note AS note,
+            manual_expense.description AS merchant_name, '' AS merchant_country,
+            '' AS merchant_vat, 0 AS merchant_name_set_by_user,
+            NULL AS store_name, NULL AS store_street, NULL AS store_city,
+            0 AS item_count, 0 AS needs_review
+            FROM manual_expense LEFT JOIN category ON category.id = manual_expense.category_id"""
     }
 }

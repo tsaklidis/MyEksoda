@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -79,6 +80,8 @@ fun ReceiptListRoute(
     onReceiptClick: (String) -> Unit,
     onScanClick: () -> Unit,
     onImportsClick: () -> Unit,
+    onManualExpenseClick: (String) -> Unit,
+    onAddManualClick: () -> Unit,
     viewModel: ReceiptListViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -87,25 +90,40 @@ fun ReceiptListRoute(
     val excludedText = stringResource(R.string.swipe_excluded)
     val includedText = stringResource(R.string.swipe_included)
     val deletedText = stringResource(R.string.swipe_deleted)
+    val manualExcludedText = stringResource(R.string.manual_swipe_excluded)
+    val manualIncludedText = stringResource(R.string.manual_swipe_included)
+    val manualDeletedText = stringResource(R.string.manual_deleted)
     val failedText = stringResource(R.string.detail_save_failed)
     val undoText = stringResource(R.string.undo)
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 is ReceiptListEffect.ExcludedChanged -> {
+                    val message = when {
+                        effect.manual && effect.excluded -> manualExcludedText
+                        effect.manual -> manualIncludedText
+                        effect.excluded -> excludedText
+                        else -> includedText
+                    }
                     val result = snackbarHostState.showSnackbar(
-                        message = if (effect.excluded) excludedText else includedText,
+                        message = message,
                         actionLabel = undoText,
                         duration = SnackbarDuration.Short,
                     )
                     if (result == SnackbarResult.ActionPerformed) {
                         viewModel.onEvent(
-                            ReceiptListEvent.ExcludedChanged(effect.receiptId, !effect.excluded),
+                            ReceiptListEvent.ExcludedChanged(
+                                effect.receiptId,
+                                !effect.excluded,
+                                effect.manual,
+                            ),
                         )
                     }
                 }
 
-                ReceiptListEffect.Deleted -> snackbarHostState.showSnackbar(deletedText)
+                is ReceiptListEffect.Deleted -> snackbarHostState.showSnackbar(
+                    if (effect.manual) manualDeletedText else deletedText,
+                )
 
                 ReceiptListEffect.Failed -> snackbarHostState.showSnackbar(failedText)
             }
@@ -118,6 +136,8 @@ fun ReceiptListRoute(
         onReceiptClick = onReceiptClick,
         onScanClick = onScanClick,
         onImportsClick = onImportsClick,
+        onManualExpenseClick = onManualExpenseClick,
+        onAddManualClick = onAddManualClick,
         snackbarHostState = snackbarHostState,
     )
 }
@@ -135,10 +155,13 @@ fun ReceiptListScreen(
     onReceiptClick: (String) -> Unit,
     onScanClick: () -> Unit,
     onImportsClick: () -> Unit,
+    onManualExpenseClick: (String) -> Unit = {},
+    onAddManualClick: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
-    var pendingDelete by rememberSaveable { mutableStateOf<String?>(null) }
+    // The row to delete once confirmed: its id, and whether it is a manual expense.
+    var pendingDelete by rememberSaveable { mutableStateOf<Pair<String, Boolean>?>(null) }
     // The search text lives here while it is typed; the ViewModel gets every change and
     // applies it after a pause. A TextField fed back through a Flow drops keystrokes.
     var query by rememberSaveable { mutableStateOf("") }
@@ -168,6 +191,9 @@ fun ReceiptListScreen(
                             Icon(Icons.Default.FilterList, stringResource(R.string.filter_title))
                         }
                     }
+                    IconButton(onClick = onAddManualClick) {
+                        Icon(Icons.Default.PostAdd, stringResource(R.string.manual_add))
+                    }
                     IconButton(onClick = onImportsClick) {
                         Icon(Icons.Default.History, stringResource(R.string.receipts_imports))
                     }
@@ -193,9 +219,10 @@ fun ReceiptListScreen(
                 today = today,
                 filtered = filter.hasFilters || !filter.query.isNullOrBlank(),
                 onReceiptClick = onReceiptClick,
-                onDeleteRequest = { pendingDelete = it },
-                onExcludedChange = { id, excluded ->
-                    onEvent(ReceiptListEvent.ExcludedChanged(id, excluded))
+                onManualExpenseClick = onManualExpenseClick,
+                onDeleteRequest = { id, manual -> pendingDelete = id to manual },
+                onExcludedChange = { id, excluded, manual ->
+                    onEvent(ReceiptListEvent.ExcludedChanged(id, excluded, manual))
                 },
                 onScanClick = onScanClick,
                 // "No match" may come from the search text alone: clear it with the filters.
@@ -223,31 +250,46 @@ fun ReceiptListScreen(
         )
     }
 
-    pendingDelete?.let { receiptId ->
+    pendingDelete?.let { (id, manual) ->
         DeleteDialog(
+            manual = manual,
             onConfirm = {
                 pendingDelete = null
-                onEvent(ReceiptListEvent.DeleteConfirmed(receiptId))
+                onEvent(ReceiptListEvent.DeleteConfirmed(id, manual))
             },
             onDismiss = { pendingDelete = null },
         )
     }
 }
 
-/** The same confirmation as on Receipt detail. */
+/** The same confirmation as on Receipt detail (or on the manual expense's screen). */
 @Composable
-private fun DeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun DeleteDialog(manual: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.detail_delete_title)) },
-        text = { Text(stringResource(R.string.detail_delete_body)) },
+        title = {
+            Text(
+                stringResource(
+                    if (manual) R.string.manual_delete_title else R.string.detail_delete_title,
+                ),
+            )
+        },
+        text = {
+            Text(
+                stringResource(
+                    if (manual) R.string.manual_delete_body else R.string.detail_delete_body,
+                ),
+            )
+        },
         confirmButton = {
             TextButton(
                 onClick = onConfirm,
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = MaterialTheme.colorScheme.error,
                 ),
-            ) { Text(stringResource(R.string.detail_delete)) }
+            ) {
+                Text(stringResource(if (manual) R.string.manual_delete else R.string.detail_delete))
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
@@ -262,8 +304,9 @@ private fun ReceiptListContent(
     today: LocalDate,
     filtered: Boolean,
     onReceiptClick: (String) -> Unit,
-    onDeleteRequest: (String) -> Unit,
-    onExcludedChange: (String, Boolean) -> Unit,
+    onManualExpenseClick: (String) -> Unit,
+    onDeleteRequest: (id: String, manual: Boolean) -> Unit,
+    onExcludedChange: (id: String, excluded: Boolean, manual: Boolean) -> Unit,
     onScanClick: () -> Unit,
     onClearFilters: () -> Unit,
 ) {
@@ -302,6 +345,7 @@ private fun ReceiptListContent(
                 listState = listState,
                 today = today,
                 onReceiptClick = onReceiptClick,
+                onManualExpenseClick = onManualExpenseClick,
                 onDeleteRequest = onDeleteRequest,
                 onExcludedChange = onExcludedChange,
             )
@@ -316,8 +360,9 @@ private fun ReceiptLazyList(
     listState: LazyListState,
     today: LocalDate,
     onReceiptClick: (String) -> Unit,
-    onDeleteRequest: (String) -> Unit,
-    onExcludedChange: (String, Boolean) -> Unit,
+    onManualExpenseClick: (String) -> Unit,
+    onDeleteRequest: (id: String, manual: Boolean) -> Unit,
+    onExcludedChange: (id: String, excluded: Boolean, manual: Boolean) -> Unit,
 ) {
     val dayTotals = remember(items.itemSnapshotList) { dayTotals(items) }
     // A receipt that finishes importing goes above the first row. The list keeps the old first
@@ -353,11 +398,27 @@ private fun ReceiptLazyList(
                         SwipeableReceiptRow(
                             receipt = receipt,
                             onClick = { onReceiptClick(receipt.id) },
-                            onDeleteRequest = { onDeleteRequest(receipt.id) },
+                            onDeleteRequest = { onDeleteRequest(receipt.id, false) },
                             onExcludedToggle = {
-                                onExcludedChange(receipt.id, !receipt.excludedFromAnalytics)
+                                onExcludedChange(receipt.id, !receipt.excludedFromAnalytics, false)
                             },
                         )
+                        HorizontalDivider(modifier = Modifier.padding(start = 72.dp))
+                    }
+                }
+
+                is ReceiptListItem.Manual -> item(key = peeked.key(), contentType = MANUAL) {
+                    val expense = (items[index] as? ReceiptListItem.Manual)?.expense
+                        ?: peeked.expense
+                    Column(modifier = Modifier.animateItem()) {
+                        SwipeableRow(
+                            excluded = expense.excludedFromAnalytics,
+                            deleteLabel = R.string.manual_delete,
+                            onDeleteRequest = { onDeleteRequest(expense.id, true) },
+                            onExcludedToggle = {
+                                onExcludedChange(expense.id, !expense.excludedFromAnalytics, true)
+                            },
+                        ) { ManualExpenseRow(expense) { onManualExpenseClick(expense.id) } }
                         HorizontalDivider(modifier = Modifier.padding(start = 72.dp))
                     }
                 }
@@ -389,57 +450,59 @@ private const val NEW_ROWS_FOLLOWED = 2
 
 private const val DAY = "day"
 private const val ROW = "row"
+private const val MANUAL = "manual"
 private const val PLACEHOLDER = "placeholder"
 
 private fun ReceiptListItem.key(): String = when (this) {
     is ReceiptListItem.Day -> "day:$date"
     is ReceiptListItem.Row -> receipt.id
+    is ReceiptListItem.Manual -> "manual:${expense.id}"
 }
 
 /**
  * Each day's total from the rows loaded so far (a convenience; Insights
- * has the real totals). Cancelled receipts don't count, refunds subtract. Days with more than
- * one currency get no total.
+ * has the real totals). Cancelled receipts don't count, refunds subtract, manual expenses add.
+ * Days with more than one currency get no total.
  */
 private fun dayTotals(items: LazyPagingItems<ReceiptListItem>): Map<LocalDate, Money> {
     val snapshotItems = items.itemSnapshotList.items
     if (snapshotItems.isEmpty()) return emptyMap()
 
-    val grouped = HashMap<LocalDate, MutableList<Receipt>>()
+    // Each day's signed amounts.
+    val grouped = HashMap<LocalDate, MutableList<Money>>()
     for (i in snapshotItems.indices) {
         val item = snapshotItems[i]
-        if (item is ReceiptListItem.Row && !item.receipt.cancelled) {
-            grouped.getOrPut(item.receipt.issuedDate) { mutableListOf() }.add(item.receipt)
+        val day = item.day ?: continue
+        val signed = when (item) {
+            is ReceiptListItem.Row -> item.receipt.signedTotal()
+            is ReceiptListItem.Manual -> item.expense.amount
+            is ReceiptListItem.Day -> null
         }
+        if (signed != null) grouped.getOrPut(day) { mutableListOf() }.add(signed)
     }
 
     if (grouped.isEmpty()) return emptyMap()
 
     val result = HashMap<LocalDate, Money>(grouped.size)
-    for ((date, receipts) in grouped) {
-        val firstCurrency = receipts[0].totalAmount.currency
-        var sameCurrency = true
-        var total = BigDecimal.ZERO
-
-        for (j in receipts.indices) {
-            val receipt = receipts[j]
-            if (receipt.totalAmount.currency != firstCurrency) {
-                sameCurrency = false
-                break
-            }
-            val amount = receipt.totalAmount.amount
-            if (receipt.documentKind == DocumentKind.CREDIT_NOTE) {
-                total = total.subtract(amount)
-            } else {
-                total = total.add(amount)
-            }
-        }
-
-        if (sameCurrency) {
+    for ((date, amounts) in grouped) {
+        val firstCurrency = amounts[0].currency
+        if (amounts.all { it.currency == firstCurrency }) {
+            val total = amounts.fold(BigDecimal.ZERO) { sum, money -> sum.add(money.amount) }
             result[date] = Money(total, firstCurrency)
         }
     }
     return result
+}
+
+/** The receipt's total, negative for a refund; none when cancelled. */
+private fun Receipt.signedTotal(): Money? = when {
+    cancelled -> null
+
+    documentKind == DocumentKind.CREDIT_NOTE -> totalAmount.copy(
+        amount = totalAmount.amount.negate(),
+    )
+
+    else -> totalAmount
 }
 
 @Composable

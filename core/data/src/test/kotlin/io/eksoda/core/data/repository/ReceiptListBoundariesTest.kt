@@ -46,7 +46,7 @@ class ReceiptListBoundariesTest {
 
     /** The whole list, every page of it. */
     private suspend fun list(filter: ReceiptFilter = ReceiptFilter()): List<Receipt> =
-        app.repository.getReceipts(filter).asSnapshot { appendScrollWhile { true } }
+        app.repository.getReceipts(filter).asSnapshot { appendScrollWhile { true } }.receipts()
 
     private suspend fun ids(filter: ReceiptFilter = ReceiptFilter()): Set<String> =
         list(filter).map { it.id }.toSet()

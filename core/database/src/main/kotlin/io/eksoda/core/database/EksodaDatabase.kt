@@ -8,6 +8,7 @@ import io.eksoda.core.database.dao.BudgetDao
 import io.eksoda.core.database.dao.CategoryDao
 import io.eksoda.core.database.dao.HouseholdDao
 import io.eksoda.core.database.dao.ImportJobDao
+import io.eksoda.core.database.dao.ManualExpenseDao
 import io.eksoda.core.database.dao.MerchantDao
 import io.eksoda.core.database.dao.ProductDao
 import io.eksoda.core.database.dao.ReceiptDao
@@ -17,6 +18,7 @@ import io.eksoda.core.database.entity.BudgetEntity
 import io.eksoda.core.database.entity.CategoryEntity
 import io.eksoda.core.database.entity.HouseholdEntity
 import io.eksoda.core.database.entity.ImportJobEntity
+import io.eksoda.core.database.entity.ManualExpenseEntity
 import io.eksoda.core.database.entity.MerchantEntity
 import io.eksoda.core.database.entity.MerchantProductMappingEntity
 import io.eksoda.core.database.entity.ProductEntity
@@ -38,6 +40,7 @@ import io.eksoda.core.database.entity.TombstoneEntity
  * missing migration fails to open.
  *
  * 8 (manual, [MIGRATION_7_8]): receipt.has_warnings, seeded in SQL; core:data works it out.
+ * 9 (auto): the manual_expense table (expenses entered without a receipt).
  */
 @Database(
     entities = [
@@ -54,8 +57,9 @@ import io.eksoda.core.database.entity.TombstoneEntity
         BudgetEntity::class,
         SyncPeerEntity::class,
         SyncEventEntity::class,
+        ManualExpenseEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         // 5: the budget table and household.annual_income_minor.
@@ -65,6 +69,8 @@ import io.eksoda.core.database.entity.TombstoneEntity
         // 7: receipt.source_url nullable (synced receipts have no link), tombstone.natural_key
         // and tombstone.replaced_by.
         AutoMigration(from = 6, to = 7),
+        // 9: the manual_expense table.
+        AutoMigration(from = 8, to = 9),
     ],
 )
 abstract class EksodaDatabase : RoomDatabase() {
@@ -87,4 +93,6 @@ abstract class EksodaDatabase : RoomDatabase() {
     abstract fun budgetDao(): BudgetDao
 
     abstract fun syncDao(): SyncDao
+
+    abstract fun manualExpenseDao(): ManualExpenseDao
 }

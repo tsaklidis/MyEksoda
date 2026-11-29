@@ -26,9 +26,13 @@
     <string name="insights_refunds">Refunds</string>
     <string name="insights_per_day">Per day</string>
     <string name="insights_note">Refunds count as negative. Excluded and cancelled receipts, and receipts in other currencies, are left out.</string>
+    <plurals name="insights_manual">
+        <item quantity="one">The total includes %d expense without a receipt.</item>
+        <item quantity="other">The total includes %d expenses without a receipt.</item>
+    </plurals>
     <plurals name="insights_other_currency">
-        <item quantity="one">%d receipt in another currency.</item>
-        <item quantity="other">%d receipts in other currencies.</item>
+        <item quantity="one">%d purchase in another currency.</item>
+        <item quantity="other">%d purchases in other currencies.</item>
     </plurals>
 
     <string name="insights_pace_title">Day by day</string>
@@ -120,6 +124,11 @@
     </plurals>
     <string name="category_unitemized">Not itemized</string>
     <string name="category_unitemized_hint">Receipt amounts not broken down into items</string>
+    <string name="category_manual">Without a receipt</string>
+    <plurals name="category_manual_count">
+        <item quantity="one">%d expense you entered</item>
+        <item quantity="other">%d expenses you entered</item>
+    </plurals>
     <string name="category_uncategorized_hint">Products with no category, from shops with no default category. Tap a product to give it a category, or a shop to give one to everything bought there.</string>
     <string name="category_empty">Nothing was spent in this category in this period.</string>
 </resources>

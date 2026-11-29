@@ -7,6 +7,7 @@
     <string name="scan_torch_off">Turn the flashlight off</string>
     <string name="scan_paste">Paste a link</string>
     <string name="scan_photo">Import from a photo</string>
+    <string name="scan_manual">Enter without a receipt</string>
     <string name="scan_done">Done</string>
     <string name="scan_done_count">Done (%1$d)</string>
     <string name="scan_cancel">Cancel</string>

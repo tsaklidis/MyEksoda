@@ -57,6 +57,8 @@ import io.eksoda.core.designsystem.text.monoNumbers
 import io.eksoda.core.designsystem.theme.EksodaTheme
 import io.eksoda.core.model.CategorySpending
 import io.eksoda.core.model.DocumentKind
+import io.eksoda.core.model.HistoryEntry
+import io.eksoda.core.model.ManualExpense
 import io.eksoda.core.model.Money
 import io.eksoda.core.model.MonthPace
 import io.eksoda.core.model.Receipt
@@ -68,6 +70,7 @@ import io.eksoda.core.ui.component.MoneyText
 import io.eksoda.core.ui.component.logo
 import io.eksoda.core.ui.text.appLocale
 import io.eksoda.core.ui.text.bucketName
+import io.eksoda.core.ui.text.categoryName
 import io.eksoda.core.ui.text.dateFormatter
 import io.eksoda.core.ui.text.dayLabel
 import io.eksoda.core.ui.text.formatMoney
@@ -89,6 +92,7 @@ fun HomeRoute(
     onImportsClick: () -> Unit,
     onReceiptClick: (String) -> Unit,
     onSettingsClick: () -> Unit,
+    onManualExpenseClick: (String) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -104,6 +108,7 @@ fun HomeRoute(
             onReceiptClick = onReceiptClick,
             onSettingsClick = onSettingsClick,
             onRetry = viewModel::retry,
+            onManualExpenseClick = onManualExpenseClick,
         )
     }
 }
@@ -120,6 +125,7 @@ fun HomeScreen(
     onReceiptClick: (String) -> Unit,
     onSettingsClick: () -> Unit,
     onRetry: () -> Unit,
+    onManualExpenseClick: (String) -> Unit = {},
 ) {
     val today = state.today
     Column(
@@ -159,7 +165,13 @@ fun HomeScreen(
                 }
             }
             if (state.recent.isNotEmpty()) {
-                RecentCard(state.recent, today, onReceiptClick, onReceiptsClick)
+                RecentCard(
+                    state.recent,
+                    today,
+                    onReceiptClick,
+                    onManualExpenseClick,
+                    onReceiptsClick,
+                )
             }
             if (state.failed) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -448,13 +460,13 @@ private fun WhereItWentCard(categories: CategorySpending, onAllClick: () -> Unit
 
 @Composable
 private fun RecentCard(
-    receipts: List<Receipt>,
+    entries: List<HistoryEntry>,
     today: LocalDate,
     onReceiptClick: (String) -> Unit,
+    onManualExpenseClick: (String) -> Unit,
     onSeeAll: () -> Unit,
 ) {
     val colors = EksodaTheme.colors
-    val locale = appLocale()
     SectionCard(
         title = stringResource(R.string.home_recent),
         action = {
@@ -466,68 +478,113 @@ private fun RecentCard(
             )
         },
     ) {
-        receipts.forEachIndexed { index, receipt ->
+        entries.forEachIndexed { index, entry ->
             if (index > 0) {
                 HorizontalDivider(
                     color = colors.line,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
-            val day = dayLabel(receipt.issuedDate, today)
-            val withTime = if (receipt.issuedDate >= today.minusDays(1)) {
-                "$day, " + receipt.issuedAt.format(dateFormatter("HH:mm", locale))
-            } else {
-                day
-            }
-            val subtitle = listOfNotNull(withTime, receipt.store?.label?.takeIf { it.isNotEmpty() })
-                .joinToString(" · ")
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 44.dp)
-                    .clickable { onReceiptClick(receipt.id) }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                MerchantAvatar(
-                    receipt.merchant.id,
-                    receipt.merchant.name,
-                    size = 38.dp,
-                    logo = receipt.merchant.brand?.logo,
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            receipt.merchant.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        if (receipt.fromOtherPhone) FromOtherPhoneMark()
-                    }
-                    Text(
-                        monoNumbers(subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.ink2,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                MoneyText(
-                    receipt.totalAmount,
-                    negative = receipt.documentKind == DocumentKind.CREDIT_NOTE,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+            when (entry) {
+                is Receipt -> RecentReceipt(entry, today) { onReceiptClick(entry.id) }
+                is ManualExpense -> RecentManual(entry, today) { onManualExpenseClick(entry.id) }
             }
         }
+    }
+}
+
+@Composable
+private fun RecentReceipt(receipt: Receipt, today: LocalDate, onClick: () -> Unit) {
+    val day = dayLabel(receipt.issuedDate, today)
+    val withTime = if (receipt.issuedDate >= today.minusDays(1)) {
+        "$day, " + receipt.issuedAt.format(dateFormatter("HH:mm", appLocale()))
+    } else {
+        day
+    }
+    RecentRow(
+        avatar = {
+            MerchantAvatar(
+                receipt.merchant.id,
+                receipt.merchant.name,
+                size = 38.dp,
+                logo = receipt.merchant.brand?.logo,
+            )
+        },
+        title = receipt.merchant.name,
+        mark = { if (receipt.fromOtherPhone) FromOtherPhoneMark() },
+        subtitle = listOfNotNull(withTime, receipt.store?.label?.takeIf { it.isNotEmpty() })
+            .joinToString(" · "),
+        amount = receipt.totalAmount,
+        negative = receipt.documentKind == DocumentKind.CREDIT_NOTE,
+        onClick = onClick,
+    )
+}
+
+/** An expense entered by hand: its category's tile, and "No receipt" (it has no real time). */
+@Composable
+private fun RecentManual(expense: ManualExpense, today: LocalDate, onClick: () -> Unit) {
+    val category = expense.category?.let { categoryName(it) }
+    RecentRow(
+        avatar = { CategoryTile(expense.category?.slug, size = 38.dp) },
+        title = expense.description.ifEmpty {
+            category ?: stringResource(R.string.home_manual_untitled)
+        },
+        mark = {},
+        subtitle = listOf(dayLabel(expense.date, today), stringResource(R.string.home_manual))
+            .joinToString(" · "),
+        amount = expense.amount,
+        negative = false,
+        onClick = onClick,
+    )
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun RecentRow(
+    avatar: @Composable () -> Unit,
+    title: String,
+    mark: @Composable () -> Unit,
+    subtitle: String,
+    amount: Money,
+    negative: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        avatar()
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                mark()
+            }
+            Text(
+                monoNumbers(subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = EksodaTheme.colors.ink2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        MoneyText(amount, negative = negative, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

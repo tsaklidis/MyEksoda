@@ -1,22 +1,26 @@
 package io.eksoda.core.data.repository
 
 import androidx.paging.PagingData
+import io.eksoda.core.model.HistoryEntry
 import io.eksoda.core.model.ImportJob
 import io.eksoda.core.model.ImportStatus
 import io.eksoda.core.model.ImportSubmission
-import io.eksoda.core.model.Receipt
 import io.eksoda.core.model.ReceiptDetail
 import io.eksoda.core.model.ReceiptFilter
 import kotlinx.coroutines.flow.Flow
 
 /** Receipts and their import jobs, all local. */
 interface ReceiptRepository {
-    fun getReceipts(filter: ReceiptFilter): Flow<PagingData<Receipt>>
+    /**
+     * The spending history: receipts, and the expenses entered by hand whenever [filter] could
+     * match one (not with a merchant, store, product, review, warnings or refund filter).
+     */
+    fun getReceipts(filter: ReceiptFilter): Flow<PagingData<HistoryEntry>>
 
     fun getReceipt(id: String): Flow<ReceiptDetail?>
 
-    /** The [limit] newest receipts (Home). */
-    fun getRecentReceipts(limit: Int): Flow<List<Receipt>>
+    /** The [limit] newest receipts and manual expenses (Home). */
+    fun getRecentReceipts(limit: Int): Flow<List<HistoryEntry>>
 
     /**
      * Saves an import job for a receipt link and queues it. A link Eksoda cannot read

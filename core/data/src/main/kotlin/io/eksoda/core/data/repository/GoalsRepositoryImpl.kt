@@ -156,7 +156,9 @@ class GoalsRepositoryImpl @Inject constructor(
             .fold(BigDecimal.ZERO) { sum, row ->
                 sum + electronicPartOf(row.sourceData, creditNote = row.documentKind == CREDIT_NOTE)
             }
-        val paid = whole + split
+        // Expenses entered by hand count whole when paid by card or bank, like receipts.
+        val manual = money(analyticsDao.manualElectronicTotal(start, end, currency))
+        val paid = whole + split + manual
         val income = household?.annualIncomeMinor?.let(::money)
         val target = income?.let(::ePaymentTarget)
         val pace = ePaymentPace(target ?: BigDecimal.ZERO, paid, today)

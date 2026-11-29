@@ -81,6 +81,7 @@ class BackupArchiveTest {
         val written = transaction { BackupArchive.write(db) }
         db.execSQL("DELETE FROM receipt_item")
         db.execSQL("DELETE FROM receipt")
+        db.execSQL("DELETE FROM manual_expense")
         db.execSQL(
             "INSERT INTO category VALUES ('c-new', 'new', 'New', 0, 5, 5)",
         )
@@ -118,6 +119,17 @@ class BackupArchiveTest {
         assertThat(items).contains("\"quantity\":\"1.5000\"")
         assertThat(items).contains("\"vat_rate\":\"13.00\"")
         assertThat(receipts).contains("\"net_total\":null")
+        assertThat(entry(written.bytes, "manual_expense.ndjson")).contains("\"amount\":\"4.50\"")
+    }
+
+    @Test
+    fun `a file from before manual expenses restores without any`() {
+        val written = transaction { BackupArchive.write(db) }.bytes
+        // Schema 8 had no manual_expense table, so no entry for it.
+        val older = zipWithout(written, "manual_expense.ndjson")
+        transaction { BackupArchive.restore(db, older) }
+        assertThat(count("manual_expense")).isEqualTo(0)
+        assertThat(count("receipt")).isEqualTo(1)
     }
 
     @Test
@@ -201,6 +213,17 @@ class BackupArchiveTest {
         )
     }
 
+    /** [archive] without the entry [name]. */
+    private fun zipWithout(archive: ByteArray, name: String): ByteArray {
+        val entries = ZipInputStream(archive.inputStream()).use { zip ->
+            generateSequence { zip.nextEntry }
+                .map { it.name to zip.readBytes().toString(Charsets.UTF_8) }
+                .filter { it.first != name }
+                .toList()
+        }
+        return zip(*entries.toTypedArray())
+    }
+
     private fun zip(vararg entries: Pair<String, String>): ByteArray {
         val bytes = ByteArrayOutputStream()
         ZipOutputStream(bytes).use { zip ->
@@ -259,6 +282,13 @@ class BackupArchiveTest {
                 "'γαλα 1l', " +
                 "'123', 15000, 'piece', 21400, 3210, 2841, 1300, 369, NULL, 'p1', 'matched', " +
                 "1500000, 'l', 21400, '', 1, 1)",
+        )
+        db.execSQL(
+            "INSERT INTO manual_expense (id, spent_at, spent_local_date, currency, " +
+                "amount_minor, payment_method, category_id, description, " +
+                "normalized_description, note, excluded_from_analytics, created_at, " +
+                "updated_at) VALUES ('e1', 1763200000000, '2026-11-15', 'EUR', 450, 'cash', " +
+                "'c1', 'Λαϊκή', 'λαικη', '', 0, 1, 1)",
         )
     }
 

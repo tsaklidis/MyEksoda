@@ -98,6 +98,8 @@ fun MainTabs(
     onMerchantsClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onBudgetsClick: () -> Unit,
+    /** A manual expense to change, or null for a new one. */
+    onManualExpenseClick: (String?) -> Unit,
     onCategoryClick: (categoryId: String?, period: Period) -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
@@ -134,12 +136,15 @@ fun MainTabs(
                         onImportsClick = onImportsClick,
                         onReceiptClick = onReceiptClick,
                         onSettingsClick = onSettingsClick,
+                        onManualExpenseClick = onManualExpenseClick,
                     )
 
                     Tab.RECEIPTS -> ReceiptListRoute(
                         onReceiptClick = onReceiptClick,
                         onScanClick = onScanClick,
                         onImportsClick = onImportsClick,
+                        onManualExpenseClick = onManualExpenseClick,
+                        onAddManualClick = { onManualExpenseClick(null) },
                     )
 
                     Tab.INSIGHTS -> InsightsRoute(

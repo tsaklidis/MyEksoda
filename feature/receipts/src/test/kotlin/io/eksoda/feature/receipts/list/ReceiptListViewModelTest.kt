@@ -9,11 +9,13 @@ import assertk.assertions.isNull
 import io.eksoda.core.model.Option
 import io.eksoda.core.model.ReceiptFilter
 import io.eksoda.core.model.ReceiptOrdering
+import io.eksoda.core.testing.FakeManualExpenseRepository
 import io.eksoda.core.testing.FakeReceiptFilterStore
 import io.eksoda.core.testing.FakeReceiptOptionsRepository
 import io.eksoda.core.testing.FakeReceiptRepository
 import io.eksoda.core.testing.MainDispatcherRule
 import io.eksoda.core.testing.keepCollecting
+import io.eksoda.core.testing.testManualExpense
 import io.eksoda.core.testing.testReceipt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
@@ -28,13 +30,11 @@ class ReceiptListViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
-    private val receipts = FakeReceiptRepository().apply {
-        receipts.value = listOf(
-            testReceipt("a", date = "2026-11-20"),
-            testReceipt("b", date = "2026-11-20"),
-            testReceipt("c", date = "2026-11-19"),
-        )
-    }
+    private val a = testReceipt("a", date = "2026-11-20")
+    private val b = testReceipt("b", date = "2026-11-20")
+    private val c = testReceipt("c", date = "2026-11-19")
+    private val receipts = FakeReceiptRepository().apply { receipts.value = listOf(a, b, c) }
+    private val manual = FakeManualExpenseRepository()
     private val options = FakeReceiptOptionsRepository().apply {
         merchants.value = listOf(Option("m1", "Shop"))
         stores.value = mapOf("m1" to listOf(Option("s1", "Centre")))
@@ -42,7 +42,7 @@ class ReceiptListViewModelTest {
     }
     private val store = FakeReceiptFilterStore()
 
-    private fun viewModel() = ReceiptListViewModel(receipts, options, store)
+    private fun viewModel() = ReceiptListViewModel(receipts, manual, options, store)
 
     @Test
     fun `the list opens with the saved filters`() = runTest {
@@ -103,10 +103,10 @@ class ReceiptListViewModelTest {
         keepCollecting(viewModel.state)
         assertThat(viewModel.items.asSnapshot()).containsExactly(
             ReceiptListItem.Day(LocalDate.parse("2026-11-20")),
-            ReceiptListItem.Row(receipts.receipts.value[0]),
-            ReceiptListItem.Row(receipts.receipts.value[1]),
+            ReceiptListItem.Row(a),
+            ReceiptListItem.Row(b),
             ReceiptListItem.Day(LocalDate.parse("2026-11-19")),
-            ReceiptListItem.Row(receipts.receipts.value[2]),
+            ReceiptListItem.Row(c),
         )
         viewModel.onEvent(ReceiptListEvent.OrderingChanged(ReceiptOrdering.HIGHEST_TOTAL))
         assertThat(viewModel.items.asSnapshot().map { (it as ReceiptListItem.Row).receipt.id })
@@ -139,7 +139,7 @@ class ReceiptListViewModelTest {
             viewModel.onEvent(ReceiptListEvent.ExcludedChanged("a", excluded = true))
             assertThat(awaitItem()).isEqualTo(ReceiptListEffect.ExcludedChanged("a", true))
             viewModel.onEvent(ReceiptListEvent.DeleteConfirmed("b"))
-            assertThat(awaitItem()).isEqualTo(ReceiptListEffect.Deleted)
+            assertThat(awaitItem()).isEqualTo(ReceiptListEffect.Deleted(manual = false))
             receipts.failure = IllegalStateException("no such receipt")
             viewModel.onEvent(ReceiptListEvent.ExcludedChanged("a", excluded = false))
             assertThat(awaitItem()).isEqualTo(ReceiptListEffect.Failed)
@@ -152,6 +152,57 @@ class ReceiptListViewModelTest {
             "setExcludedFromAnalytics(a, false)",
             "deleteReceipt(b)",
         )
+    }
+
+    @Test
+    fun `manual expenses are rows of their day, among the receipts`() = runTest {
+        val kiosk = testManualExpense("e1", date = "2026-11-19")
+        val market = testManualExpense("e2", date = "2026-11-18")
+        receipts.receipts.value = listOf(a, kiosk, c, market)
+        val viewModel = viewModel()
+        keepCollecting(viewModel.state)
+        assertThat(viewModel.items.asSnapshot()).containsExactly(
+            ReceiptListItem.Day(LocalDate.parse("2026-11-20")),
+            ReceiptListItem.Row(a),
+            ReceiptListItem.Day(LocalDate.parse("2026-11-19")),
+            ReceiptListItem.Manual(kiosk),
+            ReceiptListItem.Row(c),
+            ReceiptListItem.Day(LocalDate.parse("2026-11-18")),
+            ReceiptListItem.Manual(market),
+        )
+        assertThat(viewModel.items.asSnapshot().mapNotNull { it.day }.distinct()).containsExactly(
+            LocalDate.parse("2026-11-20"),
+            LocalDate.parse("2026-11-19"),
+            LocalDate.parse("2026-11-18"),
+        )
+    }
+
+    @Test
+    fun `swipes on a manual expense go to the manual expenses, not the receipts`() = runTest {
+        val viewModel = viewModel()
+        viewModel.effects.test {
+            viewModel.onEvent(
+                ReceiptListEvent.ExcludedChanged("e1", excluded = true, manual = true),
+            )
+            assertThat(awaitItem())
+                .isEqualTo(ReceiptListEffect.ExcludedChanged("e1", true, manual = true))
+            viewModel.onEvent(ReceiptListEvent.DeleteConfirmed("e1", manual = true))
+            assertThat(awaitItem()).isEqualTo(ReceiptListEffect.Deleted(manual = true))
+            manual.failure = IllegalStateException("gone")
+            viewModel.onEvent(
+                ReceiptListEvent.ExcludedChanged("e1", excluded = false, manual = true),
+            )
+            assertThat(awaitItem()).isEqualTo(ReceiptListEffect.Failed)
+            viewModel.onEvent(ReceiptListEvent.DeleteConfirmed("e1", manual = true))
+            assertThat(awaitItem()).isEqualTo(ReceiptListEffect.Failed)
+        }
+        assertThat(manual.calls).containsExactly(
+            "setExcludedFromAnalytics(e1, true)",
+            "delete(e1)",
+            "setExcludedFromAnalytics(e1, false)",
+            "delete(e1)",
+        )
+        assertThat(receipts.calls).isEqualTo(emptyList())
     }
 
     private companion object {

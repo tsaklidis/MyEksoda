@@ -23,16 +23,19 @@ public data class SpendingSummary(
 public data class PeriodTotals(
     val from: LocalDate,
     val to: LocalDate,
-    /** Sales minus credit notes. */
+    /** Sales minus credit notes, plus the expenses entered by hand. */
     val spending: BigDecimal,
     val receiptCount: Int,
+    /** Sales: the receipts that are not credit notes, and the expenses entered by hand. */
     val salesCount: Int,
     /** The average sale (credit notes left out), or null without sales. */
     val averageSale: BigDecimal?,
     /** The credit notes' total, positive. */
     val creditNotesTotal: BigDecimal,
-    /** Receipts in another currency, which the totals leave out. */
+    /** Receipts and manual expenses in another currency, which the totals leave out. */
     val otherCurrencyReceipts: Int,
+    /** Expenses entered by hand (without a receipt) in [spending]; not in [receiptCount]. */
+    val manualCount: Int = 0,
 )
 
 /** `spending_by_category()`: the buckets add up to [total]. */
@@ -89,6 +92,9 @@ public data class CategoryDetail(
     val unitemized: BigDecimal,
     /** Largest first. */
     val shops: List<CategoryShop>,
+    /** The expenses entered by hand in the category: in [total], at no shop and on no product. */
+    val manual: BigDecimal = BigDecimal.ZERO,
+    val manualCount: Int = 0,
 ) {
     /** The change from the period before, in percent; null when that was 0. */
     val changePercent: BigDecimal? get() = percentOf(total - previousTotal, previousTotal)

@@ -63,7 +63,7 @@ class ReceiptListTest {
     }
 
     private suspend fun list(filter: ReceiptFilter = ReceiptFilter()): List<Receipt> =
-        app.repository.getReceipts(filter).asSnapshot()
+        app.repository.getReceipts(filter).asSnapshot().receipts()
 
     private suspend fun totals(filter: ReceiptFilter = ReceiptFilter()): List<String> =
         list(filter).map { it.totalAmount.amount.toPlainString() }

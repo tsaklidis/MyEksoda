@@ -2,10 +2,10 @@ package io.eksoda.core.testing
 
 import androidx.paging.PagingData
 import io.eksoda.core.data.repository.ReceiptRepository
+import io.eksoda.core.model.HistoryEntry
 import io.eksoda.core.model.ImportJob
 import io.eksoda.core.model.ImportStatus
 import io.eksoda.core.model.ImportSubmission
-import io.eksoda.core.model.Receipt
 import io.eksoda.core.model.ReceiptDetail
 import io.eksoda.core.model.ReceiptFilter
 import kotlinx.coroutines.flow.Flow
@@ -23,7 +23,8 @@ class FakeReceiptRepository :
     /** What [importReceipt] answers for a link; a queued import by default. */
     var submission: (String) -> ImportSubmission = { ImportSubmission.Queued("job-$it") }
 
-    val receipts = MutableStateFlow<List<Receipt>>(emptyList())
+    /** The list's rows: receipts and manual expenses. */
+    val receipts = MutableStateFlow<List<HistoryEntry>>(emptyList())
     val details = MutableStateFlow<Map<String, ReceiptDetail>>(emptyMap())
     val jobs = MutableStateFlow<List<ImportJob>>(emptyList())
     val pending = MutableStateFlow(0)
@@ -38,7 +39,7 @@ class FakeReceiptRepository :
     /** The filters the list asked for, in order. */
     val filters = mutableListOf<ReceiptFilter>()
 
-    override fun getReceipts(filter: ReceiptFilter): Flow<PagingData<Receipt>> {
+    override fun getReceipts(filter: ReceiptFilter): Flow<PagingData<HistoryEntry>> {
         filters += filter
         return receipts.map { staticPage(it) }
     }
@@ -48,7 +49,7 @@ class FakeReceiptRepository :
         it[id]
     }
 
-    override fun getRecentReceipts(limit: Int): Flow<List<Receipt>> =
+    override fun getRecentReceipts(limit: Int): Flow<List<HistoryEntry>> =
         receipts.map { it.take(limit) }
 
     override suspend fun importReceipt(url: String): Result<ImportSubmission> {

@@ -16,6 +16,10 @@ data class ReceiptDetailDestination(val receiptId: String)
 @Serializable
 data object ScanDestination
 
+/** An expense without a receipt: a new one ([expenseId] null) or the one to change. */
+@Serializable
+data class ManualExpenseDestination(val expenseId: String? = null)
+
 @Serializable
 data object ImportsDestination
 

@@ -5,6 +5,7 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isTrue
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
+import io.eksoda.core.data.repository.receipts
 import io.eksoda.core.model.ReceiptDetail
 import io.eksoda.core.model.ReceiptWarning
 import kotlinx.coroutines.flow.first
@@ -53,7 +54,8 @@ class ImportWarningsTest {
         val detail = importWithDiscount("50%")
         assertThat(detail.warnings).isEqualTo(listOf(ReceiptWarning("discount_unreadable", null)))
         assertThat(detail.receipt.hasWarnings).isTrue()
-        assertThat(app.repository.getRecentReceipts(1).first().single().hasWarnings).isTrue()
+        assertThat(app.repository.getRecentReceipts(1).first().receipts().single().hasWarnings)
+            .isTrue()
         // The import stores the flag the list's mark and filter read.
         assertThat(app.count("SELECT has_warnings FROM receipt")).isEqualTo(1L)
         // The discount is left out, not guessed.

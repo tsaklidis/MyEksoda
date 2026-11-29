@@ -67,7 +67,7 @@ class ReceiptRepositoryTest {
 
     @Test
     fun `the recent receipts show the new receipt`() = runTest {
-        val recent = repository.getRecentReceipts(5).first().single()
+        val recent = repository.getRecentReceipts(5).first().receipts().single()
         assertThat(recent.id).isEqualTo(receiptId)
         assertThat(recent.itemCount).isEqualTo(7)
         assertThat(recent.hasWarnings).isFalse()
@@ -78,7 +78,7 @@ class ReceiptRepositoryTest {
     fun `a chain's receipts carry its brand for the logo`() = runTest {
         app.fetcher.serveEntersoft(ImportHarness.LIDL)
         val lidl = app.receiptOf(app.import(ImportHarness.LIDL))
-        val brands = repository.getRecentReceipts(5).first().associate {
+        val brands = repository.getRecentReceipts(5).first().receipts().associate {
             it.id to it.merchant.brand
         }
         assertThat(brands[lidl]).isEqualTo(MerchantBrand.LIDL)

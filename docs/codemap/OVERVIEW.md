@@ -181,9 +181,9 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
 ## Data layer
 
 - **Tables** (`core/database/.../entity/Entities.kt`, `HouseholdEntity.kt`,
-  `BudgetEntity.kt`): household (with `annual_income_minor`), category (19 system ones
-  seeded), budget (id `total` or the category's id), merchant, store, product,
-  merchant_product_mapping, receipt, receipt_item, import_job, tombstone. One DB file = one household (no
+  `BudgetEntity.kt`, `ManualExpenseEntity.kt`): household (with `annual_income_minor`), category
+  (19 system ones seeded), budget (id `total` or the category's id), merchant, store, product,
+  merchant_product_mapping, receipt, receipt_item, manual_expense, import_job, tombstone. One DB file = one household (no
   `household_id`). UUID `TEXT` ids, `created_at`/`updated_at` epoch ms UTC, plus
   `issued_local_date` (`YYYY-MM-DD` in the household zone). Deletes write a `tombstone` row
   (a receipt's with its `natural_key`, `SyncSchema.naturalKey`; merged products' with
@@ -191,10 +191,10 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   another phone by sync.
   Local to the phone (`SyncEntities.kt`): sync_peer (paired phones) and sync_event (the sync
   history); never backed up and never synced.
-- `EksodaDatabase` version **8**, `exportSchema = true`; schema JSON in
+- `EksodaDatabase` version **9**, `exportSchema = true`; schema JSON in
   `core/database/schemas/`. Version 4 shipped in 0.1.1, so **every schema change needs a
-  migration** that keeps the data: an `AutoMigration` when Room can derive it (4 → 5 and
-  5 → 6 and 6 → 7 are), else a manual `Migration` in `core/database/Migrations.kt`, added in
+  migration** that keeps the data: an `AutoMigration` when Room can derive it (4 → 5,
+  5 → 6, 6 → 7 and 8 → 9 are), else a manual `Migration` in `core/database/Migrations.kt`, added in
   `DatabaseModule.addMigrations` (`MIGRATION_7_8` adds `receipt.has_warnings`, seeded in SQL;
   a migration never reads receipt JSON, so one damaged row cannot stop the database opening),
   plus a case in `core/database` `MigrationTest`
@@ -246,6 +246,29 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   above the mapping in `ReceiptRepositoryImpl`): unknown codes read as unknown, an import job
   with an unknown status is left out by the query (`ImportJobDao.pagingRows`' known statuses,
   before paging); one row never breaks the list or the detail.
+- **Manual expenses** (schema 9, issue #50): a purchase without a receipt to scan, entered by
+  hand. Its own table, `manual_expense` (amount, day `spent_local_date` and `spent_at`, payment
+  method cash/card/bank/other, optional category, description, note, "not in stats"), never a
+  fake receipt: no merchant, provider, document or lines, so receipt identity, duplicates,
+  merchants and product prices never see it. The rules are core:engine `expenses/ManualExpenses`
+  (amount above 0, in cents, at most 1 000 000; the offered payment methods; no day after
+  today; text cleaning; `spentAt`: the day chosen at the time of day it was entered, so it sorts
+  among the day's receipts). `ManualExpenseRepository` saves (refusals are
+  `ManualExpenseException(ManualExpenseError)`, core:model), deletes with a tombstone, and
+  includes or excludes. The receipt list and Home's latest show them among the receipts:
+  `ReceiptQuery` adds `ReceiptDao.MANUAL_LIST_SELECT` (the same columns as `LIST_SELECT`, in its
+  order, `manual = 1`) with `UNION ALL` unless a filter only receipts can match is set
+  (merchant, store, product, review, warnings, a kind other than purchases), and then the query
+  is the receipts' alone, unchanged. Rows are `HistoryEntry` (core:model: `Receipt` or
+  `ManualExpense`). Analytics count them next to the receipts, in separate `AnalyticsDao`
+  queries (`manual*`) that core:data adds: spending, purchases and the average (not
+  `receiptCount`; `PeriodTotals.manualCount`), the trend and Home pace, their category's bucket
+  (else uncategorized: `combineCategoryBuckets(manual = …)`) and its detail
+  (`CategoryDetail.manual`), and the e-payment goal when paid by card or bank; never merchants or
+  top products. Synced (`SyncSchema` `manual_expense`, no unique key) and backed up like the
+  receipts; an older backup has none. The form is feature:receipts `manual/`
+  (`ManualExpenseDestination(expenseId?)`), opened from the Scan screen's bottom bar (it takes
+  the scanner's place), the receipt list's top bar, and a manual row.
 - **Has warnings** is one answer everywhere: `receipt.has_warnings` (schema 8, a local column)
   is `StoredReceipt(...).hasWarnings`, kept by `repository/ReceiptWarningFlags` (always through
   `ReceiptWarningFlags.of`, never a copy of the rule): Persister on import, `SnapshotStore.apply`
@@ -312,7 +335,8 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   applies a `MergeResult` (removals children first, then only changed rows parents first,
   then import jobs repointed); `SyncMerger` runs both under `WriteCoordinator`. A schema
   change to a synced table may need its `TableSpec` updated. Phones sync when their
-  `SyncSchema.SHAPE` (the database version in which a synced column last changed, 7) is
+  `SyncSchema.SHAPE` (the database version in which a synced column last changed, 9: the
+  manual_expense table) is
   equal, not their database version, so local columns can be added without splitting a
   household between versions; core:data `SyncShapeTest` compares each synced table (columns
   with type, NOT NULL and default, primary key, unique indices, foreign keys; local columns left
