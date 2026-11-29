@@ -57,26 +57,43 @@ internal object SnapshotStore {
 
     /**
      * [merged] with what this phone works out for itself ([ReceiptWarningFlags]): a day that is
-     * not a date derived again from `issued_at` (every phone derives the same one), then its local
-     * `has_warnings`: the [stored] one when what it follows from is unchanged, else worked out
-     * from the synced columns. A receipt new to this phone arrives without one; another phone's
-     * newer copy may have changed what it follows from. Only those are read, so a merge does not
-     * parse every receipt in the household.
+     * not a date derived again from `issued_at`, as a version just newer than the merged one (every
+     * phone derives the same day and version, and the repair wins over the damaged copy on a
+     * phone that has not updated yet), then its local `has_warnings`: the [stored] one when what
+     * it follows from is unchanged, else worked out from the synced columns. A receipt new to this
+     * phone arrives without one; another phone's newer copy may have changed what it follows
+     * from. Only those are read, so a merge does not parse every receipt in the household.
      */
     private fun withWarningFlag(merged: Row, stored: Row?, zone: () -> ZoneId): Row {
         val day = merged[ReceiptWarningFlags.DAY] as? String
         val receipt = if (day != null && storedLocalDate(day) != null) {
             merged
         } else {
-            val issuedAt = merged[ReceiptWarningFlags.ISSUED_AT] as? Long ?: 0L
+            val issuedAt = millis(merged[ReceiptWarningFlags.ISSUED_AT])
             val repaired = ReceiptWarningFlags.repairedDay(day, issuedAt, zone())
-            merged + (ReceiptWarningFlags.DAY to repaired)
+            val version = millis(merged[ReceiptWarningFlags.VERSION]) +
+                ReceiptWarningFlags.REPAIRED_VERSION
+            merged + mapOf(
+                ReceiptWarningFlags.DAY to repaired,
+                ReceiptWarningFlags.VERSION to version,
+            )
         }
         if (stored != null && ReceiptWarningFlags.SOURCES.all { receipt[it] == stored[it] }) {
             return receipt + (ReceiptWarningFlags.COLUMN to stored[ReceiptWarningFlags.COLUMN])
         }
         val flag = ReceiptWarningFlags.of { receipt[it] as? String }
         return receipt + (ReceiptWarningFlags.COLUMN to if (flag) 1L else 0L)
+    }
+
+    /**
+     * `issued_at` as a cursor's `getLong` reads it, so a merge repairs a damaged day the way
+     * [ReceiptWarningFlags.refreshAll] does: [rows] reads a real (or text) as text, which is
+     * truncated to whole milliseconds here; anything else is 0.
+     */
+    private fun millis(value: Any?): Long = when (value) {
+        is Number -> value.toLong()
+        is String -> value.toLongOrNull() ?: value.toDoubleOrNull()?.toLong() ?: 0L
+        else -> 0L
     }
 
     private fun removeDropped(db: SupportSQLiteDatabase, table: String, keep: Set<String>) {

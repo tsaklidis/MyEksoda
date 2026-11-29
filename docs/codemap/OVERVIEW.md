@@ -236,8 +236,10 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   (`electronicPartOf` on `StoredReceipt.payments`), so it counts what the screen shows. An
   `issued_local_date` that is not exactly a `YYYY-MM-DD` date (`storedLocalDate`) is derived
   again from `issued_at` in the household zone whenever the row is written
-  (`ReceiptWarningFlags.repairedDay`: the importer's own rule, the same on every phone, so it
-  needs no new row version). Until then it is damage and shows as the day of `issued_at`
+  (`ReceiptWarningFlags.repairedDay`: the importer's own rule, in `HouseholdZone.of`, the one
+  reader of the household's zone, Athens for an unknown one), as a version just newer than the
+  stored one (`REPAIRED_VERSION`, like VatRepair): every phone derives the same day and version,
+  and the repair wins over a damaged copy on a phone that has not updated yet. Until then it is damage and shows as the day of `issued_at`
   (`issuedDateOf`), and SQL that ranges over days (list date filters, `AnalyticsDao`, the backup
   manifest's dates) keeps `ReceiptDao.READABLE_DAY`, the same rule, so it is counted on no day
   rather than a wrong one. Every other strictly read column has a stated fallback (the comment
@@ -251,8 +253,11 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   theirs), `BackupArchive.restore` (the file's value is not trusted), and
   `ReceiptWarningRefresh` at the first start under each `StoredReceipt.RULES` (after the 7 → 8
   migration's seed, and whenever what counts as damage changes: raise RULES with the rule).
-  `refreshAll` reads the table in one pass and, if a row cannot be read at all, the rest one
-  at a time, marking that row: never fatal to a start or a restore. The list's mark and the "has warnings" filter read the column; the detail sets its
+  `refreshBatch` reads its batch in one pass and, if a row cannot be read at all, the rest one
+  at a time, marking that row: never fatal to a start or a restore; if no row of a batch can be
+  read, the error is not one row's and is thrown, so nothing is marked and the start tries again.
+  The start runs `BATCH` receipts per transaction, so imports, sync and edits wait at most one
+  batch; a restore runs `refreshAll` inside its own transaction. The list's mark and the "has warnings" filter read the column; the detail sets its
   mark from its own warnings. A new receipt writer must set it (no Kotlin default on
   `ReceiptEntity.hasWarnings`).
 - Database key (`db/KeyManager.kt`, the only code touching keys): 32 random bytes, wrapped by an

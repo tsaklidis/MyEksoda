@@ -13,6 +13,7 @@ import assertk.assertions.isTrue
 import io.eksoda.core.data.backup.BackupArchive
 import io.eksoda.core.database.EksodaDatabase
 import io.eksoda.engine.sync.MergeResult
+import io.eksoda.engine.sync.Snapshot
 import io.eksoda.engine.sync.SyncMerge
 import io.eksoda.engine.sync.SyncSchema
 import org.junit.After
@@ -162,10 +163,48 @@ class SnapshotStoreTest {
         assertThat(value(b, "SELECT issued_local_date FROM receipt WHERE id = 'r2'"))
             .isEqualTo("2025-11-15")
         assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'r2'")).isEqualTo("0")
+        // A version just newer than the damaged one (1), the same on both phones.
+        assertThat(value(a, "SELECT updated_at FROM receipt WHERE id = 'r2'")).isEqualTo("2")
+        assertThat(value(b, "SELECT updated_at FROM receipt WHERE id = 'r2'")).isEqualTo("2")
         // The repair is the same on both phones, so syncing again changes nothing.
         val (onA, onB) = sync()
         assertThat(synced(a)).isEqualTo(synced(b))
         listOf(onA, onB).forEach { assertThat(it.updated).isEqualTo(0) }
+
+        // A phone that has not updated keeps sending its damaged copy: the repair is newer, so
+        // it wins, and this phone counts no change for it.
+        val sent = transaction(b) { SnapshotStore.read(b) }
+        val damaged = mapOf("issued_local_date" to "2026-13-01", "updated_at" to 1L)
+        val receipts = sent.tables.getValue(SyncSchema.RECEIPT).map { row ->
+            if (row["id"] == "r2") row + damaged else row
+        }
+        val oldPhone =
+            Snapshot(sent.schema, sent.tables + (SyncSchema.RECEIPT to receipts)).forPeer()
+        val merged = transaction(a) {
+            SyncMerge.merge(SnapshotStore.read(a), oldPhone).also {
+                SnapshotStore.apply(a, it, NOW)
+            }
+        }
+        assertThat(merged.updated).isEqualTo(0)
+        assertThat(value(a, "SELECT issued_local_date FROM receipt WHERE id = 'r2'"))
+            .isEqualTo("2025-11-15")
+    }
+
+    @Test
+    fun `a damaged day next to a time stored as a real is derived from that time`() {
+        // A fraction keeps the value a real in the integer column; a cursor reads it truncated.
+        b.execSQL(
+            "UPDATE receipt SET issued_local_date = 'x', issued_at = 1763200000000.5 " +
+                "WHERE id = 'r2'",
+        )
+
+        sync()
+
+        // The day of 1763200000000 in Athens, as the start's refresh derives it, not 1970-01-01.
+        assertThat(value(a, "SELECT issued_local_date FROM receipt WHERE id = 'r2'"))
+            .isEqualTo("2025-11-15")
+        assertThat(value(b, "SELECT issued_local_date FROM receipt WHERE id = 'r2'"))
+            .isEqualTo("2025-11-15")
     }
 
     @Test

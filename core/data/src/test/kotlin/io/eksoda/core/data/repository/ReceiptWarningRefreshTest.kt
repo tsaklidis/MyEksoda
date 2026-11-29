@@ -95,6 +95,27 @@ class ReceiptWarningRefreshTest {
     }
 
     @Test
+    fun `the start works receipts out a batch at a time, in id order, to the end`() {
+        ids.forEach { id ->
+            db.execSQL("UPDATE receipt SET validation_warnings = '[' WHERE id = ?", arrayOf(id))
+        }
+        val sorted = ids.sorted()
+        val read = generateSequence("") { after -> ReceiptWarningFlags.refreshBatch(db, after, 2) }
+            .drop(1)
+            .toList()
+        // Two batches of up to two, then none left.
+        assertThat(read).isEqualTo(listOf(sorted[1], sorted[2]))
+        assertThat(ids.map(::flag)).isEqualTo(listOf(1L, 1L, 1L))
+    }
+
+    @Test
+    fun `a household zone this phone does not know reads as the default`() {
+        assertThat(HouseholdZone.of("Mars/Base")).isEqualTo(HouseholdZone.DEFAULT)
+        assertThat(HouseholdZone.of(null)).isEqualTo(HouseholdZone.DEFAULT)
+        assertThat(HouseholdZone.of("UTC")).isEqualTo(java.time.ZoneId.of("UTC"))
+    }
+
+    @Test
     fun `a receipt that cannot be read does not stop the others`() {
         db.execSQL("UPDATE receipt SET source_data = X'00FF7B' WHERE id = ?", arrayOf(ids[0]))
         db.execSQL("UPDATE receipt SET validation_warnings = '[' WHERE id = ?", arrayOf(ids[1]))

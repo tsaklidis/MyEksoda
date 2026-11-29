@@ -85,8 +85,15 @@ class DamagedDayTest {
 
     @Test
     fun `once worked out again it is stored on the day of its time, and counted there`() = runTest {
+        val version = app.count("SELECT updated_at FROM receipt")
         ReceiptWarningFlags.refreshAll(db)
         assertThat(app.text("SELECT issued_local_date FROM receipt")).isEqualTo("2026-11-21")
+        // A new version of the row, just newer, so the repair wins over the damaged copy on
+        // every phone, also one that has not updated yet.
+        assertThat(app.count("SELECT updated_at FROM receipt")).isEqualTo(version + 1)
+        // Repaired once: working it out again changes nothing.
+        ReceiptWarningFlags.refreshAll(db)
+        assertThat(app.count("SELECT updated_at FROM receipt")).isEqualTo(version + 1)
         assertThat(app.repository.getReceipts(november).asSnapshot().map { it.id })
             .isEqualTo(listOf(receiptId))
         val days = app.database.analyticsDao().dayTotals("2026-10-01", "2026-11-30", "EUR")
