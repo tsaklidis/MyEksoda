@@ -168,6 +168,8 @@ class ReceiptListTest {
             arrayOf(sample),
         )
         db.execSQL("UPDATE receipt SET status = 'cancelled' WHERE id = ?", arrayOf(metro))
+        // The app works the warning flag out whenever it writes a row; SQL alone does not.
+        ReceiptWarningFlags.refreshAll(db)
 
         suspend fun ids(filter: ReceiptFilter) = list(filter).map { it.id }.toSet()
         assertThat(ids(ReceiptFilter(needsReview = true))).isEqualTo(setOf(lidl))

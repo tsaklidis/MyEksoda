@@ -107,5 +107,6 @@ internal fun warningRes(code: String): Int = when (code) {
     "mark_missing" -> R.string.warning_mark_missing
     "non_eur_currency" -> R.string.warning_currency
     "unknown_document_type" -> R.string.warning_document_type
+    ReceiptWarning.STORED_DATA_UNREADABLE -> R.string.warning_stored_data
     else -> R.string.warning_other
 }

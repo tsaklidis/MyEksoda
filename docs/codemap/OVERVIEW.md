@@ -191,10 +191,13 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   another phone by sync.
   Local to the phone (`SyncEntities.kt`): sync_peer (paired phones) and sync_event (the sync
   history); never backed up and never synced.
-- `EksodaDatabase` version **7**, `exportSchema = true`; schema JSON in
+- `EksodaDatabase` version **8**, `exportSchema = true`; schema JSON in
   `core/database/schemas/`. Version 4 shipped in 0.1.1, so **every schema change needs a
   migration** that keeps the data: an `AutoMigration` when Room can derive it (4 → 5 and
-  5 → 6 and 6 → 7 are), else a manual `Migration`, plus a case in `core/database` `MigrationTest`
+  5 → 6 and 6 → 7 are), else a manual `Migration` in `core/database/Migrations.kt`, added in
+  `DatabaseModule.addMigrations` (`MIGRATION_7_8` adds `receipt.has_warnings`, seeded in SQL;
+  a migration never reads receipt JSON, so one damaged row cannot stop the database opening),
+  plus a case in `core/database` `MigrationTest`
   (`MigrationTestHelper` on Robolectric, schemas as test assets). There is no destructive
   fallback: a missing migration fails to open. A new table also goes in `BackupArchive.TABLES`
   (household data) or `BackupArchive.LOCAL_TABLES` (about this phone: not exported, left as it
@@ -220,6 +223,45 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   `core:ui` `FromOtherPhoneMark` in the list and on Home); `ROW_SELECT` (`receipt.*`) is for one receipt (detail). Search
   is `instr(normalized_col, :key) > 0` on `normalizeText(query)`. Orderings end with the id in
   the same direction, matching the `(issued_at, id)` and `(gross_total_minor, id)` indexes.
+- The detail's payments, VAT analysis, time precision and warnings come from the row's JSON
+  (`source_data`, `validation_warnings`) through core:engine `persist/StoredReceipt.kt` (next to
+  the writer, `sourceData`), mapped to core:model in `ReceiptRepositoryImpl`: the receipt
+  always opens (its total and lines are columns); a part that cannot be read (invalid JSON, wrong
+  shape or type, a malformed or missing required amount) is left out, `StoredReceipt.damaged`
+  is set and the detail gets one `ReceiptWarning.STORED_DATA_UNREADABLE` warning (core:model),
+  shown with the others. Absent optional fields keep defaults; unreadable ones keep them too
+  (a payment's method, a VAT rate, a warning's line number), and are reported. Texts and
+  amounts must be JSON strings, flags JSON booleans and line numbers JSON numbers, as the writer
+  stores them; another type is damage. The e-payment total reads payments the same way
+  (`electronicPartOf` on `StoredReceipt.payments`), so it counts what the screen shows. An
+  `issued_local_date` that is not exactly a `YYYY-MM-DD` date (`storedLocalDate`) is derived
+  again from `issued_at` in the household zone whenever the row is written
+  (`ReceiptWarningFlags.repairedDay`: the importer's own rule, in `HouseholdZone.of`, the one
+  reader of the household's zone, Athens for an unknown one), as a version just newer than the
+  stored one (`REPAIRED_VERSION`, like VatRepair): every phone derives the same day and version,
+  and the repair wins over a damaged copy on a phone that has not updated yet. Until then it is damage and shows as the day of `issued_at`
+  (`issuedDateOf`), and SQL that ranges over days (list date filters, `AnalyticsDao`, the backup
+  manifest's dates) keeps `ReceiptDao.READABLE_DAY`, the same rule, so it is counted on no day
+  rather than a wrong one. Every other strictly read column has a stated fallback (the comment
+  above the mapping in `ReceiptRepositoryImpl`): unknown codes read as unknown, an import job
+  with an unknown status is left out by the query (`ImportJobDao.pagingRows`' known statuses,
+  before paging); one row never breaks the list or the detail.
+- **Has warnings** is one answer everywhere: `receipt.has_warnings` (schema 8, a local column)
+  is `StoredReceipt(...).hasWarnings`, kept by `repository/ReceiptWarningFlags` (always through
+  `ReceiptWarningFlags.of`, never a copy of the rule): Persister on import, `SnapshotStore.apply`
+  for a receipt new to the phone or whose data changed (VatRepair included; the others keep
+  theirs), `BackupArchive.restore` (the file's value is not trusted), and
+  `ReceiptWarningRefresh` at the first start under each `StoredReceipt.RULES` (after the 7 → 8
+  migration's seed, and whenever what counts as damage changes: raise RULES with the rule).
+  `refreshBatch` reads its batch in one pass and, if a row cannot be read at all, the rest one
+  at a time, marking each row whose values cannot be read (however many): never fatal to a start
+  or a restore. When a row's values fail, its id alone is read again; if even that fails, the
+  database itself is at fault and the error is thrown, so nothing is marked and the start tries
+  again.
+  The start runs `BATCH` receipts per transaction, so imports, sync and edits wait at most one
+  batch; a restore runs `refreshAll` inside its own transaction. The list's mark and the "has warnings" filter read the column; the detail sets its
+  mark from its own warnings. A new receipt writer must set it (no Kotlin default on
+  `ReceiptEntity.hasWarnings`).
 - Database key (`db/KeyManager.kt`, the only code touching keys): 32 random bytes, wrapped by an
   AES-GCM Android Keystore key in `noBackupFilesDir`, passed in raw-key form
   (`sqlCipherRawKey`, no PBKDF2 per connection). If unwrapping fails, never create a new empty
@@ -269,7 +311,13 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   tombstones by id or natural key). core:data `sync/SnapshotStore` reads the snapshot and
   applies a `MergeResult` (removals children first, then only changed rows parents first,
   then import jobs repointed); `SyncMerger` runs both under `WriteCoordinator`. A schema
-  change to a synced table may need its `TableSpec` updated.
+  change to a synced table may need its `TableSpec` updated. Phones sync when their
+  `SyncSchema.SHAPE` (the database version in which a synced column last changed, 7) is
+  equal, not their database version, so local columns can be added without splitting a
+  household between versions; core:data `SyncShapeTest` compares each synced table (columns
+  with type, NOT NULL and default, primary key, unique indices, foreign keys; local columns left
+  out) with the exported schema of SHAPE and fails until SHAPE is raised. A `TableSpec` change
+  also raises SHAPE.
 - **Household sync pairing:** the household key (`HouseholdKey`, 32 bytes) is held by
   core:data `sync/SyncDevice` (`KeystoreSyncDevice`: wrapped by its own Keystore alias in
   `noBackupFilesDir`, next to the device id; tests use a fake). The QR text is core:engine

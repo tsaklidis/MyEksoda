@@ -111,6 +111,36 @@ class MigrationTest {
     }
 
     @Test
+    fun `7 to 8 keeps receipts and seeds their warning flag from the stored warnings`() {
+        helper.createDatabase(NAME, 7).use { db ->
+            db.merchant()
+            db.receipt("r1", mark = "1", url = "'https://a.invalid/1'")
+            db.receipt("r2", mark = "2", url = "NULL", warnings = "[{\"code\":\"total_mismatch\"}]")
+            // Damage is not read here (core:data works it out at the next start), and a row
+            // the app could not even read does not stop the migration.
+            db.receipt("r3", mark = "3", url = "NULL", source = "{not json")
+            db.execSQL(
+                "UPDATE receipt SET source_data = X'00FF', validation_warnings = '[' " +
+                    "WHERE id = 'r3'",
+            )
+        }
+
+        helper.runMigrationsAndValidate(NAME, 8, true, MIGRATION_7_8).use { db ->
+            db.query("SELECT id, has_warnings FROM receipt WHERE id = 'r3'").use { row ->
+                assertThat(row.moveToFirst()).isTrue()
+                assertThat(row.getLong(1)).isEqualTo(1L)
+            }
+            db.query("SELECT id, has_warnings, source_url FROM receipt ORDER BY id").use { row ->
+                assertThat(row.moveToFirst()).isTrue()
+                assertThat(row.getString(0) to row.getLong(1)).isEqualTo("r1" to 0L)
+                assertThat(row.getString(2)).isEqualTo("https://a.invalid/1")
+                assertThat(row.moveToNext()).isTrue()
+                assertThat(row.getString(0) to row.getLong(1)).isEqualTo("r2" to 1L)
+            }
+        }
+    }
+
+    @Test
     fun `the first release upgrades to the current schema in one go`() {
         // 0.1.1 shipped schema 4: its users go through every migration at once.
         helper.createDatabase(NAME, 4).use { db ->
@@ -135,7 +165,7 @@ class MigrationTest {
             db.execSQL("INSERT INTO tombstone (entity, id, deleted_at) VALUES ('receipt', 'r0', 1)")
         }
 
-        helper.runMigrationsAndValidate(NAME, 7, true).use { db ->
+        helper.runMigrationsAndValidate(NAME, 8, true, MIGRATION_7_8).use { db ->
             assertThat(db.count("household")).isEqualTo(1)
             assertThat(db.count("receipt")).isEqualTo(1)
             assertThat(db.count("receipt_item")).isEqualTo(1)
@@ -149,8 +179,22 @@ class MigrationTest {
         }
     }
 
+    private fun SupportSQLiteDatabase.merchant() = execSQL(
+        """INSERT INTO merchant (id, country_code, vat_number, legal_name, display_name,
+           normalized_display_name, display_name_set_by_user, activity_description,
+           tax_office, gemi_number, street, street_number, city, postal_code,
+           details_as_of, created_at, updated_at) VALUES ('m1', 'GR', '094014201', 'A',
+           'A', 'a', 0, '', '', '', '', '', '', '', NULL, 1, 1)""",
+    )
+
     /** [url] is SQL: a quoted string or NULL. */
-    private fun SupportSQLiteDatabase.receipt(id: String, mark: String, url: String) = execSQL(
+    private fun SupportSQLiteDatabase.receipt(
+        id: String,
+        mark: String,
+        url: String,
+        warnings: String = "[]",
+        source: String = "{}",
+    ) = execSQL(
         """INSERT INTO receipt (id, merchant_id, store_id, provider_code, parser_version,
            issuer_country, issuer_vat, uid, mark, cancellation_mark, source_key, document_kind,
            document_type_code, document_number, issued_at, issued_local_date, currency,
@@ -159,7 +203,7 @@ class MigrationTest {
            source_url, source_url_fingerprint, source_data, created_at, updated_at) VALUES
            ('$id', 'm1', NULL, 'impact', '1', 'GR', '094014201', NULL, '$mark', NULL, NULL,
            'sale', NULL, 'A-1', 1, '2026-11-15', 'EUR', 100, NULL, NULL, NULL, 'card',
-           'active', '[]', 0, '', $url, 'fp', '{}', 1, 1)""",
+           'active', '$warnings', 0, '', $url, 'fp', '$source', 1, 1)""",
     )
 
     private fun SupportSQLiteDatabase.count(table: String): Int =

@@ -9,9 +9,11 @@ import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import io.eksoda.core.data.backup.BackupArchive
 import io.eksoda.core.database.EksodaDatabase
 import io.eksoda.engine.sync.MergeResult
+import io.eksoda.engine.sync.Snapshot
 import io.eksoda.engine.sync.SyncMerge
 import io.eksoda.engine.sync.SyncSchema
 import org.junit.After
@@ -112,6 +114,97 @@ class SnapshotStoreTest {
         assertThat(value(b, "SELECT outcome FROM import_job WHERE id = 'jB'"))
             .isEqualTo("receipt_deleted")
         assertThat(value(b, "SELECT receipt_id FROM import_job WHERE id = 'jB'")).isNull()
+    }
+
+    @Test
+    fun `a receipt's warning flag is worked out on each phone and never sent`() {
+        b.execSQL("UPDATE receipt SET source_data = '{', has_warnings = 1 WHERE id = 'r2'")
+        // A marker on A's own flag: a merge that leaves the receipt's data as it is keeps it,
+        // without reading the receipt again.
+        a.execSQL("UPDATE receipt SET has_warnings = 1 WHERE id = 'rA'")
+        val sent = transaction(b) { SnapshotStore.read(b) }.forPeer()
+        assertThat(sent.tables.getValue(SyncSchema.RECEIPT).none { "has_warnings" in it }).isTrue()
+
+        sync()
+
+        // A receipt new to A arrives without a flag; A works it out from the damaged JSON.
+        assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'r2'")).isEqualTo("1")
+        assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'rA'")).isEqualTo("1")
+        // B's copy of 400001 is now rA, new to B: B works its flag out.
+        assertThat(value(b, "SELECT has_warnings FROM receipt WHERE id = 'rA'")).isEqualTo("0")
+        // A newer copy that changes only a note keeps A's flag.
+        b.execSQL("UPDATE receipt SET user_note = 'x', updated_at = 50 WHERE id = 'rA'")
+        sync()
+        assertThat(value(a, "SELECT user_note FROM receipt WHERE id = 'rA'")).isEqualTo("x")
+        assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'rA'")).isEqualTo("1")
+        // A newer copy that changes what the flag follows from has it worked out again.
+        b.execSQL(
+            "UPDATE receipt SET issued_local_date = '2026-11-16', updated_at = 60 WHERE id = 'rA'",
+        )
+        sync()
+        assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'rA'")).isEqualTo("0")
+        b.execSQL(
+            "UPDATE receipt SET validation_warnings = '[{\"code\":\"total_mismatch\"}]', " +
+                "updated_at = 70 WHERE id = 'rA'",
+        )
+        sync()
+        assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'rA'")).isEqualTo("1")
+    }
+
+    @Test
+    fun `a damaged day is derived again from the receipt's time, the same on both phones`() {
+        b.execSQL("UPDATE receipt SET issued_local_date = '2026-13-01' WHERE id = 'r2'")
+
+        sync()
+
+        // issued_at 1763200000000 is 2025-11-15 in Athens, the household's zone.
+        assertThat(value(a, "SELECT issued_local_date FROM receipt WHERE id = 'r2'"))
+            .isEqualTo("2025-11-15")
+        assertThat(value(b, "SELECT issued_local_date FROM receipt WHERE id = 'r2'"))
+            .isEqualTo("2025-11-15")
+        assertThat(value(a, "SELECT has_warnings FROM receipt WHERE id = 'r2'")).isEqualTo("0")
+        // A version just newer than the damaged one (1), the same on both phones.
+        assertThat(value(a, "SELECT updated_at FROM receipt WHERE id = 'r2'")).isEqualTo("2")
+        assertThat(value(b, "SELECT updated_at FROM receipt WHERE id = 'r2'")).isEqualTo("2")
+        // The repair is the same on both phones, so syncing again changes nothing.
+        val (onA, onB) = sync()
+        assertThat(synced(a)).isEqualTo(synced(b))
+        listOf(onA, onB).forEach { assertThat(it.updated).isEqualTo(0) }
+
+        // A phone that has not updated keeps sending its damaged copy: the repair is newer, so
+        // it wins, and this phone counts no change for it.
+        val sent = transaction(b) { SnapshotStore.read(b) }
+        val damaged = mapOf("issued_local_date" to "2026-13-01", "updated_at" to 1L)
+        val receipts = sent.tables.getValue(SyncSchema.RECEIPT).map { row ->
+            if (row["id"] == "r2") row + damaged else row
+        }
+        val oldPhone =
+            Snapshot(sent.schema, sent.tables + (SyncSchema.RECEIPT to receipts)).forPeer()
+        val merged = transaction(a) {
+            SyncMerge.merge(SnapshotStore.read(a), oldPhone).also {
+                SnapshotStore.apply(a, it, NOW)
+            }
+        }
+        assertThat(merged.updated).isEqualTo(0)
+        assertThat(value(a, "SELECT issued_local_date FROM receipt WHERE id = 'r2'"))
+            .isEqualTo("2025-11-15")
+    }
+
+    @Test
+    fun `a damaged day next to a time stored as a real is derived from that time`() {
+        // A fraction keeps the value a real in the integer column; a cursor reads it truncated.
+        b.execSQL(
+            "UPDATE receipt SET issued_local_date = 'x', issued_at = 1763200000000.5 " +
+                "WHERE id = 'r2'",
+        )
+
+        sync()
+
+        // The day of 1763200000000 in Athens, as the start's refresh derives it, not 1970-01-01.
+        assertThat(value(a, "SELECT issued_local_date FROM receipt WHERE id = 'r2'"))
+            .isEqualTo("2025-11-15")
+        assertThat(value(b, "SELECT issued_local_date FROM receipt WHERE id = 'r2'"))
+            .isEqualTo("2025-11-15")
     }
 
     @Test

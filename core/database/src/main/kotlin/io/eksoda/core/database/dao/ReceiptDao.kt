@@ -27,7 +27,6 @@ data class ReceiptRow(
     @ColumnInfo(name = "store_city") val storeCity: String?,
     @ColumnInfo(name = "item_count") val itemCount: Int,
     @ColumnInfo(name = "needs_review") val needsReview: Boolean,
-    @ColumnInfo(name = "has_warnings") val hasWarnings: Boolean,
 )
 
 /** A receipt's unique columns, for its tombstone's natural key (household sync). */
@@ -66,6 +65,7 @@ data class ReceiptListRow(
     @ColumnInfo(name = "store_city") val storeCity: String?,
     @ColumnInfo(name = "item_count") val itemCount: Int,
     @ColumnInfo(name = "needs_review") val needsReview: Boolean,
+    /** `receipt.has_warnings`: the same answer as the receipt screen's (schema 8). */
     @ColumnInfo(name = "has_warnings") val hasWarnings: Boolean,
     /** No link on this phone: the receipt came from another phone by household sync. */
     @ColumnInfo(name = "from_other_phone") val fromOtherPhone: Boolean,
@@ -210,6 +210,18 @@ interface ReceiptDao {
     suspend fun productOption(id: String): OptionRow?
 
     companion object {
+        /**
+         * The receipt's `issued_local_date` is a date: exactly `YYYY-MM-DD` and a real day.
+         * `julianday()` gives NULL for anything else and turns an impossible day (`2026-11-31`)
+         * into the next real one, so `date()` of it gives the text back only for a real day
+         * (`date()` alone keeps `2026-11-31` as it is). The same rule as core:engine
+         * `storedLocalDate` (DamagedDayTest). SQL that ranges over days keeps it, so a damaged day
+         * is never counted under a day it does not have (the receipt still lists, with the day of
+         * its time, and is marked as damaged).
+         */
+        const val READABLE_DAY: String =
+            "date(julianday(receipt.issued_local_date)) IS receipt.issued_local_date"
+
         /** What both selects add to the receipt's own columns. */
         const val ROW_EXTRAS: String = """merchant.display_name AS merchant_name,
             merchant.country_code AS merchant_country, merchant.vat_number AS merchant_vat,
@@ -217,8 +229,7 @@ interface ReceiptDao {
             store.display_name AS store_name, store.street AS store_street, store.city AS store_city,
             (SELECT COUNT(*) FROM receipt_item i WHERE i.receipt_id = receipt.id) AS item_count,
             EXISTS (SELECT 1 FROM receipt_item i WHERE i.receipt_id = receipt.id
-                AND i.match_status = 'needs_review') AS needs_review,
-            (receipt.validation_warnings != '[]') AS has_warnings
+                AND i.match_status = 'needs_review') AS needs_review
             FROM receipt JOIN merchant ON merchant.id = receipt.merchant_id
             LEFT JOIN store ON store.id = receipt.store_id"""
 
@@ -232,6 +243,7 @@ interface ReceiptDao {
             receipt.currency AS currency, receipt.gross_total_minor AS gross_total_minor,
             receipt.payment_method AS payment_method, receipt.document_kind AS document_kind,
             receipt.status AS status, receipt.excluded_from_analytics AS excluded_from_analytics,
+            receipt.has_warnings AS has_warnings,
             (receipt.source_url IS NULL) AS from_other_phone,
             $ROW_EXTRAS"""
     }

@@ -3,6 +3,36 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.14 - Receipts with damaged details still open
+
+Fixes for receipts whose saved details are damaged. Install it over 0.3.13 as usual: your
+data stays. The update makes one change to the database on your phone: each receipt now keeps
+a note of whether it has warnings, worked out on the phone and never sent to your other phones.
+Because of that, household sync keeps working between 0.3.13 and 0.3.14.
+
+### Fixed
+
+- **A receipt with damaged saved details opens.** If some of a receipt's saved details could
+  not be read (after a failed update, for example, or from an older version), the receipt
+  screen said the receipt was not there, though it was still in the list. It now opens with its
+  shop, total and items, leaves out only what could not be read (payments or the VAT
+  breakdown), and says so with the receipt's other warnings.
+- **The receipt list marks the same receipts as their screens.** A receipt whose saved
+  details were damaged showed a warning on its own screen but had no warning mark in the list,
+  and the "Has warnings" filter left it out. The list's mark, the filter and the receipt
+  screen now agree. Your receipts are checked once, the first time the app starts after the
+  update.
+- **A receipt with a damaged date opens, and gets its date back.** A receipt whose saved day
+  could not be read failed to open, and could break the month's spending pace on Home or a
+  backup. Its day is now worked out again from the receipt's time, the way the app does when it
+  saves a receipt, so it shows, filters and counts on that day.
+- **The e-payment total counts only the payments you can see.** A payment the receipt screen
+  leaves out because its saved amount could not be read no longer counts toward the year's
+  card and bank total.
+- **The Imports list shows all its imports.** An import saved by a newer version of the app
+  (brought back with a backup, for example) could leave the list looking empty. Such imports
+  are now left out without hiding the others.
+
 ## 0.3.13 - Scan a receipt again after it failed to save
 
 A small fix to the scanner. Install it over 0.3.12 as usual: your data stays, and household

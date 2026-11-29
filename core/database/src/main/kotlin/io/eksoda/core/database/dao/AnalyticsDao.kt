@@ -68,8 +68,10 @@ data class MixedPaymentRow(
     @ColumnInfo(name = "source_data") val sourceData: String,
 )
 
+/** Counted in a period: active, not excluded, and on a day of it (a damaged day is on none). */
 private const val INCLUDED = """receipt.status = 'active' AND receipt.excluded_from_analytics = 0
-    AND receipt.issued_local_date >= :start AND receipt.issued_local_date <= :end"""
+    AND receipt.issued_local_date >= :start AND receipt.issued_local_date <= :end
+    AND ${ReceiptDao.READABLE_DAY}"""
 private const val OWN = "receipt.currency = :currency"
 private const val SIGNED_TOTAL =
     "CASE WHEN receipt.document_kind = 'credit_note' THEN -receipt.gross_total_minor " +

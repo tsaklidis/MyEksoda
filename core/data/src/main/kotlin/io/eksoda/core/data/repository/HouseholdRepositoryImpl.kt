@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.math.BigDecimal
 import java.time.Clock
+import java.time.DateTimeException
 import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
@@ -17,10 +18,21 @@ import javax.inject.Singleton
 /** The household timezone, for `issued_local_date` and display. Europe/Athens until onboarding sets one. */
 @Singleton
 class HouseholdZone @Inject constructor(private val households: HouseholdDao) {
-    suspend fun current(): ZoneId = households.get()?.timezone?.let(ZoneId::of) ?: DEFAULT
+    suspend fun current(): ZoneId = of(households.get()?.timezone)
 
     companion object {
         val DEFAULT: ZoneId = ZoneId.of("Europe/Athens")
+
+        /**
+         * The zone a household row stores as [name]: [DEFAULT] when there is none yet, or when it
+         * is not one this phone knows (damaged, or restored or synced from elsewhere), so no list
+         * or import fails on it. The one reader of the column (also `ReceiptWarningFlags.zone`).
+         */
+        fun of(name: String?): ZoneId = try {
+            name?.let(ZoneId::of) ?: DEFAULT
+        } catch (_: DateTimeException) {
+            DEFAULT
+        }
     }
 }
 

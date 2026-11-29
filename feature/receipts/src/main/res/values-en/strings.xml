@@ -110,6 +110,7 @@
     <string name="warning_currency">The receipt isn\'t in euros.</string>
     <string name="warning_document_type">The document type wasn\'t recognized. Check whether it\'s a purchase or a refund.</string>
     <string name="warning_other">Something on this receipt doesn\'t add up exactly.</string>
+    <string name="warning_stored_data">Some of this receipt\'s saved details couldn\'t be read, so they aren\'t shown.</string>
     <string name="quantity_times_price">%1$s × %2$s</string>
     <string name="quantity_with_unit">%1$s %2$s</string>
     <string name="price_per_unit">%1$s/%2$s</string>

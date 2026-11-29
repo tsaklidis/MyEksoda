@@ -107,6 +107,7 @@
     <string name="warning_currency">Η απόδειξη δεν είναι σε ευρώ.</string>
     <string name="warning_document_type">Ο τύπος του παραστατικού δεν αναγνωρίστηκε. Έλεγξε αν είναι αγορά ή επιστροφή.</string>
     <string name="warning_other">Κάτι στην απόδειξη δεν βγαίνει ακριβώς.</string>
+    <string name="warning_stored_data">Κάποια αποθηκευμένα στοιχεία της απόδειξης δεν διαβάστηκαν, γι\' αυτό δεν εμφανίζονται.</string>
     <string name="quantity_times_price">%1$s × %2$s</string>
     <string name="quantity_with_unit">%1$s %2$s</string>
     <string name="price_per_unit">%1$s/%2$s</string>

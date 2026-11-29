@@ -8,6 +8,7 @@ import dagger.hilt.android.HiltAndroidApp
 import io.eksoda.core.data.di.ApplicationScope
 import io.eksoda.core.data.imports.ImportStartup
 import io.eksoda.core.data.products.AutoCategoryBackfill
+import io.eksoda.core.data.repository.ReceiptWarningRefresh
 import io.eksoda.core.data.sync.MerchantVatRepair
 import io.eksoda.core.data.sync.SyncRuntime
 import io.eksoda.core.ui.text.AppLanguage
@@ -28,6 +29,8 @@ class EksodaApplication :
 
     @Inject lateinit var merchantVatRepair: Lazy<MerchantVatRepair>
 
+    @Inject lateinit var receiptWarningRefresh: Lazy<ReceiptWarningRefresh>
+
     /** Household sync while the app is open; off unless the user turned it on. */
     @Inject lateinit var syncRuntime: Lazy<SyncRuntime>
 
@@ -47,6 +50,8 @@ class EksodaApplication :
             runCatching { importStartup.get().run() }
             // Receipts saved under a wrong VAT number move to the right merchant (VatRepair.kt).
             runCatching { merchantVatRepair.get().run() }
+            // Each receipt's warning mark agrees with its screen (ReceiptWarningFlags.kt).
+            runCatching { receiptWarningRefresh.get().run() }
             // Products imported before automatic categories get one (AutoCategory.kt).
             runCatching { autoCategoryBackfill.get().run() }
         }

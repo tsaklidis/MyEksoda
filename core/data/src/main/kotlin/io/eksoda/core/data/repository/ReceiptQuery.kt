@@ -67,17 +67,22 @@ internal object ReceiptQuery {
             filter.product?.let { add(ITEM_PRODUCT, it.id) }
         }
 
-        /** Days in the household timezone (`issued_local_date`) and totals, both inclusive. */
+        /**
+         * Days in the household timezone (`issued_local_date`) and totals, both inclusive. A
+         * receipt whose day cannot be read is in no range of days ([ReceiptDao.READABLE_DAY]).
+         */
         fun ranges(filter: ReceiptFilter) {
             filter.issuedFrom?.let { add("receipt.issued_local_date >= ?", it.toString()) }
             filter.issuedTo?.let { add("receipt.issued_local_date <= ?", it.toString()) }
+            if (filter.issuedFrom != null || filter.issuedTo != null) add(ReceiptDao.READABLE_DAY)
             filter.minTotal?.let { add("receipt.gross_total_minor >= ?", minor(it)) }
             filter.maxTotal?.let { add("receipt.gross_total_minor <= ?", minor(it)) }
         }
 
         fun flags(filter: ReceiptFilter) {
             if (filter.needsReview) add(ITEM_NEEDS_REVIEW)
-            if (filter.hasWarnings) add("receipt.validation_warnings != '[]'")
+            // The same answer as the list's mark and the receipt screen (ReceiptWarningFlags).
+            if (filter.hasWarnings) add("receipt.has_warnings")
             filter.documentKind?.let { add("receipt.document_kind = ?", it.code) }
             if (filter.hideCancelled) add("receipt.status = 'active'")
         }

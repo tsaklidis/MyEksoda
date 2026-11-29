@@ -13,6 +13,7 @@ import io.eksoda.core.data.db.KeyManager
 import io.eksoda.core.data.db.sqlCipherRawKey
 import io.eksoda.core.database.CategorySeed
 import io.eksoda.core.database.EksodaDatabase
+import io.eksoda.core.database.MIGRATION_7_8
 import io.eksoda.core.database.dao.AnalyticsDao
 import io.eksoda.core.database.dao.BudgetDao
 import io.eksoda.core.database.dao.CategoryDao
@@ -47,6 +48,7 @@ object DatabaseModule {
         val factory = SupportOpenHelperFactory(key)
         return Room.databaseBuilder(context, EksodaDatabase::class.java, DATABASE_NAME)
             .openHelperFactory(factory)
+            .addMigrations(MIGRATION_7_8)
             .addCallback(
                 object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {

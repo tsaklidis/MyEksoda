@@ -25,7 +25,10 @@ public class TableSpec internal constructor(
      */
     public val keys: List<List<String>> = emptyList(),
     public val foreignKeys: List<ForeignKeySpec> = emptyList(),
-    /** Columns that never leave this phone: the receipt URL, a credential. */
+    /**
+     * Columns that never leave this phone: the receipt URL (a credential), and what the phone
+     * works out for itself from the synced columns (a receipt's `has_warnings`).
+     */
     public val localColumns: Set<String> = emptySet(),
     /** An id that follows from the row (a budget's is its category's), after remapping. */
     internal val derivedId: ((Row) -> String)? = null,
@@ -33,6 +36,16 @@ public class TableSpec internal constructor(
 
 /** The tables household sync merges, and how. */
 public object SyncSchema {
+    /**
+     * The version of what is synced: the database schema in which a synced column last changed.
+     * Phones sync when theirs are equal, so a schema change to local columns or tables only (8:
+     * `receipt.has_warnings`) does not stop a phone syncing with one that has not updated yet.
+     * Raise it to the new database version whenever a synced table changes: a column, its key,
+     * an index that makes rows unique, a foreign key (core:data `SyncShapeTest` fails until it
+     * is), or its [TableSpec] here.
+     */
+    public const val SHAPE: Int = 7
+
     public const val ID: String = "id"
 
     /** Every synced row has it; the later one wins. */
@@ -94,7 +107,7 @@ public object SyncSchema {
                 ForeignKeySpec("merchant_id", MERCHANT, OnDelete.RESTRICT),
                 ForeignKeySpec("store_id", "store", OnDelete.SET_NULL),
             ),
-            localColumns = setOf("source_url"),
+            localColumns = setOf("source_url", "has_warnings"),
         ),
         TableSpec(
             "receipt_item",

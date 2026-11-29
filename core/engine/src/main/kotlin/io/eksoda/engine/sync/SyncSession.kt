@@ -18,7 +18,10 @@ public interface SyncLocal {
     public val deviceId: String
     public val deviceName: String
 
-    /** The database schema version: phones with different ones do not sync. */
+    /**
+     * The version of what is synced ([SyncSchema.SHAPE]), not of the database: phones with
+     * different ones do not sync.
+     */
     public val schema: Int
 
     /** This phone's data as the other phone gets it ([Snapshot.forPeer]). */

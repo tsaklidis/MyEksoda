@@ -7,6 +7,11 @@ plugins {
     alias(libs.plugins.kover)
 }
 
+android {
+    // SyncShapeTest compares the synced columns with the exported schema of SyncSchema.SHAPE.
+    sourceSets.getByName("test").assets.srcDir("$rootDir/core/database/schemas")
+}
+
 dependencies {
     api(project(":core:model"))
     api(libs.androidx.paging.common)
