@@ -140,9 +140,10 @@ class ReceiptDetailTest {
     fun `a cancelled receipt says so in the detail and the lists`() = runTest {
         db.execSQL("UPDATE receipt SET status = 'cancelled' WHERE id = ?", arrayOf(receiptId))
         assertThat(detail().receipt.cancelled).isTrue()
-        assertThat(repository.getRecentReceipts(1).first().single().cancelled).isTrue()
-        assertThat(repository.getReceipts(ReceiptFilter()).asSnapshot().single().cancelled)
-            .isTrue()
+        assertThat(repository.getRecentReceipts(1).first().receipts().single().cancelled).isTrue()
+        assertThat(
+            repository.getReceipts(ReceiptFilter()).asSnapshot().receipts().single().cancelled,
+        ).isTrue()
     }
 
     @Test
@@ -151,8 +152,9 @@ class ReceiptDetailTest {
         val detail = detail()
         assertThat(detail.hasLink).isFalse()
         assertThat(detail.receipt.fromOtherPhone).isTrue()
-        assertThat(repository.getReceipts(ReceiptFilter()).asSnapshot().single().fromOtherPhone)
-            .isTrue()
+        assertThat(
+            repository.getReceipts(ReceiptFilter()).asSnapshot().receipts().single().fromOtherPhone,
+        ).isTrue()
         assertThat(repository.originalLink(receiptId)).isNull()
         // Its own phone's receipt keeps its link.
         db.execSQL("UPDATE receipt SET source_url = 'x' WHERE id = ?", arrayOf(receiptId))
@@ -167,7 +169,9 @@ class ReceiptDetailTest {
         assertThat(store.address).isNull()
         assertThat(store.city).isNull()
         val listed =
-            checkNotNull(repository.getReceipts(ReceiptFilter()).asSnapshot().single().store)
+            checkNotNull(
+                repository.getReceipts(ReceiptFilter()).asSnapshot().receipts().single().store,
+            )
         assertThat(listed.address).isNull()
         assertThat(listed.city).isNull()
     }

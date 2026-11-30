@@ -68,6 +68,7 @@
     </plurals>
     <!-- Product detail, redesign (docs/design/ui-redesign.md §5) -->
     <string name="last_paid">Τελευταία αγορά · %1$s στο %2$s</string>
+    <string name="last_paid_manual">Τελευταία αγορά · %1$s, χωρίς απόδειξη QR</string>
     <string name="price_change_more">%1$s ακριβότερο από την προηγούμενη αγορά</string>
     <string name="price_change_less">%1$s φθηνότερο από την προηγούμενη αγορά</string>
     <string name="price_change_first">Πρώτη αγορά</string>
@@ -91,6 +92,7 @@
     <string name="comparison_one_merchant">Έχει αγοραστεί μόνο από %1$s μέχρι τώρα.</string>
     <string name="comparison_unknown_unit">Προσθέστε μέγεθος συσκευασίας για να συγκρίνετε τιμές ανά κιλό ή λίτρο.</string>
     <string name="history_title">Ιστορικό αγορών</string>
+    <string name="purchase_manual">χωρίς απόδειξη QR</string>
     <string name="history_empty">Δεν υπάρχουν ακόμη αγορές με τιμή.</string>
     <string name="merge_menu">Συγχώνευση με άλλα προϊόντα</string>
     <string name="merge_title">Είναι το ίδιο προϊόν</string>

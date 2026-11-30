@@ -50,6 +50,7 @@ import io.eksoda.core.model.CategoryProduct
 import io.eksoda.core.model.CategoryShop
 import io.eksoda.core.model.Money
 import io.eksoda.core.model.Period
+import io.eksoda.core.model.percentOf
 import io.eksoda.core.ui.component.DelayedProgressIndicator
 import io.eksoda.core.ui.component.HeroMoney
 import io.eksoda.core.ui.component.MoneyText
@@ -147,9 +148,11 @@ fun CategoryDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 TotalCard(state.detail)
-                val hasSpending = state.detail.products.isNotEmpty() ||
+                val hasReceipts = state.detail.products.isNotEmpty() ||
                     state.detail.shops.isNotEmpty()
-                if (state.detail.category == null && hasSpending) {
+                val hasSpending = hasReceipts || state.detail.manualCount > 0
+                // The hint is about products and shops to tap; manual expenses alone have none.
+                if (state.detail.category == null && hasReceipts) {
                     Text(
                         stringResource(R.string.category_uncategorized_hint),
                         style = MaterialTheme.typography.bodyMedium,
@@ -165,8 +168,12 @@ fun CategoryDetailScreen(
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 } else {
-                    ProductsCard(state.detail, onProductClick)
-                    ShopsCard(state.detail, onMerchantClick)
+                    val itemized = state.detail.products.isNotEmpty()
+                    if (itemized || state.detail.unitemized.signum() != 0) {
+                        ProductsCard(state.detail, onProductClick)
+                    }
+                    if (state.detail.shops.isNotEmpty()) ShopsCard(state.detail, onMerchantClick)
+                    if (state.detail.manualCount > 0) ManualCard(state.detail)
                 }
             }
         }
@@ -309,6 +316,24 @@ private fun AmountRow(
             contentDescription = null,
             tint = if (onClick != null) colors.ink2 else Color.Transparent,
             modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+/** The expenses entered by hand in the category: at no shop and on no product. */
+@Composable
+private fun ManualCard(detail: CategoryDetail) {
+    SectionCard {
+        AmountRow(
+            name = stringResource(R.string.category_manual),
+            supporting = pluralStringResource(
+                R.plurals.category_manual_count,
+                detail.manualCount,
+                detail.manualCount,
+            ),
+            share = percentOf(detail.manual, detail.total),
+            money = Money(detail.manual, detail.currency),
+            onClick = null,
         )
     }
 }

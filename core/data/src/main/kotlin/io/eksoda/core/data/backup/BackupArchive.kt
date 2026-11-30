@@ -60,6 +60,8 @@ internal object BackupArchive {
         "merchant_product_mapping",
         "receipt",
         "receipt_item",
+        "manual_expense",
+        "manual_expense_item",
         "import_job",
         "tombstone",
     )

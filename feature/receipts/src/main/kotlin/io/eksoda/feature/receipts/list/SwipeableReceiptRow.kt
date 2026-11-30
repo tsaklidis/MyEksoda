@@ -1,5 +1,6 @@
 package io.eksoda.feature.receipts.list
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,25 @@ internal fun SwipeableReceiptRow(
     onExcludedToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    SwipeableRow(
+        excluded = receipt.excludedFromAnalytics,
+        deleteLabel = R.string.detail_delete,
+        onDeleteRequest = onDeleteRequest,
+        onExcludedToggle = onExcludedToggle,
+        modifier = modifier,
+    ) { ReceiptRow(receipt, onClick) }
+}
+
+/** The same swipe actions on any row of the list (a receipt, a manual expense). */
+@Composable
+internal fun SwipeableRow(
+    excluded: Boolean,
+    @StringRes deleteLabel: Int,
+    onDeleteRequest: () -> Unit,
+    onExcludedToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     val currentDelete = rememberUpdatedState(onDeleteRequest)
     val currentToggle = rememberUpdatedState(onExcludedToggle)
     val state = rememberSwipeToDismissBoxState(
@@ -52,16 +72,18 @@ internal fun SwipeableReceiptRow(
     SwipeToDismissBox(
         state = state,
         modifier = modifier,
-        backgroundContent = {
-            SwipeBackground(state.dismissDirection, receipt.excludedFromAnalytics)
-        },
+        backgroundContent = { SwipeBackground(state.dismissDirection, excluded, deleteLabel) },
     ) {
-        ReceiptRow(receipt, onClick)
+        content()
     }
 }
 
 @Composable
-private fun SwipeBackground(direction: SwipeToDismissBoxValue, excluded: Boolean) {
+private fun SwipeBackground(
+    direction: SwipeToDismissBoxValue,
+    excluded: Boolean,
+    @StringRes deleteLabel: Int,
+) {
     if (direction == SwipeToDismissBoxValue.Settled) return
     val colors = MaterialTheme.colorScheme
     val deleting = direction == SwipeToDismissBoxValue.EndToStart
@@ -76,7 +98,7 @@ private fun SwipeBackground(direction: SwipeToDismissBoxValue, excluded: Boolean
     ) {
         val label = stringResource(
             when {
-                deleting -> R.string.detail_delete
+                deleting -> deleteLabel
                 excluded -> R.string.swipe_include
                 else -> R.string.swipe_exclude
             },

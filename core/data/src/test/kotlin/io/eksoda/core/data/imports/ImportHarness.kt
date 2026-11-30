@@ -86,7 +86,10 @@ internal object Fixtures {
     fun canonicalUrl(name: String): String = REGISTRY.resolveUrl(url(name)).second.canonicalUrl
 }
 
-/** Serves fixture pages instead of the network; [failure], when set, is thrown instead. */
+/**
+ * Serves fixture pages instead of the network; [failure], when set, is thrown instead, and
+ * [hold], when set, runs first (a fetch that waits, to cut a run short while it fetches).
+ */
 internal class FixtureFetcher : Fetcher {
     /** Pages by full link. */
     private val pages = mutableMapOf<String, ByteArray>()
@@ -97,6 +100,7 @@ internal class FixtureFetcher : Fetcher {
     /** Detailed XML documents by host (Epsilon Digital's platform). */
     private val xmlDocuments = mutableMapOf<String, ByteArray>()
     var failure: Exception? = null
+    var hold: (suspend () -> Unit)? = null
 
     /** [fixture]'s page at its link, changed by [edit] (a page the parsers have not seen). */
     fun serve(fixture: String, edit: (String) -> String = { it }) {
@@ -137,6 +141,7 @@ internal class FixtureFetcher : Fetcher {
         acceptStatuses: Set<Int>,
         contentTypes: Set<String>,
     ): FetchedDocument {
+        hold?.invoke()
         failure?.let { throw it }
         check(url.host in allowedHosts) { "a request outside the provider's hosts" }
         // Only what was served for this very host: a setup mistake fails, never another page.
@@ -194,6 +199,7 @@ internal class ImportHarness(folder: File) : AutoCloseable {
         database.merchantDao(),
         ProductMatcher(database.productDao(), clock),
         database.receiptDao(),
+        database.tombstoneDao(),
         clock,
     )
     val service: ImportService
@@ -256,11 +262,18 @@ internal class ImportHarness(folder: File) : AutoCloseable {
 
     /** Scans [fixture]'s link and runs its import: the job id. */
     suspend fun import(fixture: String): String {
-        val submission = service.submit(Fixtures.url(fixture))
-        val jobId = (submission as ImportSubmission.Queued).jobId
+        val jobId = queue(fixture)
         runWorker(jobId)
         return jobId
     }
+
+    /** Scans [fixture]'s link, a link not seen before: the new job's id, its import not run. */
+    suspend fun queue(fixture: String): String =
+        (service.submit(Fixtures.url(fixture)) as ImportSubmission.Queued).jobId
+
+    /** Row counts of everything an import writes besides its job, by table. */
+    fun importedRows(): Map<String, Long> =
+        IMPORTED_TABLES.associateWith { count("SELECT COUNT(*) FROM $it") }
 
     /** The stored receipt of an imported job. */
     suspend fun receiptOf(jobId: String): String = checkNotNull(jobs.get(jobId)?.receiptId)
@@ -299,6 +312,19 @@ internal class ImportHarness(folder: File) : AutoCloseable {
     companion object {
         /** 2026-11-22T10:00Z: the day after the newest fixture (2026-11-21). */
         const val NOW = 1_795_341_600_000L
+
+        /** The tables an import writes besides `import_job`. */
+        val IMPORTED_TABLES = listOf(
+            "receipt",
+            "receipt_item",
+            "merchant",
+            "store",
+            "product",
+            "merchant_product_mapping",
+        )
+
+        /** [importedRows] of a database the import left untouched. */
+        val NOTHING_IMPORTED: Map<String, Long> = IMPORTED_TABLES.associateWith { 0L }
 
         /** METRO, 2026-11-21, 21.10. */
         const val MYMARKET = "impact/mymarket_7_lines_discount"

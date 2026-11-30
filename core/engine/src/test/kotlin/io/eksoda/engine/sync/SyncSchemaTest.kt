@@ -41,6 +41,17 @@ class SyncSchemaTest {
     }
 
     @Test
+    fun `every natural key of a row is one a tombstone of a copy may hold`() {
+        val both = receipt("r1") + mapOf("mark" to "M1", "uid" to "U1")
+        assertThat(SyncSchema.naturalKeys("receipt", both))
+            .isEqualTo(listOf("0:M1", "1:GR\u001f094014201\u001fU1"))
+        // The tombstone holds the first one.
+        assertThat(SyncSchema.naturalKey("receipt", both)).isEqualTo("0:M1")
+        assertThat(SyncSchema.naturalKeys("receipt", receipt("r1"))).isEqualTo(emptyList())
+        assertThat(SyncSchema.naturalKeys("nothing", emptyMap())).isEqualTo(emptyList())
+    }
+
+    @Test
     fun `parents come before the tables that point at them`() {
         val order = SyncSchema.TABLES.map { it.name }
         SyncSchema.TABLES.forEach { spec ->

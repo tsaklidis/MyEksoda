@@ -68,6 +68,7 @@
     </plurals>
     <!-- Product detail, redesign (docs/design/ui-redesign.md §5) -->
     <string name="last_paid">Last paid · %1$s at %2$s</string>
+    <string name="last_paid_manual">Last paid · %1$s, no QR receipt</string>
     <string name="price_change_more">%1$s more than last time</string>
     <string name="price_change_less">%1$s less than last time</string>
     <string name="price_change_first">First purchase</string>
@@ -91,6 +92,7 @@
     <string name="comparison_one_merchant">Only bought at %1$s so far.</string>
     <string name="comparison_unknown_unit">Add a package size to compare prices per kg or liter.</string>
     <string name="history_title">Purchase history</string>
+    <string name="purchase_manual">no QR receipt</string>
     <string name="history_empty">No purchases with a price yet.</string>
     <string name="merge_menu">Merge with other products</string>
     <string name="merge_title">These are the same product</string>

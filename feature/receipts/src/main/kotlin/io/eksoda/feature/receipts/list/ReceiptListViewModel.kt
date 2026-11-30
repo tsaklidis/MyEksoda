@@ -7,9 +7,12 @@ import androidx.paging.cachedIn
 import androidx.paging.insertSeparators
 import androidx.paging.map
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.eksoda.core.data.repository.ManualExpenseRepository
 import io.eksoda.core.data.repository.ReceiptFilterStore
 import io.eksoda.core.data.repository.ReceiptOptionsRepository
 import io.eksoda.core.data.repository.ReceiptRepository
+import io.eksoda.core.model.HistoryEntry
+import io.eksoda.core.model.ManualExpense
 import io.eksoda.core.model.Option
 import io.eksoda.core.model.Receipt
 import io.eksoda.core.model.ReceiptFilter
@@ -37,11 +40,13 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
-/** A row of the list: a day header (date orderings only) or a receipt. */
+/** A row of the list: a day header (date orderings only), a receipt or a manual expense. */
 sealed interface ReceiptListItem {
     data class Day(val date: LocalDate) : ReceiptListItem
 
     data class Row(val receipt: Receipt) : ReceiptListItem
+
+    data class Manual(val expense: ManualExpense) : ReceiptListItem
 }
 
 /** Choices for the filter sheet. */
@@ -73,18 +78,30 @@ sealed interface ReceiptListEvent {
 
     data class ProductSearched(val query: String) : ReceiptListEvent
 
-    /** A swipe right, or Undo: include or exclude the receipt from stats. */
-    data class ExcludedChanged(val receiptId: String, val excluded: Boolean) : ReceiptListEvent
+    /**
+     * A swipe right, or Undo: include or exclude the receipt (or the [manual] expense) from
+     * stats.
+     */
+    data class ExcludedChanged(
+        val receiptId: String,
+        val excluded: Boolean,
+        val manual: Boolean = false,
+    ) : ReceiptListEvent
 
     /** A swipe left, after the user confirmed. */
-    data class DeleteConfirmed(val receiptId: String) : ReceiptListEvent
+    data class DeleteConfirmed(val receiptId: String, val manual: Boolean = false) :
+        ReceiptListEvent
 }
 
 sealed interface ReceiptListEffect {
     /** Shown with Undo, which changes it back. */
-    data class ExcludedChanged(val receiptId: String, val excluded: Boolean) : ReceiptListEffect
+    data class ExcludedChanged(
+        val receiptId: String,
+        val excluded: Boolean,
+        val manual: Boolean = false,
+    ) : ReceiptListEffect
 
-    data object Deleted : ReceiptListEffect
+    data class Deleted(val manual: Boolean = false) : ReceiptListEffect
 
     data object Failed : ReceiptListEffect
 }
@@ -98,6 +115,7 @@ sealed interface ReceiptListEffect {
 @HiltViewModel
 class ReceiptListViewModel @Inject constructor(
     private val receipts: ReceiptRepository,
+    private val manualExpenses: ManualExpenseRepository,
     options: ReceiptOptionsRepository,
     private val filterStore: ReceiptFilterStore,
 ) : ViewModel() {
@@ -196,10 +214,18 @@ class ReceiptListViewModel @Inject constructor(
             is ReceiptListEvent.ProductSearched -> productQuery.value = event.query
 
             is ReceiptListEvent.ExcludedChanged -> viewModelScope.launch {
-                val result = receipts.setExcludedFromAnalytics(event.receiptId, event.excluded)
+                val result = if (event.manual) {
+                    manualExpenses.setExcludedFromAnalytics(event.receiptId, event.excluded)
+                } else {
+                    receipts.setExcludedFromAnalytics(event.receiptId, event.excluded)
+                }
                 _effects.send(
                     if (result.isSuccess) {
-                        ReceiptListEffect.ExcludedChanged(event.receiptId, event.excluded)
+                        ReceiptListEffect.ExcludedChanged(
+                            event.receiptId,
+                            event.excluded,
+                            event.manual,
+                        )
                     } else {
                         ReceiptListEffect.Failed
                     },
@@ -207,9 +233,17 @@ class ReceiptListViewModel @Inject constructor(
             }
 
             is ReceiptListEvent.DeleteConfirmed -> viewModelScope.launch {
-                val result = receipts.deleteReceipt(event.receiptId)
+                val result = if (event.manual) {
+                    manualExpenses.delete(event.receiptId)
+                } else {
+                    receipts.deleteReceipt(event.receiptId)
+                }
                 _effects.send(
-                    if (result.isSuccess) ReceiptListEffect.Deleted else ReceiptListEffect.Failed,
+                    if (result.isSuccess) {
+                        ReceiptListEffect.Deleted(event.manual)
+                    } else {
+                        ReceiptListEffect.Failed
+                    },
                 )
             }
         }
@@ -223,14 +257,26 @@ class ReceiptListViewModel @Inject constructor(
 }
 
 /** Day headers when the list is ordered by date; none when it is ordered by total. */
-private fun PagingData<Receipt>.withDayHeaders(
+private fun PagingData<HistoryEntry>.withDayHeaders(
     ordering: ReceiptOrdering,
 ): PagingData<ReceiptListItem> {
-    val rows = map<Receipt, ReceiptListItem> { ReceiptListItem.Row(it) }
+    val rows = map<HistoryEntry, ReceiptListItem> { entry ->
+        when (entry) {
+            is Receipt -> ReceiptListItem.Row(entry)
+            is ManualExpense -> ReceiptListItem.Manual(entry)
+        }
+    }
     if (ordering != ReceiptOrdering.NEWEST && ordering != ReceiptOrdering.OLDEST) return rows
     return rows.insertSeparators { before, after ->
-        val next = (after as? ReceiptListItem.Row)?.receipt ?: return@insertSeparators null
-        val previous = (before as? ReceiptListItem.Row)?.receipt
-        if (previous?.issuedDate == next.issuedDate) null else ReceiptListItem.Day(next.issuedDate)
+        val next = after?.day ?: return@insertSeparators null
+        if (before?.day == next) null else ReceiptListItem.Day(next)
     }
 }
+
+/** The day of a receipt or manual expense row; none for a header. */
+internal val ReceiptListItem.day: LocalDate?
+    get() = when (this) {
+        is ReceiptListItem.Day -> null
+        is ReceiptListItem.Row -> receipt.issuedDate
+        is ReceiptListItem.Manual -> expense.date
+    }

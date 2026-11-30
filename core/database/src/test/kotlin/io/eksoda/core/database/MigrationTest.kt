@@ -141,6 +141,61 @@ class MigrationTest {
     }
 
     @Test
+    fun `8 to 9 keeps import jobs and seeds their request time from their last change`() {
+        helper.createDatabase(NAME, 8).use { db ->
+            db.job("j1", status = "pending", updatedAt = 1_000)
+            db.job("j2", status = "failed", updatedAt = 2_000)
+        }
+
+        helper.runMigrationsAndValidate(NAME, 9, true, MIGRATION_8_9).use { db ->
+            db.query("SELECT id, status, requested_at FROM import_job ORDER BY id").use { row ->
+                assertThat(row.moveToFirst()).isTrue()
+                assertThat(Triple(row.getString(0), row.getString(1), row.getLong(2)))
+                    .isEqualTo(Triple("j1", "pending", 1_000L))
+                assertThat(row.moveToNext()).isTrue()
+                assertThat(Triple(row.getString(0), row.getString(1), row.getLong(2)))
+                    .isEqualTo(Triple("j2", "failed", 2_000L))
+            }
+        }
+    }
+
+    @Test
+    fun `9 to 10 keeps receipts and adds the manual expenses, which follow their category`() {
+        helper.createDatabase(NAME, 9).use { db ->
+            db.merchant()
+            db.receipt("r1", mark = "1", url = "'https://a.invalid/1'")
+            db.execSQL("UPDATE receipt SET has_warnings = 1 WHERE id = 'r1'")
+            db.execSQL(
+                """INSERT INTO category (id, slug, name, is_system, created_at, updated_at)
+                   VALUES ('c1', 'mine', 'Mine', 0, 1, 1)""",
+            )
+        }
+
+        helper.runMigrationsAndValidate(NAME, 10, true).use { db ->
+            db.query("SELECT has_warnings, source_url FROM receipt").use { row ->
+                assertThat(row.moveToFirst()).isTrue()
+                assertThat(row.getLong(0)).isEqualTo(1L)
+                assertThat(row.getString(1)).isEqualTo("https://a.invalid/1")
+            }
+            assertThat(db.count("manual_expense")).isEqualTo(0)
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL(
+                """INSERT INTO manual_expense (id, spent_at, spent_local_date, currency,
+                   amount_minor, payment_method, category_id, description,
+                   normalized_description, note, excluded_from_analytics, created_at,
+                   updated_at) VALUES ('e1', 1, '2026-11-15', 'EUR', 450, 'cash', 'c1', '', '',
+                   '', 0, 1, 1)""",
+            )
+            // A category deleted leaves its expenses without one.
+            db.execSQL("DELETE FROM category WHERE id = 'c1'")
+            db.query("SELECT category_id FROM manual_expense").use { row ->
+                assertThat(row.moveToFirst()).isTrue()
+                assertThat(row.isNull(0)).isTrue()
+            }
+        }
+    }
+
+    @Test
     fun `the first release upgrades to the current schema in one go`() {
         // 0.1.1 shipped schema 4: its users go through every migration at once.
         helper.createDatabase(NAME, 4).use { db ->
@@ -165,8 +220,9 @@ class MigrationTest {
             db.execSQL("INSERT INTO tombstone (entity, id, deleted_at) VALUES ('receipt', 'r0', 1)")
         }
 
-        helper.runMigrationsAndValidate(NAME, 8, true, MIGRATION_7_8).use { db ->
+        helper.runMigrationsAndValidate(NAME, 10, true, MIGRATION_7_8, MIGRATION_8_9).use { db ->
             assertThat(db.count("household")).isEqualTo(1)
+            assertThat(db.count("manual_expense")).isEqualTo(0)
             assertThat(db.count("receipt")).isEqualTo(1)
             assertThat(db.count("receipt_item")).isEqualTo(1)
             assertThat(db.count("tombstone")).isEqualTo(1)
@@ -204,6 +260,13 @@ class MigrationTest {
            ('$id', 'm1', NULL, 'impact', '1', 'GR', '094014201', NULL, '$mark', NULL, NULL,
            'sale', NULL, 'A-1', 1, '2026-11-15', 'EUR', 100, NULL, NULL, NULL, 'card',
            'active', '$warnings', 0, '', $url, 'fp', '$source', 1, 1)""",
+    )
+
+    private fun SupportSQLiteDatabase.job(id: String, status: String, updatedAt: Long) = execSQL(
+        """INSERT INTO import_job (id, provider_code, url_identity, submitted_url,
+           url_fingerprint, source_host, status, attempt_count, created_at, updated_at)
+           VALUES (?, 'impact', ?, 'https://a.invalid/1', 'fp', 'a.invalid', ?, 1, 1, ?)""",
+        arrayOf<Any>(id, id, status, updatedAt),
     )
 
     private fun SupportSQLiteDatabase.count(table: String): Int =

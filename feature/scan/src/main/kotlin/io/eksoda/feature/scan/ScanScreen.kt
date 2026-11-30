@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.History
@@ -69,6 +70,7 @@ fun ScanRoute(
     onClose: () -> Unit,
     onShowImports: () -> Unit,
     onViewReceipt: (String) -> Unit,
+    onAddManual: () -> Unit = {},
     viewModel: ScanViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -100,6 +102,7 @@ fun ScanRoute(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
             )
         },
+        onAddManual = onAddManual,
     )
 }
 
@@ -113,6 +116,7 @@ fun ScanScreen(
     onShowImports: () -> Unit,
     onViewReceipt: (String) -> Unit,
     onPickPhoto: () -> Unit,
+    onAddManual: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var hasPermission by remember {
@@ -182,6 +186,7 @@ fun ScanScreen(
                     torchAvailable = hasPermission && torchAvailable,
                     onEvent = onEvent,
                     onPickPhoto = onPickPhoto,
+                    onAddManual = onAddManual,
                     onDone = onDone,
                 )
             }
@@ -274,6 +279,7 @@ private fun BottomBar(
     torchAvailable: Boolean,
     onEvent: (ScanEvent) -> Unit,
     onPickPhoto: () -> Unit,
+    onAddManual: () -> Unit,
     onDone: () -> Unit,
 ) {
     Row(
@@ -311,6 +317,14 @@ private fun BottomBar(
                 Icon(
                     imageVector = Icons.Default.PhotoLibrary,
                     contentDescription = stringResource(R.string.scan_photo),
+                    tint = Color.White,
+                )
+            }
+            // No receipt to scan (cash at a kiosk, a market stall): enter the expense by hand.
+            IconButton(onClick = onAddManual) {
+                Icon(
+                    imageVector = Icons.Default.EditNote,
+                    contentDescription = stringResource(R.string.scan_manual),
                     tint = Color.White,
                 )
             }

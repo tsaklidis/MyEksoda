@@ -216,6 +216,63 @@ class SnapshotStoreTest {
         assertThat(BackupArchive.TABLES.filter { it in synced }).isEqualTo(synced)
     }
 
+    @Test
+    fun `manual expenses reach the other phone, with their category, and so do their changes`() {
+        // The same system category, seeded on each phone under its own id.
+        a.category("cat-b", "groceries")
+        b.category("cat-a", "groceries")
+        a.manual("eA", amount = 450, category = "cat-b", updatedAt = 1)
+        b.manual("eB", amount = 1200, category = "cat-a", updatedAt = 1)
+
+        sync()
+
+        assertThat(synced(a)).isEqualTo(synced(b))
+        assertThat(ids(a, SyncSchema.MANUAL_EXPENSE)).containsExactly("eA", "eB")
+        // One category: the smaller id, and every expense points at it.
+        assertThat(ids(b, "category")).containsExactly("cat-a")
+        assertThat(value(b, "SELECT COUNT(*) FROM manual_expense WHERE category_id = 'cat-a'"))
+            .isEqualTo("2")
+
+        // A later change on one phone wins on the other.
+        b.execSQL("UPDATE manual_expense SET amount_minor = 500, updated_at = 9 WHERE id = 'eA'")
+        sync()
+        assertThat(value(a, "SELECT amount_minor FROM manual_expense WHERE id = 'eA'"))
+            .isEqualTo("500")
+    }
+
+    @Test
+    fun `a manual expense's lines and shop reach the other phone, and go with it`() {
+        a.manual("eA", amount = 642, category = null, updatedAt = 1)
+        a.execSQL("UPDATE manual_expense SET merchant_id = 'mA' WHERE id = 'eA'")
+        a.manualItem("l1", expense = "eA", line = 1, product = "pA", amount = 321)
+        a.manualItem("l2", expense = "eA", line = 2, product = "pA", amount = 321)
+        sync()
+        assertThat(ids(b, SyncSchema.MANUAL_EXPENSE_ITEM)).containsExactly("l1", "l2")
+        // B's copy of the merchant and the product are the same ones: the smaller ids.
+        assertThat(value(b, "SELECT merchant_id FROM manual_expense")).isEqualTo("mA")
+        assertThat(value(b, "SELECT COUNT(*) FROM manual_expense_item WHERE product_id = 'pA'"))
+            .isEqualTo("2")
+
+        // A line removed on A, with its tombstone, goes from B.
+        a.execSQL("DELETE FROM manual_expense_item WHERE id = 'l2'")
+        a.execSQL(
+            "INSERT INTO tombstone (entity, id, deleted_at) " +
+                "VALUES ('manual_expense_item', 'l2', 5)",
+        )
+        sync()
+        assertThat(ids(b, SyncSchema.MANUAL_EXPENSE_ITEM)).containsExactly("l1")
+
+        // The expense deleted on B (with its tombstone) goes from A, and takes its lines.
+        b.execSQL("DELETE FROM manual_expense WHERE id = 'eA'")
+        b.execSQL(
+            "INSERT INTO tombstone (entity, id, deleted_at) VALUES ('manual_expense', 'eA', 6)",
+        )
+        sync()
+        assertThat(ids(a, SyncSchema.MANUAL_EXPENSE_ITEM)).isEqualTo(emptyList())
+        assertThat(ids(a, SyncSchema.MANUAL_EXPENSE)).isEqualTo(emptyList())
+        assertThat(ids(b, SyncSchema.MANUAL_EXPENSE)).isEqualTo(emptyList())
+    }
+
     /** Both phones send their snapshot, then each merges the other's. */
     private fun sync(): Pair<MergeResult, MergeResult> {
         val fromA = transaction(a) { SnapshotStore.read(a) }.forPeer()
@@ -329,3 +386,37 @@ class SnapshotStoreTest {
         const val NOW = 1_763_300_000_000L
     }
 }
+
+private fun SupportSQLiteDatabase.category(id: String, slug: String) = execSQL(
+    "INSERT INTO category (id, slug, name, is_system, created_at, updated_at) " +
+        "VALUES (?, ?, ?, 1, 1, 1)",
+    arrayOf<Any?>(id, slug, slug),
+)
+
+private fun SupportSQLiteDatabase.manual(
+    id: String,
+    amount: Long,
+    category: String?,
+    updatedAt: Long,
+) = execSQL(
+    "INSERT INTO manual_expense (id, spent_at, spent_local_date, currency, amount_minor, " +
+        "payment_method, category_id, description, normalized_description, note, " +
+        "excluded_from_analytics, created_at, updated_at) VALUES (?, 1763200000000, " +
+        "'2025-11-15', 'EUR', ?, 'cash', ?, 'Λαϊκή', 'λαικη', '', 0, 1, ?)",
+    arrayOf<Any?>(id, amount, category, updatedAt),
+)
+
+/** A line of a manual expense: [amount] for one piece of [product]. */
+private fun SupportSQLiteDatabase.manualItem(
+    id: String,
+    expense: String,
+    line: Int,
+    product: String,
+    amount: Long,
+) = execSQL(
+    "INSERT INTO manual_expense_item (id, expense_id, line_number, product_id, quantity_e4, " +
+        "unit, amount_minor, normalized_quantity_e6, normalized_unit, " +
+        "normalized_unit_price_e4, created_at, updated_at) VALUES (?, ?, ?, ?, 10000, " +
+        "'piece', ?, 1000000, 'piece', ?, 1, 1)",
+    arrayOf<Any?>(id, expense, line, product, amount, amount * 100),
+)

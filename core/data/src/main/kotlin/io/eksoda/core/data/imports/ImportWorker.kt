@@ -21,8 +21,15 @@ import kotlin.random.Random
 /**
  * Processes one import job: claim → fetch → parse → validate
  * → persist and complete in one transaction → notify. A failure is recorded: the next attempt is
- * scheduled for retryable errors while the schedule lasts, otherwise the job fails. It
- * never returns `Result.retry()`; WorkManager's backoff cannot express the schedule.
+ * scheduled for retryable errors while the schedule lasts, otherwise the job fails. The
+ * schedule is never `Result.retry()`; WorkManager's backoff cannot express it. A run that
+ * cannot record its failure (the write itself fails) returns `Result.retry()`: the job is still
+ * pending and nothing was written, so WorkManager runs it again rather than leaving it waiting
+ * for the next app start, and the claim's attempt count still ends it.
+ *
+ * A receipt the user deleted after asking for the import (another link to it, a copy that came
+ * by sync, or the after-update retry of an old failure) is not brought back: the job completes as
+ * `receipt_deleted` and nothing is written ([Persister.deletedSince]).
  *
  * There is no lease: WorkManager's unique work and the WriteCoordinator mean one worker per job.
  * Completing and failing update only jobs that are still pending, so a second run is harmless.
@@ -51,16 +58,20 @@ class ImportWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val jobId = inputData.getString(KEY_JOB_ID) ?: return Result.success()
         val attempt = claim(jobId) ?: return Result.success()
-        try {
+        return try {
             val link = engine.resolve(attempt.submittedUrl)
             val parsed = engine.read(link)
             val zone = householdZone.current()
             val persisted = coordinator.write {
-                val result = persister.persist(parsed.receipt, parsed.issues, zone)
+                val result = if (persister.deletedSince(parsed.receipt, attempt.requestedAt)) {
+                    null
+                } else {
+                    persister.persist(parsed.receipt, parsed.issues, zone)
+                }
                 val completed = jobs.complete(
                     jobId,
-                    result.outcome,
-                    result.receiptId,
+                    result?.outcome ?: ImportService.OUTCOME_RECEIPT_DELETED,
+                    result?.receiptId,
                     parsed.receipt.issuer.vatNumber,
                     clock.millis(),
                 )
@@ -68,9 +79,10 @@ class ImportWorker @AssistedInject constructor(
                 if (completed == 0) throw JobChanged()
                 result
             }
-            if (persisted.outcome == Persister.OUTCOME_CREATED) notifier.imported(persisted)
+            if (persisted?.outcome == Persister.OUTCOME_CREATED) notifier.imported(persisted)
+            Result.success()
         } catch (_: JobChanged) {
-            return Result.success()
+            Result.success()
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: ReceiptException) {
@@ -85,10 +97,9 @@ class ImportWorker @AssistedInject constructor(
                 InternalError(exception.javaClass.simpleName),
             )
         }
-        return Result.success()
     }
 
-    private class Attempt(val submittedUrl: String, val attemptCount: Int)
+    private class Attempt(val submittedUrl: String, val attemptCount: Int, val requestedAt: Long)
 
     private class JobChanged : Exception()
 
@@ -113,13 +124,32 @@ class ImportWorker @AssistedInject constructor(
 
             else -> {
                 jobs.countAttempt(jobId, clock.millis())
-                Attempt(job.submittedUrl, job.attemptCount + 1)
+                // Only a job restored from a backup older than schema 9 has no request time.
+                Attempt(job.submittedUrl, job.attemptCount + 1, job.requestedAt ?: job.updatedAt)
             }
         }
     }
 
-    /** `record_failure`: attempt n failed → wait schedule[n − 1] (±10%), or fail. */
-    private suspend fun recordFailure(jobId: String, attemptCount: Int, error: ReceiptException) {
+    /**
+     * `record_failure`: attempt n failed → wait schedule[n − 1] (±10%), or fail. When even that
+     * cannot be written, the run is retried by WorkManager (the job is still pending).
+     */
+    private suspend fun recordFailure(
+        jobId: String,
+        attemptCount: Int,
+        error: ReceiptException,
+    ): Result = try {
+        writeFailure(jobId, attemptCount, error)
+        Result.success()
+    } catch (exception: CancellationException) {
+        throw exception
+    } catch (
+        @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception,
+    ) {
+        Result.retry()
+    }
+
+    private suspend fun writeFailure(jobId: String, attemptCount: Int, error: ReceiptException) {
         val step = attemptCount - 1
         val now = clock.millis()
         val retryable = error.retry == RetryPolicy.TRANSIENT || error.retry == RetryPolicy.NOT_FOUND

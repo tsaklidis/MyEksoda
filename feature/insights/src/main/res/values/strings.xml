@@ -27,9 +27,13 @@
     <string name="insights_refunds">Επιστροφές</string>
     <string name="insights_per_day">Ανά ημέρα</string>
     <string name="insights_note">Οι επιστροφές αφαιρούνται. Δεν μετράνε οι ακυρωμένες αποδείξεις, όσες έχετε βγάλει από τα στατιστικά και όσες είναι σε άλλο νόμισμα.</string>
+    <plurals name="insights_manual">
+        <item quantity="one">Το σύνολο έχει και %d έξοδο χωρίς απόδειξη.</item>
+        <item quantity="other">Το σύνολο έχει και %d έξοδα χωρίς απόδειξη.</item>
+    </plurals>
     <plurals name="insights_other_currency">
-        <item quantity="one">Σε άλλο νόμισμα: %d απόδειξη.</item>
-        <item quantity="other">Σε άλλο νόμισμα: %d αποδείξεις.</item>
+        <item quantity="one">Σε άλλο νόμισμα: %d αγορά.</item>
+        <item quantity="other">Σε άλλο νόμισμα: %d αγορές.</item>
     </plurals>
 
     <string name="insights_pace_title">Μέρα με τη μέρα</string>
@@ -121,6 +125,12 @@
     </plurals>
     <string name="category_unitemized">Χωρίς ανάλυση σε είδη</string>
     <string name="category_unitemized_hint">Ποσά αποδείξεων που δεν χωρίζονται σε είδη</string>
+    <!-- Expenses entered by hand, for purchases without a receipt -->
+    <string name="category_manual">Χωρίς απόδειξη</string>
+    <plurals name="category_manual_count">
+        <item quantity="one">%d έξοδο που καταχωρίσατε</item>
+        <item quantity="other">%d έξοδα που καταχωρίσατε</item>
+    </plurals>
     <string name="category_uncategorized_hint">Προϊόντα χωρίς κατηγορία, από καταστήματα χωρίς προεπιλεγμένη κατηγορία. Πατήστε ένα προϊόν για να του ορίσετε κατηγορία, ή ένα κατάστημα για να δώσετε κατηγορία σε όλες τις αγορές εκεί.</string>
     <string name="category_empty">Καμία αγορά σε αυτή την κατηγορία για το διάστημα.</string>
 </resources>

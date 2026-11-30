@@ -7,9 +7,9 @@ import io.eksoda.core.data.repository.AnalyticsRepository
 import io.eksoda.core.data.repository.GoalsRepository
 import io.eksoda.core.data.repository.ReceiptRepository
 import io.eksoda.core.model.CategorySpending
+import io.eksoda.core.model.HistoryEntry
 import io.eksoda.core.model.MonthPace
 import io.eksoda.core.model.Period
-import io.eksoda.core.model.Receipt
 import io.eksoda.core.model.SpendingSummary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -29,7 +29,8 @@ import javax.inject.Inject
 
 /**
  * What Home shows (docs/design/ui-redesign.md §5): this month's total, what needs attention, the
- * top categories and the latest receipts. Amounts are in the household's currency.
+ * top categories and the latest receipts and manual expenses. Amounts are in the household's
+ * currency.
  */
 data class HomeUiState(
     val loading: Boolean = true,
@@ -44,7 +45,7 @@ data class HomeUiState(
     val importing: Int = 0,
     /** How many of this month's budgets the spending has passed. */
     val budgetsOver: Int = 0,
-    val recent: List<Receipt> = emptyList(),
+    val recent: List<HistoryEntry> = emptyList(),
 ) {
     val needsReview: Int get() = summary?.needsReviewCount ?: 0
 }

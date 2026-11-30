@@ -86,8 +86,13 @@ Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link alr
      CONNECTED; user-started runs are expedited (foreground notification below Android 12)
  → ImportWorker (HiltWorker)                          core:data/imports/ImportWorker
      claim → engine.read(link) [fetch → parse → validate] → Persister.persist + complete
+     (one transaction: all of it or none). A receipt deleted after the job's requested_at
+     (a scan, share, paste or Retry; not the after-update retry), by any of its unique keys in
+     a tombstone, local or synced, is not written: the job completes as receipt_deleted
+     (Persister.deletedSince)
      failure → recordFailure: retry schedule [60s,5m,30m,2h,6h,24h] ±10% as NEW delayed
-     work (never Result.retry()), or fail
+     work (never Result.retry() for the schedule), or fail; a run that cannot even write its
+     failure returns Result.retry() (the job is still pending; the claim's attempt count ends it)
  → Persister.persist (one transaction)                core:data/imports/Persister
      resolveMerchant → resolveStore → findExisting (duplicate) → receipt row →
      items (classify, match via mappings + code-reuse guard, createProductAndMapping with
@@ -181,9 +186,9 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
 ## Data layer
 
 - **Tables** (`core/database/.../entity/Entities.kt`, `HouseholdEntity.kt`,
-  `BudgetEntity.kt`): household (with `annual_income_minor`), category (19 system ones
-  seeded), budget (id `total` or the category's id), merchant, store, product,
-  merchant_product_mapping, receipt, receipt_item, import_job, tombstone. One DB file = one household (no
+  `BudgetEntity.kt`, `ManualExpenseEntity.kt`): household (with `annual_income_minor`), category
+  (19 system ones seeded), budget (id `total` or the category's id), merchant, store, product,
+  merchant_product_mapping, receipt, receipt_item, manual_expense, import_job, tombstone. One DB file = one household (no
   `household_id`). UUID `TEXT` ids, `created_at`/`updated_at` epoch ms UTC, plus
   `issued_local_date` (`YYYY-MM-DD` in the household zone). Deletes write a `tombstone` row
   (a receipt's with its `natural_key`, `SyncSchema.naturalKey`; merged products' with
@@ -191,12 +196,14 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   another phone by sync.
   Local to the phone (`SyncEntities.kt`): sync_peer (paired phones) and sync_event (the sync
   history); never backed up and never synced.
-- `EksodaDatabase` version **8**, `exportSchema = true`; schema JSON in
+- `EksodaDatabase` version **10**, `exportSchema = true`; schema JSON in
   `core/database/schemas/`. Version 4 shipped in 0.1.1, so **every schema change needs a
-  migration** that keeps the data: an `AutoMigration` when Room can derive it (4 → 5 and
-  5 → 6 and 6 → 7 are), else a manual `Migration` in `core/database/Migrations.kt`, added in
+  migration** that keeps the data: an `AutoMigration` when Room can derive it (4 → 5,
+  5 → 6, 6 → 7 and 9 → 10 are), else a manual `Migration` in `core/database/Migrations.kt`, added in
   `DatabaseModule.addMigrations` (`MIGRATION_7_8` adds `receipt.has_warnings`, seeded in SQL;
-  a migration never reads receipt JSON, so one damaged row cannot stop the database opening),
+  a migration never reads receipt JSON, so one damaged row cannot stop the database opening;
+  `MIGRATION_8_9` adds `import_job.requested_at`, seeded from `updated_at`, null only in a job
+  restored from an older backup, where `updated_at` stands in),
   plus a case in `core/database` `MigrationTest`
   (`MigrationTestHelper` on Robolectric, schemas as test assets). There is no destructive
   fallback: a missing migration fails to open. A new table also goes in `BackupArchive.TABLES`
@@ -246,6 +253,45 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   above the mapping in `ReceiptRepositoryImpl`): unknown codes read as unknown, an import job
   with an unknown status is left out by the query (`ImportJobDao.pagingRows`' known statuses,
   before paging); one row never breaks the list or the detail.
+- **Manual expenses** (schema 10, issue #50): a purchase without a receipt to scan (or a paper
+  receipt without a QR code), entered by hand. Its own tables, never a fake receipt (no
+  provider, document or receipt identity, so duplicates never see it): `manual_expense` (amount,
+  day `spent_local_date` and `spent_at`, payment method cash/card/bank/other, optional
+  category, optional shop `merchant_id` (one of the household's merchants, `SET NULL`),
+  description, note, "not in stats") and `manual_expense_item` (its lines: a product, quantity
+  in piece/kg/l, amount, and the normalized price columns a receipt line has, worked out by
+  core:data `products/ManualLinePrices` `withPrices` with the engine's `normalize`). With lines,
+  the amount is their sum. The rules are core:engine `expenses/ManualExpenses` (amount above 0,
+  in cents, at most 1 000 000; lines: at most 100, quantity, unit, amount; the offered payment
+  methods; no day after today; text cleaning; `spentAt`: the day chosen at the time of day it
+  was entered, so it sorts among the day's receipts). `ManualExpenseRepository` saves (refusals
+  are `ManualExpenseException(ManualExpenseError)`, core:model): a line names a product, or a new
+  name becomes a product in the expense's category (an existing product of that normalized name
+  is reused); lines keep their ids by position and lines removed get a tombstone, so household
+  sync sees edits. It deletes with a tombstone (lines cascade) and includes or excludes. The
+  receipt list and Home's latest show them among the receipts: `ReceiptQuery` adds
+  `ReceiptDao.MANUAL_LIST_SELECT` (the same columns as `LIST_SELECT`, in its order,
+  `manual = 1`, the shop joined as `merchant`) with `UNION ALL` unless a filter only receipts
+  can match is set (store, review, warnings, a kind other than purchases; an allow-list), and
+  then the query is the receipts' alone, unchanged. A shop, product, category (the expense's, a
+  line product's, the shop's default) and text (description, shop, line product names) filter
+  them too. Rows are `HistoryEntry` (core:model: `Receipt` or `ManualExpense`). Analytics count
+  them next to the receipts, in separate `AnalyticsDao` queries (`manual*`, `MANUAL_PARTS`)
+  that core:data adds: spending, purchases and the average (not `receiptCount`;
+  `PeriodTotals.manualCount`), the trend and Home pace, categories by part (each line in its
+  product's category, else the expense's, else the shop's default; what the lines do not cover
+  in the expense's, else the shop's default; else uncategorized:
+  `combineCategoryBuckets(manual = …)`) and the category detail (`CategoryDetail.manual`), the
+  shop's spending (`manualMerchantTotals`), Top products (one union with the receipt lines), and
+  the e-payment goal when paid by card or bank. Their lines are in the product's price history
+  (`ProductDao.observePrices`, `PriceEntry.manual`; only those at a shop are compared across
+  shops), its line count, merges and package changes (`ReviewService`), and keep it from being
+  an orphan. Synced (`SyncSchema` `manual_expense`, no unique key; `manual_expense_item`, keyed
+  by expense and line number) and backed up like the receipts; an older backup has none. The
+  form is feature:receipts `manual/` (`ManualExpenseDestination(expenseId?)`; the shop, the
+  lines and their add dialog in `ManualExpenseLines.kt`; the choices kept across a recreated
+  process in `KeptChoices.kt`), opened from the Scan screen's bottom bar (it takes the scanner's
+  place), the receipt list's top bar, a manual row, and a manual line in a product's history.
 - **Has warnings** is one answer everywhere: `receipt.has_warnings` (schema 8, a local column)
   is `StoredReceipt(...).hasWarnings`, kept by `repository/ReceiptWarningFlags` (always through
   `ReceiptWarningFlags.of`, never a copy of the rule): Persister on import, `SnapshotStore.apply`
@@ -312,7 +358,8 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   applies a `MergeResult` (removals children first, then only changed rows parents first,
   then import jobs repointed); `SyncMerger` runs both under `WriteCoordinator`. A schema
   change to a synced table may need its `TableSpec` updated. Phones sync when their
-  `SyncSchema.SHAPE` (the database version in which a synced column last changed, 7) is
+  `SyncSchema.SHAPE` (the database version in which a synced column last changed, 10: the
+  manual_expense table) is
   equal, not their database version, so local columns can be added without splitting a
   household between versions; core:data `SyncShapeTest` compares each synced table (columns
   with type, NOT NULL and default, primary key, unique indices, foreign keys; local columns left
@@ -445,6 +492,15 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   `core:data` tests run the real import pipeline on the fixtures with `ImportHarness`
   (in-memory Room seeded like the app, WorkManager test driver, a fetcher serving
   `testdata/fixtures/`); paged lists are read with `asSnapshot()` (paging-testing).
+  `ImportConsistencyTest` is the import's all-or-nothing contract: a write refused by an SQL
+  trigger (`RAISE(ABORT)`), a run cut short in the fetch (`FixtureFetcher.hold`), runs and
+  links racing for one receipt, and deletions racing an import.
+  `MadeReceipts` (core:data tests, `repository/`) stores receipts made for a test through the
+  real Persister: copies of a parsed fixture at a chosen instant, total, kind, merchant, branch
+  and lines; `ReceiptListBoundariesTest` and `AnalyticsBoundariesTest` use it for days around
+  midnight and the DST changes, month and year edges, refunds, ties in paging and search.
+  `ManualExpenseHarness` adds the manual expense, statistics and goals repositories over
+  `ImportHarness`.
   `FakeAndroidKeyStore` stands in for the Android Keystore (KeyManager, KeystoreSyncDevice);
   `SyncDiscovery` runs on Robolectric's NSD and connectivity shadows; `SyncRuntimeTest`
   syncs two phones over loopback through a fake `PeerDiscovery` (`SyncTestPhone` is the

@@ -5,7 +5,11 @@ import java.time.OffsetDateTime
 
 // Price history and comparison.
 
-/** One receipt line of a product, as shown in its price history. */
+/**
+ * One receipt line of a product, as shown in its price history; or a manual expense's line
+ * ([manual]: [receiptId] is the expense's id, and [merchant] its shop, else an empty id and the
+ * expense's description).
+ */
 public data class PriceEntry(
     val itemId: String,
     val receiptId: String,
@@ -19,6 +23,7 @@ public data class PriceEntry(
     val normalizedQuantity: BigDecimal?,
     val normalizedUnit: String?,
     val normalizedUnitPrice: BigDecimal?,
+    val manual: Boolean = false,
 )
 
 /** Statistics over a product's prices in one normalized unit and currency. */

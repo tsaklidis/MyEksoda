@@ -4,8 +4,10 @@ import io.eksoda.core.data.imports.ProductMatcher
 import io.eksoda.core.data.imports.unitOf
 import io.eksoda.core.data.imports.withPrices
 import io.eksoda.core.data.util.Fixed
+import io.eksoda.core.database.dao.ManualExpenseDao
 import io.eksoda.core.database.dao.ProductDao
 import io.eksoda.core.database.dao.TombstoneDao
+import io.eksoda.core.database.entity.ManualExpenseItemEntity
 import io.eksoda.core.database.entity.MerchantProductMappingEntity
 import io.eksoda.core.database.entity.ProductEntity
 import io.eksoda.core.database.entity.ReceiptItemEntity
@@ -27,6 +29,7 @@ import javax.inject.Inject
  */
 class ReviewService @Inject constructor(
     private val products: ProductDao,
+    private val manualExpenses: ManualExpenseDao,
     private val tombstones: TombstoneDao,
     private val matcher: ProductMatcher,
     private val clock: Clock,
@@ -88,13 +91,23 @@ class ReviewService @Inject constructor(
         return product
     }
 
-    /** `update_product`: a package size change recomputes the product's line prices. */
+    /**
+     * `update_product`: a package size change recomputes the product's line prices, its manual
+     * expenses' lines included.
+     */
     suspend fun updateProduct(product: ProductEntity, draft: ProductDraft) {
         val updated = product.with(draft).copy(updatedAt = clock.millis())
         products.update(updated)
         val packageChanged = updated.packageQuantityE4 != product.packageQuantityE4 ||
             updated.packageUnit != product.packageUnit
-        if (packageChanged) refreshPrices(products.itemsOf(listOf(product.id)), updated)
+        if (packageChanged) {
+            val now = clock.millis()
+            refreshPrices(products.itemsOf(listOf(product.id)), updated)
+            refreshManualPrices(
+                manualExpenses.itemsOf(listOf(product.id)).map { it.copy(updatedAt = now) },
+                updated,
+            )
+        }
     }
 
     /**
@@ -111,6 +124,9 @@ class ReviewService @Inject constructor(
         products.moveMappings(ids, target.id, now)
         val moved = products.itemsOf(ids).map { it.copy(productId = target.id, updatedAt = now) }
         refreshPrices(moved, target)
+        val movedManual = manualExpenses.itemsOf(ids)
+            .map { it.copy(productId = target.id, updatedAt = now) }
+        refreshManualPrices(movedManual, target)
         products.delete(ids)
         // replaced_by: household sync points the other phones' lines and mappings at the target.
         ids.forEach { tombstones.insert(TombstoneEntity(PRODUCT, it, now, replacedBy = target.id)) }
@@ -129,6 +145,13 @@ class ReviewService @Inject constructor(
 
     private suspend fun refreshPrices(items: List<ReceiptItemEntity>, product: ProductEntity) {
         if (items.isNotEmpty()) products.updateItems(items.map { it.withPrices(product) })
+    }
+
+    private suspend fun refreshManualPrices(
+        items: List<ManualExpenseItemEntity>,
+        product: ProductEntity,
+    ) {
+        if (items.isNotEmpty()) manualExpenses.updateItems(items.map { it.withPrices(product) })
     }
 
     /** `_remember`: point the mapping of the line's key (code, else description) at [product]. */

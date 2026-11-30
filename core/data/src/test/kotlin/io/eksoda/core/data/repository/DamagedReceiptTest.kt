@@ -68,12 +68,12 @@ class DamagedReceiptTest {
 
     /** The list's mark, the "has warnings" filter, Home's recent list and the detail agree. */
     private suspend fun assertWarnedEverywhere(expected: Boolean) {
-        val listed = app.repository.getReceipts(ReceiptFilter()).asSnapshot().single()
+        val listed = app.repository.getReceipts(ReceiptFilter()).asSnapshot().receipts().single()
         assertThat(listed.hasWarnings, name = "list mark").isEqualTo(expected)
         val filtered = app.repository.getReceipts(ReceiptFilter(hasWarnings = true)).asSnapshot()
         assertThat(filtered.map { it.id }, name = "filter")
             .isEqualTo(if (expected) listOf(receiptId) else emptyList())
-        val recent = app.repository.getRecentReceipts(1).first().single()
+        val recent = app.repository.getRecentReceipts(1).first().receipts().single()
         assertThat(recent.hasWarnings, name = "recent").isEqualTo(expected)
         val detail = checkNotNull(detail())
         assertThat(detail.receipt.hasWarnings, name = "detail mark").isEqualTo(expected)
@@ -106,7 +106,8 @@ class DamagedReceiptTest {
         // Changed behind the app's back (no write path ran): the detail still tells the truth.
         db.execSQL("UPDATE receipt SET source_data = '[' WHERE id = ?", arrayOf(receiptId))
         assertThat(checkNotNull(detail()).receipt.hasWarnings).isTrue()
-        assertThat(app.repository.getRecentReceipts(1).first().single().hasWarnings).isFalse()
+        assertThat(app.repository.getRecentReceipts(1).first().receipts().single().hasWarnings)
+            .isFalse()
     }
 
     @Test
@@ -118,7 +119,8 @@ class DamagedReceiptTest {
                     "UPDATE receipt SET issued_local_date = '$day' WHERE id = ?",
                     arrayOf(receiptId),
                 )
-                val listed = app.repository.getReceipts(ReceiptFilter()).asSnapshot().single()
+                val listed =
+                    app.repository.getReceipts(ReceiptFilter()).asSnapshot().receipts().single()
                 assertThat(listed.issuedDate, name = day).isEqualTo(LocalDate.of(2026, 11, 21))
                 val detail = checkNotNull(detail())
                 assertThat(detail.receipt.issuedDate, name = day)
@@ -204,7 +206,8 @@ class DamagedReceiptTest {
         val detail = checkNotNull(detail())
         assertThat(detail.items).isEqualTo(emptyList())
         assertThat(detail.receipt.totalAmount.amount).isEqualTo(BigDecimal("21.10"))
-        assertThat(app.repository.getRecentReceipts(1).first().single().itemCount).isEqualTo(0)
+        assertThat(app.repository.getRecentReceipts(1).first().receipts().single().itemCount)
+            .isEqualTo(0)
     }
 
     @Test

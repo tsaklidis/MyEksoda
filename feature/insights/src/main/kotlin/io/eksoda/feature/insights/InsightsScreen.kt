@@ -429,9 +429,14 @@ private fun SummaryCard(summary: SpendingSummary) {
                 ),
             )
             val other = summary.current.otherCurrencyReceipts
+            val manual = summary.current.manualCount
             Text(
                 buildString {
                     append(stringResource(R.string.insights_note))
+                    if (manual > 0) {
+                        append(' ')
+                        append(pluralStringResource(R.plurals.insights_manual, manual, manual))
+                    }
                     if (other > 0) {
                         append(' ')
                         append(

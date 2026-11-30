@@ -53,6 +53,7 @@ import io.eksoda.core.designsystem.text.monoNumbers
 import io.eksoda.core.designsystem.theme.BadgeShape
 import io.eksoda.core.designsystem.theme.EksodaTheme
 import io.eksoda.core.model.ComparisonReason
+import io.eksoda.core.model.PriceEntry
 import io.eksoda.core.model.ProductDraft
 import io.eksoda.core.ui.component.DelayedProgressIndicator
 import io.eksoda.core.ui.component.EmptyState
@@ -67,6 +68,7 @@ import io.eksoda.feature.products.common.packageLabel
 fun ProductDetailRoute(
     onBack: () -> Unit,
     onReceiptClick: (String) -> Unit,
+    onManualExpenseClick: (String) -> Unit = {},
     viewModel: ProductDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -108,7 +110,11 @@ fun ProductDetailRoute(
             picking = true
         },
         onUnitSelect = { viewModel.onEvent(ProductDetailEvent.UnitSelected(it)) },
-        onReceiptClick = onReceiptClick,
+        // A purchase opens its receipt, or the manual expense it was entered with.
+        onPurchaseClick = { entry ->
+            val open = if (entry.manual) onManualExpenseClick else onReceiptClick
+            open(entry.receiptId)
+        },
     )
     val loaded = state as? ProductDetailUiState.Loaded ?: return
     if (editing) {
@@ -207,7 +213,7 @@ fun ProductDetailScreen(
     onEditClick: () -> Unit,
     onMergeClick: () -> Unit,
     onUnitSelect: (String) -> Unit,
-    onReceiptClick: (String) -> Unit,
+    onPurchaseClick: (PriceEntry) -> Unit,
 ) {
     val loaded = state as? ProductDetailUiState.Loaded
     Scaffold(
@@ -249,7 +255,7 @@ fun ProductDetailScreen(
                     state = state,
                     onEditClick = onEditClick,
                     onUnitSelect = onUnitSelect,
-                    onReceiptClick = onReceiptClick,
+                    onPurchaseClick = onPurchaseClick,
                 )
             }
         }
@@ -261,7 +267,7 @@ private fun ProductDetailContent(
     state: ProductDetailUiState.Loaded,
     onEditClick: () -> Unit,
     onUnitSelect: (String) -> Unit,
-    onReceiptClick: (String) -> Unit,
+    onPurchaseClick: (PriceEntry) -> Unit,
 ) {
     val comparison = state.comparison
     val stats = state.stats
@@ -306,7 +312,7 @@ private fun ProductDetailContent(
                 PurchaseRow(
                     entry = entry,
                     thisMonth = state.thisMonth,
-                    onClick = { onReceiptClick(entry.receiptId) },
+                    onClick = { onPurchaseClick(entry) },
                     modifier = Modifier.groupedItem(index, entries.size),
                 )
             }

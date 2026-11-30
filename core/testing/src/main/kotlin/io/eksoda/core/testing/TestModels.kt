@@ -6,6 +6,7 @@ import io.eksoda.core.model.Category
 import io.eksoda.core.model.CategorySpending
 import io.eksoda.core.model.CategorySummary
 import io.eksoda.core.model.DocumentKind
+import io.eksoda.core.model.ManualExpense
 import io.eksoda.core.model.Merchant
 import io.eksoda.core.model.MerchantSummary
 import io.eksoda.core.model.Money
@@ -20,6 +21,7 @@ import io.eksoda.core.model.Receipt
 import io.eksoda.core.model.SpendingSummary
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.YearMonth
 import java.time.ZoneOffset
@@ -47,6 +49,28 @@ fun testReceipt(
         excludedFromAnalytics = false,
         needsReview = false,
         hasWarnings = false,
+    )
+}
+
+fun testManualExpense(
+    id: String,
+    date: String = "2026-11-20",
+    amount: String = "5.00",
+    description: String = "Kiosk",
+    category: Category? = null,
+    paymentMethod: PaymentMethod = PaymentMethod.CASH,
+    note: String = "",
+): ManualExpense {
+    val day = LocalDate.parse(date)
+    return ManualExpense(
+        id = id,
+        amount = Money(BigDecimal(amount), "EUR"),
+        date = day,
+        spentAt = OffsetDateTime.of(day.atTime(LocalTime.NOON), ZoneOffset.ofHours(2)),
+        paymentMethod = paymentMethod,
+        category = category,
+        description = description,
+        note = note,
     )
 }
 

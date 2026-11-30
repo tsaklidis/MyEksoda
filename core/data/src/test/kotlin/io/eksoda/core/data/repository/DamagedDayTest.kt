@@ -74,7 +74,7 @@ class DamagedDayTest {
 
     @Test
     fun `it lists, and is in no range of days`() = runTest {
-        val listed = app.repository.getReceipts(ReceiptFilter()).asSnapshot().single()
+        val listed = app.repository.getReceipts(ReceiptFilter()).asSnapshot().receipts().single()
         assertThat(listed.issuedDate).isEqualTo(LocalDate.of(2026, 11, 21))
         assertThat(checkNotNull(app.repository.getReceipt(receiptId).first()).receipt.hasWarnings)
             .isTrue()
@@ -98,7 +98,8 @@ class DamagedDayTest {
             .isEqualTo(listOf(receiptId))
         val days = app.database.analyticsDao().dayTotals("2026-10-01", "2026-11-30", "EUR")
         assertThat(days.map { it.key }).isEqualTo(listOf("2026-11-21"))
-        assertThat(app.repository.getRecentReceipts(1).first().single().hasWarnings).isFalse()
+        assertThat(app.repository.getRecentReceipts(1).first().receipts().single().hasWarnings)
+            .isFalse()
     }
 
     @Test
