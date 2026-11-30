@@ -492,14 +492,15 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   `core:data` tests run the real import pipeline on the fixtures with `ImportHarness`
   (in-memory Room seeded like the app, WorkManager test driver, a fetcher serving
   `testdata/fixtures/`); paged lists are read with `asSnapshot()` (paging-testing).
+  `ImportConsistencyTest` is the import's all-or-nothing contract: a write refused by an SQL
+  trigger (`RAISE(ABORT)`), a run cut short in the fetch (`FixtureFetcher.hold`), runs and
+  links racing for one receipt, and deletions racing an import.
   `MadeReceipts` (core:data tests, `repository/`) stores receipts made for a test through the
   real Persister: copies of a parsed fixture at a chosen instant, total, kind, merchant, branch
   and lines; `ReceiptListBoundariesTest` and `AnalyticsBoundariesTest` use it for days around
   midnight and the DST changes, month and year edges, refunds, ties in paging and search.
-  `ManualExpenseHarness` adds the manual expense, statistics and goals repositories over it.
-  `ImportConsistencyTest` is the import's all-or-nothing contract: a write refused by an SQL
-  trigger (`RAISE(ABORT)`), a run cut short in the fetch (`FixtureFetcher.hold`), runs and
-  links racing for one receipt, and deletions racing an import.
+  `ManualExpenseHarness` adds the manual expense, statistics and goals repositories over
+  `ImportHarness`.
   `FakeAndroidKeyStore` stands in for the Android Keystore (KeyManager, KeystoreSyncDevice);
   `SyncDiscovery` runs on Robolectric's NSD and connectivity shadows; `SyncRuntimeTest`
   syncs two phones over loopback through a fake `PeerDiscovery` (`SyncTestPhone` is the
