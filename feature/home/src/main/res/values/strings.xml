@@ -33,7 +33,10 @@
 
     <string name="home_where_it_went">Πού πήγαν τα χρήματα</string>
     <string name="home_all_categories">Όλες οι κατηγορίες</string>
-    <string name="home_recent">Πρόσφατες αποδείξεις</string>
+    <string name="home_recent">Πρόσφατες αγορές</string>
+    <!-- After the day of an expense entered by hand: "Χθες · Χωρίς απόδειξη". -->
+    <string name="home_manual">Χωρίς απόδειξη</string>
+    <string name="home_manual_untitled">Έξοδο</string>
     <string name="home_see_all">Όλες</string>
 
     <string name="home_empty_title">Καμία απόδειξη ακόμη</string>

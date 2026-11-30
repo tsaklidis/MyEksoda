@@ -43,6 +43,7 @@ class ProductListsTest {
         val zone = HouseholdZone(app.database.householdDao())
         val service = ReviewService(
             dao,
+            app.database.manualExpenseDao(),
             app.database.tombstoneDao(),
             ProductMatcher(dao, app.clock),
             app.clock,

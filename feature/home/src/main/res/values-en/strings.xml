@@ -31,7 +31,9 @@
 
     <string name="home_where_it_went">Where it went</string>
     <string name="home_all_categories">All categories</string>
-    <string name="home_recent">Recent receipts</string>
+    <string name="home_recent">Recent purchases</string>
+    <string name="home_manual">No receipt</string>
+    <string name="home_manual_untitled">Expense</string>
     <string name="home_see_all">See all</string>
 
     <string name="home_empty_title">No receipts yet</string>

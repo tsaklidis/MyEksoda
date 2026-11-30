@@ -96,7 +96,7 @@ categories, merchant names and default categories, products and mappings, receip
 
 | Table | Syncs | Note |
 |---|---|---|
-| household, category, budget, merchant, store, product, merchant_product_mapping, receipt, receipt_item, tombstone | yes | `receipt.source_url` is left out |
+| household, category, budget, merchant, store, product, merchant_product_mapping, receipt, receipt_item, manual_expense, tombstone | yes | `receipt.source_url` is left out |
 | import_job | no | local queue, holds the URL |
 | sync_peer, sync_event | no | local; also left out of the backup file (`BackupArchive.LOCAL_TABLES`) |
 

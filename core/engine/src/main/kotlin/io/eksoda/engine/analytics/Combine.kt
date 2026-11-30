@@ -33,26 +33,21 @@ public data class BucketTotal(val kind: String, val categoryId: String?, val tot
  * Every line in exactly one bucket, so Σ buckets = spending: product lines by category, else
  * [UNCATEGORIZED]; discount, fee and other lines in their own buckets; what the lines do not
  * cover (receipt totals minus their lines) in the merchant's default category, else
- * [UNALLOCATED]. Zero buckets are dropped. Returns the buckets (unsorted: the caller sorts by
- * total, then name) and the spending.
+ * [UNALLOCATED]; expenses entered by hand ([manual], by their category) in their category, else
+ * [UNCATEGORIZED], like a product line without one. Zero buckets are dropped. Returns the
+ * buckets (unsorted: the caller sorts by total, then name) and the spending.
  */
 public fun combineCategoryBuckets(
     lines: List<LineTotal>,
     receiptsByDefault: List<DefaultCategoryTotal>,
     linesByDefault: List<DefaultCategoryTotal>,
+    manual: List<DefaultCategoryTotal> = emptyList(),
 ): Pair<List<BucketTotal>, BigDecimal> {
     val totals = LinkedHashMap<Pair<String, String?>, BigDecimal>()
     fun add(key: Pair<String, String?>, amount: BigDecimal) {
         totals[key] = (totals[key] ?: BigDecimal.ZERO) + amount
     }
-    lines.forEach { row ->
-        val key = if (row.lineType == "product") {
-            if (row.categoryId != null) CATEGORY to row.categoryId else UNCATEGORIZED to null
-        } else {
-            (LINE_BUCKETS[row.lineType] ?: OTHER_ADJUSTMENTS) to null
-        }
-        add(key, row.total)
-    }
+    lines.forEach { row -> add(lineBucket(row), row.total) }
     val linesPerDefault = linesByDefault.associate { it.defaultCategoryId to it.total }
     var spending = BigDecimal.ZERO
     receiptsByDefault.forEach { row ->
@@ -63,9 +58,20 @@ public fun combineCategoryBuckets(
             add(key, remainder)
         }
     }
+    manual.forEach { row ->
+        spending += row.total
+        add(row.defaultCategoryId?.let { CATEGORY to it } ?: (UNCATEGORIZED to null), row.total)
+    }
     val buckets = totals.filterValues { it.signum() != 0 }
         .map { (key, total) -> BucketTotal(key.first, key.second, total) }
     return buckets to spending
+}
+
+/** A line's bucket: a product's category (else uncategorized), or its line type's. */
+private fun lineBucket(row: LineTotal): Pair<String, String?> = if (row.lineType == "product") {
+    if (row.categoryId != null) CATEGORY to row.categoryId else UNCATEGORIZED to null
+} else {
+    (LINE_BUCKETS[row.lineType] ?: OTHER_ADJUSTMENTS) to null
 }
 
 /** A total under a key (a shop's id), with the name to show. */

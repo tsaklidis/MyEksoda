@@ -6,7 +6,7 @@ import java.time.OffsetDateTime
 
 /** A receipt as the lists show it. Times are in the household timezone. */
 public data class Receipt(
-    val id: String,
+    override val id: String,
     val merchant: Merchant,
     val store: Store?,
     val issuedAt: OffsetDateTime,
@@ -25,7 +25,9 @@ public data class Receipt(
      * The lists mark it; the detail explains it.
      */
     val fromOtherPhone: Boolean = false,
-)
+) : HistoryEntry {
+    override val day: LocalDate get() = issuedDate
+}
 
 /** [brand] is set for the chains the app has a logo for (core:engine `merchantBrand`). */
 public data class Merchant(val id: String, val name: String, val brand: MerchantBrand? = null)

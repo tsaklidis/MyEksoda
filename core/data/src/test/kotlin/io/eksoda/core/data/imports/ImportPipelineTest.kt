@@ -14,6 +14,7 @@ import io.eksoda.core.data.imports.ImportHarness.Companion.LIDL
 import io.eksoda.core.data.imports.ImportHarness.Companion.METRO_SAMPLE
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
 import io.eksoda.core.data.imports.ImportHarness.Companion.NOW
+import io.eksoda.core.data.repository.receipts
 import io.eksoda.core.model.ImportSubmission
 import io.eksoda.core.model.MatchStatus
 import io.eksoda.core.model.PaymentMethod
@@ -106,7 +107,7 @@ class ImportPipelineTest {
         app.fetcher.serve(METRO_SAMPLE)
         app.import(MYMARKET)
         app.import(METRO_SAMPLE)
-        val recent = app.repository.getRecentReceipts(10).first()
+        val recent = app.repository.getRecentReceipts(10).first().receipts()
         assertThat(recent.size).isEqualTo(2)
         assertThat(recent.map { it.merchant }.distinct().size).isEqualTo(1)
         assertThat(app.count("SELECT COUNT(*) FROM merchant")).isEqualTo(1)

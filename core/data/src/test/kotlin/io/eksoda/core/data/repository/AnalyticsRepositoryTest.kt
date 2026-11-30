@@ -124,7 +124,8 @@ class AnalyticsRepositoryTest {
             assertThat(detail.total.compareTo(bucket.total), name = bucket.toString()).isEqualTo(0)
             val shops = detail.shops.fold(BigDecimal.ZERO) { total, shop -> total + shop.total }
             assertThat(shops.compareTo(detail.total), name = bucket.toString()).isEqualTo(0)
-            assertThat(detail.previousTotal.toPlainString()).isEqualTo("0")
+            // Nothing then: no shops, and no manual expenses (0, in cents).
+            assertThat(detail.previousTotal.toPlainString()).isEqualTo("0.00")
         }
     }
 

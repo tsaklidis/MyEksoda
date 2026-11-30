@@ -17,6 +17,7 @@ import io.eksoda.core.database.dao.ReceiptRow
 import io.eksoda.core.database.dao.TombstoneDao
 import io.eksoda.core.database.entity.TombstoneEntity
 import io.eksoda.core.model.DocumentKind
+import io.eksoda.core.model.HistoryEntry
 import io.eksoda.core.model.ImportJob
 import io.eksoda.core.model.ImportOutcome
 import io.eksoda.core.model.ImportStatus
@@ -65,19 +66,19 @@ class ReceiptRepositoryImpl @Inject constructor(
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ReceiptRepository {
 
-    override fun getReceipts(filter: ReceiptFilter): Flow<PagingData<Receipt>> {
+    override fun getReceipts(filter: ReceiptFilter): Flow<PagingData<HistoryEntry>> {
         val query = ReceiptQuery.list(filter)
         return Pager(listPagingConfig(PAGE_SIZE)) { receipts.pagingRows(query) }.flow
             .map { page ->
                 val zone = householdZone.current()
-                page.map { it.toModel(zone) }
+                page.map { it.toEntry(zone) }
             }
     }
 
-    override fun getRecentReceipts(limit: Int): Flow<List<Receipt>> =
-        receipts.observeRecent(limit).map { rows ->
+    override fun getRecentReceipts(limit: Int): Flow<List<HistoryEntry>> =
+        receipts.observeRows(ReceiptQuery.recent(limit)).map { rows ->
             val zone = householdZone.current()
-            rows.map { it.toModel(zone) }
+            rows.map { it.toEntry(zone) }
         }
 
     /** Parsing `source_data` and mapping the lines run off the main thread. */
@@ -197,6 +198,34 @@ class ReceiptRepositoryImpl @Inject constructor(
         hasWarnings = receipt.hasWarnings,
         fromOtherPhone = receipt.sourceUrl == null,
     ).toModel(zone)
+
+    /** A row of the list: a receipt, or an expense entered by hand ([ReceiptListRow.manual]). */
+    private fun ReceiptListRow.toEntry(zone: ZoneId): HistoryEntry = if (manual) {
+        manualExpenseOf(
+            id = id,
+            spentAt = issuedAt,
+            spentLocalDate = issuedLocalDate,
+            currency = currency,
+            amountMinor = grossTotalMinor,
+            paymentMethod = paymentMethod,
+            category = category(categoryId, categorySlug, categoryName, categoryIsSystem),
+            description = merchantName,
+            note = note,
+            excludedFromAnalytics = excludedFromAnalytics,
+            zone = zone,
+        ).copy(
+            merchant = shop(
+                merchantId.ifEmpty { null },
+                shopName,
+                merchantCountry,
+                merchantVat,
+                merchantNameSetByUser,
+            ),
+            itemCount = itemCount,
+        )
+    } else {
+        toModel(zone)
+    }
 
     private fun ReceiptListRow.toModel(zone: ZoneId): Receipt = Receipt(
         id = id,

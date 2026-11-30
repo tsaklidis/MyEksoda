@@ -38,6 +38,7 @@ import io.eksoda.feature.products.catalog.MerchantsRoute
 import io.eksoda.feature.products.detail.ProductDetailRoute
 import io.eksoda.feature.products.review.ReviewRoute
 import io.eksoda.feature.receipts.detail.ReceiptDetailRoute
+import io.eksoda.feature.receipts.manual.ManualExpenseRoute
 import io.eksoda.feature.scan.ScanRoute
 import io.eksoda.feature.scan.imports.ImportListRoute
 import io.eksoda.feature.scan.share.ShareImportDialog
@@ -72,6 +73,9 @@ private fun MainNavHost(launch: AppLaunch?, onLaunchHandled: () -> Unit) {
     val navController = rememberNavController()
     val openReceipt: (String) -> Unit = { navController.navigate(ReceiptDetailDestination(it)) }
     val openProduct: (String) -> Unit = { navController.navigate(ProductDetailDestination(it)) }
+    val openManualExpense: (String?) -> Unit = {
+        navController.navigate(ManualExpenseDestination(it))
+    }
     val back: () -> Unit = { navController.navigateUp() }
 
     // Shared elements (the merchant name and total) travel from a receipt row to its detail.
@@ -90,6 +94,7 @@ private fun MainNavHost(launch: AppLaunch?, onLaunchHandled: () -> Unit) {
                             onMerchantsClick = { navController.navigate(MerchantsDestination) },
                             onSettingsClick = { navController.navigate(SettingsDestination) },
                             onBudgetsClick = { navController.navigate(BudgetsDestination) },
+                            onManualExpenseClick = openManualExpense,
                             onCategoryClick = { categoryId, period ->
                                 navController.navigate(
                                     CategoryDetailDestination(
@@ -134,7 +139,11 @@ private fun MainNavHost(launch: AppLaunch?, onLaunchHandled: () -> Unit) {
                     }
                 }
                 composable<ProductDetailDestination> {
-                    ProductDetailRoute(onBack = back, onReceiptClick = openReceipt)
+                    ProductDetailRoute(
+                        onBack = back,
+                        onReceiptClick = openReceipt,
+                        onManualExpenseClick = openManualExpense,
+                    )
                 }
                 composable<ReviewDestination> {
                     ReviewRoute(onBack = back, onReceiptClick = openReceipt)
@@ -154,7 +163,14 @@ private fun MainNavHost(launch: AppLaunch?, onLaunchHandled: () -> Unit) {
                         onClose = { navController.navigateUp() },
                         onShowImports = { navController.replaceScanWith(ImportsDestination) },
                         onViewReceipt = openReceipt,
+                        // No receipt to scan: the form takes the scanner's place.
+                        onAddManual = {
+                            navController.replaceScanWith(ManualExpenseDestination())
+                        },
                     )
+                }
+                composable<ManualExpenseDestination> {
+                    ManualExpenseRoute(onDone = { navController.navigateUp() })
                 }
                 composable<ImportsDestination> {
                     ImportListRoute(

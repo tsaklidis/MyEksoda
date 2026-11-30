@@ -50,6 +50,26 @@ class CombineTest {
     }
 
     @Test
+    fun `manual expenses count in their category, else as uncategorized, and in spending`() {
+        val (buckets, spending) = combineCategoryBuckets(
+            lines = listOf(LineTotal("product", "dairy", d("10.00"))),
+            receiptsByDefault = listOf(DefaultCategoryTotal(null, d("10.00"))),
+            linesByDefault = listOf(DefaultCategoryTotal(null, d("10.00"))),
+            manual = listOf(
+                DefaultCategoryTotal("dairy", d("2.50")),
+                DefaultCategoryTotal("transport", d("1.40")),
+                DefaultCategoryTotal(null, d("6.00")),
+            ),
+        )
+        assertThat(spending).isEqualTo(d("19.90"))
+        assertThat(buckets).containsExactlyInAnyOrder(
+            BucketTotal(CATEGORY, "dairy", d("12.50")),
+            BucketTotal(CATEGORY, "transport", d("1.40")),
+            BucketTotal(UNCATEGORIZED, null, d("6.00")),
+        )
+    }
+
+    @Test
     fun `running totals stop after the day given`() {
         val month = YearMonth.of(2026, 2)
         val running = runningTotals(
