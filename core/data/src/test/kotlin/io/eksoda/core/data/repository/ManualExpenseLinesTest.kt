@@ -141,7 +141,11 @@ class ManualExpenseLinesTest {
         runTest {
             harness.made.store("2026-11-20T10:00:00Z", total = "10.00")
             val shop = harness.list().receipts().single().merchant
-            harness.execSQL("UPDATE merchant SET default_category_id = ? WHERE id = ?", fruit, shop.id)
+            harness.execSQL(
+                "UPDATE merchant SET default_category_id = ? WHERE id = ?",
+                fruit,
+                shop.id,
+            )
             harness.save(
                 draft(
                     merchantId = shop.id,
@@ -178,15 +182,69 @@ class ManualExpenseLinesTest {
         }
 
     @Test
-    fun `the list finds a manual expense by its products, their names and categories`() =
+    fun `the list finds a manual expense by its products, their names and categories`() = runTest {
+        val id = harness.save(draft(lines = listOf(line("Γάλα 1L", "1.20", productId = milk))))
+        harness.save(draft(amount = "3.00"))
+        assertThat(harness.ids(ReceiptFilter(product = Option(milk, "Γάλα"))))
+            .containsExactly(id)
+        assertThat(harness.ids(ReceiptFilter(query = "γαλα"))).containsExactly(id)
+        assertThat(harness.ids(ReceiptFilter(category = Option(dairy, "dairy"))))
+            .containsExactly(id)
+    }
+
+    @Test
+    fun `the category filter finds the most particular category, never a default under it`() =
         runTest {
-            val id = harness.save(draft(lines = listOf(line("Γάλα 1L", "1.20", productId = milk))))
-            harness.save(draft(amount = "3.00"))
-            assertThat(harness.ids(ReceiptFilter(product = Option(milk, "Γάλα"))))
-                .containsExactly(id)
-            assertThat(harness.ids(ReceiptFilter(query = "γαλα"))).containsExactly(id)
-            assertThat(harness.ids(ReceiptFilter(category = Option(dairy, "dairy"))))
-                .containsExactly(id)
+            harness.made.store("2026-11-20T10:00:00Z", total = "10.00")
+            val shop = harness.list().receipts().single().merchant.id
+            harness.execSQL(
+                "UPDATE merchant SET default_category_id = ? WHERE id = ?",
+                fruit,
+                shop,
+            )
+            val transport = harness.transport.id
+            val screws = harness.products.createProduct(ProductDraft(name = "Βίδες")).getOrThrow()
+            // Its own category wins over the shop's default.
+            val own = harness.save(draft(merchantId = shop, categoryId = transport))
+            // Without one, the shop's default.
+            val fallback = harness.save(draft(merchantId = shop))
+            // A line's product category wins over the expense's and the shop's.
+            val lined = harness.save(
+                draft(
+                    merchantId = shop,
+                    categoryId = transport,
+                    lines = listOf(line("Γάλα 1L", "1.20", productId = milk)),
+                ),
+            )
+            // A line whose product has none: the expense's, else the shop's default.
+            val plainLine = harness.save(
+                draft(
+                    merchantId = shop,
+                    categoryId = transport,
+                    lines = listOf(line("Βίδες", "2.00", productId = screws)),
+                ),
+            )
+            val shopLine = harness.save(
+                draft(
+                    merchantId = shop,
+                    lines = listOf(line("Βίδες", "3.00", productId = screws)),
+                ),
+            )
+
+            suspend fun manualIn(category: String) =
+                harness.list(ReceiptFilter(category = Option(category, category))).manual()
+                    .map { it.id }.toSet()
+            // The expense's own category, as its row shows it, even when its lines are others'.
+            assertThat(manualIn(transport)).isEqualTo(setOf(own, lined, plainLine))
+            // The shop's default only where nothing more particular is set.
+            assertThat(manualIn(fruit)).isEqualTo(setOf(fallback, shopLine))
+            assertThat(manualIn(dairy)).isEqualTo(setOf(lined))
+            // The statistics count each part once, in its most particular category.
+            val buckets = harness.analytics.getSpendingByCategory(november).getOrThrow().buckets
+                .associate { it.category?.id to it.total.toPlainString() }
+            assertThat(buckets[transport]).isEqualTo("14.50")
+            assertThat(buckets[dairy]).isEqualTo("1.20")
+            assertThat(buckets[fruit]).isEqualTo("25.50")
         }
 
     @Test

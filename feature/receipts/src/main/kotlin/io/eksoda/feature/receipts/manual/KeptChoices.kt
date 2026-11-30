@@ -42,18 +42,22 @@ internal fun SavedStateHandle.keptLines(fallback: List<ManualLineDraft>): List<M
     val quantities = get<List<String>>(LINE_QUANTITIES).orEmpty()
     val units = get<List<String>>(LINE_UNITS).orEmpty()
     val amounts = get<List<String>>(LINE_AMOUNTS).orEmpty()
+    val even = listOf(names, quantities, units, amounts).all { it.size == products.size }
+    if (!even) return fallback
     val lines = products.indices.mapNotNull { index ->
-        val quantity = quantities.getOrNull(index)?.toBigDecimalOrNull()
-        val amount = amounts.getOrNull(index)?.toBigDecimalOrNull()
-        val name = names.getOrNull(index)
-        val unit = units.getOrNull(index)
-        if (quantity == null || amount == null || name == null || unit == null) {
+        val quantity = quantities[index].toBigDecimalOrNull()
+        val amount = amounts[index].toBigDecimalOrNull()
+        if (quantity == null || amount == null) {
             null
         } else {
-            ManualLineDraft(products[index].ifEmpty { null }, name, quantity, unit, amount)
+            ManualLineDraft(
+                products[index].ifEmpty { null },
+                names[index],
+                quantity,
+                units[index],
+                amount,
+            )
         }
     }
-    val whole = lines.size == products.size &&
-        listOf(names, quantities, units, amounts).all { it.size == products.size }
-    return if (whole) lines else fallback
+    return lines.takeIf { it.size == products.size } ?: fallback
 }

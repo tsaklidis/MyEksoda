@@ -161,12 +161,14 @@ internal object ReceiptQuery {
         }
 
         /**
-         * Its shop; its product; its category: the expense's, a line's product's, or its shop's
-         * default (as a receipt's is a product's or its merchant's default).
+         * Its shop; its product; its category, the most particular first, as the statistics
+         * attribute it (`AnalyticsDao` `MANUAL_PARTS`): the expense's own, else its shop's
+         * default; and each line's product's, else the expense's, else the shop's default. The
+         * shop's default never matches an expense (or line) that has a category of its own.
          */
         fun references(filter: ReceiptFilter) {
             filter.merchant?.let { add("manual_expense.merchant_id = ?", it.id) }
-            filter.category?.let { add(MANUAL_CATEGORY, it.id, it.id, it.id) }
+            filter.category?.let { add(MANUAL_CATEGORY, it.id, it.id) }
             filter.product?.let { add(MANUAL_LINE_PRODUCT, it.id) }
         }
 
@@ -187,10 +189,12 @@ internal object ReceiptQuery {
         "WHERE l.expense_id = manual_expense.id AND instr(p.normalized_name, ?) > 0)"
     private const val MANUAL_LINE_PRODUCT = "EXISTS (SELECT 1 FROM manual_expense_item l " +
         "WHERE l.expense_id = manual_expense.id AND l.product_id = ?)"
-    private const val MANUAL_CATEGORY = "(manual_expense.category_id = ? " +
-        "OR EXISTS (SELECT 1 FROM manual_expense_item l JOIN product p ON p.id = l.product_id " +
-        "WHERE l.expense_id = manual_expense.id AND p.category_id = ?) " +
-        "OR merchant.default_category_id = ?)"
+    private const val MANUAL_CATEGORY =
+        "(COALESCE(manual_expense.category_id, merchant.default_category_id) = ? " +
+            "OR EXISTS (SELECT 1 FROM manual_expense_item l " +
+            "JOIN product p ON p.id = l.product_id " +
+            "WHERE l.expense_id = manual_expense.id AND COALESCE(p.category_id, " +
+            "manual_expense.category_id, merchant.default_category_id) = ?))"
 
     private fun searchKey(query: String?): String? =
         query?.let(::normalizeText)?.takeIf { it.isNotEmpty() }

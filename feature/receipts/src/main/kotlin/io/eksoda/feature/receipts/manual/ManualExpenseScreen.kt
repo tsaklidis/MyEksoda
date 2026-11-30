@@ -463,10 +463,9 @@ internal fun errorText(error: ManualExpenseError): String = stringResource(
         ManualExpenseError.MERCHANT_NOT_FOUND -> R.string.manual_error_shop
         ManualExpenseError.PRODUCT_NOT_FOUND -> R.string.manual_error_product
         ManualExpenseError.TOO_MANY_LINES -> R.string.manual_error_too_many_lines
-        ManualExpenseError.LINE_QUANTITY,
-        ManualExpenseError.LINE_UNIT,
-        ManualExpenseError.LINE_AMOUNT,
-        -> R.string.manual_error_line
+        ManualExpenseError.LINE_QUANTITY -> R.string.manual_error_line
+        ManualExpenseError.LINE_UNIT -> R.string.manual_error_line
+        ManualExpenseError.LINE_AMOUNT -> R.string.manual_error_line
         ManualExpenseError.NOT_FOUND -> R.string.manual_missing
     },
 )

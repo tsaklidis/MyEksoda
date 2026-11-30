@@ -27,8 +27,8 @@ import io.eksoda.core.model.Merchant
 import io.eksoda.core.model.Money
 import io.eksoda.core.model.PaymentMethod
 import io.eksoda.core.model.ProductDraft
-import io.eksoda.engine.expenses.ManualExpenses
 import io.eksoda.engine.expenses.ManualExpenseProblem
+import io.eksoda.engine.expenses.ManualExpenses
 import io.eksoda.engine.expenses.ManualLine
 import io.eksoda.engine.persist.issuedDateOf
 import io.eksoda.engine.sync.SyncSchema
@@ -252,7 +252,10 @@ class ManualExpenseRepositoryImpl @Inject constructor(
                     productName = row.productName,
                     quantity = Fixed.toDecimal(row.item.quantityE4, Fixed.E4).stripTrailingZeros(),
                     unit = row.item.unit,
-                    amount = Money(Fixed.toDecimal(row.item.amountMinor, Fixed.MINOR), expense.currency),
+                    amount = Money(
+                        Fixed.toDecimal(row.item.amountMinor, Fixed.MINOR),
+                        expense.currency,
+                    ),
                 )
             },
         )
