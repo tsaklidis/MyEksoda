@@ -98,6 +98,34 @@ class ImportStartupTest {
     }
 
     @Test
+    fun `the retry after an update does not bring back a receipt deleted since the scan`() =
+        runTest {
+            // One link imported the receipt; another link to it failed on a changed page first.
+            val imported = checkNotNull(app.jobs.get(app.import(MYMARKET)))
+            val failed = imported.copy(
+                id = "other-link",
+                urlIdentity = "other",
+                status = "failed",
+                outcome = null,
+                receiptId = null,
+                lastErrorCode = FormatChanged().code.code,
+                appVersionAtFailure = version.code - 1,
+                requestedAt = ImportHarness.NOW - 60_000,
+            )
+            app.jobs.insert(failed)
+            assertThat(app.repository.deleteReceipt(checkNotNull(imported.receiptId)).isSuccess)
+                .isEqualTo(true)
+
+            startup.run()
+            val requeued = checkNotNull(app.jobs.get(failed.id))
+            assertThat(listOf(requeued.status, requeued.requestedAt))
+                .isEqualTo(listOf("pending", failed.requestedAt))
+            app.runWorker(failed.id)
+            assertThat(app.jobs.get(failed.id)?.outcome).isEqualTo("receipt_deleted")
+            assertThat(app.count("SELECT COUNT(*) FROM receipt")).isEqualTo(0)
+        }
+
+    @Test
     fun `a failure no update can fix stays failed`() = runTest {
         app.fetcher.failure = FormatChanged()
         val jobId = app.import(MYMARKET)

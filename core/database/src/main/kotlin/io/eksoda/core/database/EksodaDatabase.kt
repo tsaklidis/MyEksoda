@@ -38,6 +38,7 @@ import io.eksoda.core.database.entity.TombstoneEntity
  * missing migration fails to open.
  *
  * 8 (manual, [MIGRATION_7_8]): receipt.has_warnings, seeded in SQL; core:data works it out.
+ * 9 (manual, [MIGRATION_8_9]): import_job.requested_at, seeded from updated_at.
  */
 @Database(
     entities = [
@@ -55,7 +56,7 @@ import io.eksoda.core.database.entity.TombstoneEntity
         SyncPeerEntity::class,
         SyncEventEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         // 5: the budget table and household.annual_income_minor.

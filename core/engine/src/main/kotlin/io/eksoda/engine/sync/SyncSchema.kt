@@ -128,6 +128,14 @@ public object SyncSchema {
     public fun naturalKey(table: String, row: Row): String? =
         byName[table]?.let { naturalKeys(it, row).firstOrNull() }
 
+    /**
+     * Every key a tombstone of [row] may hold as its [naturalKey]: a copy of the row stored with
+     * fewer keys (another phone's, or before a key was known) was deleted under one of these.
+     * Empty for a table that is not synced.
+     */
+    public fun naturalKeys(table: String, row: Row): List<String> =
+        byName[table]?.let { naturalKeys(it, row) }.orEmpty()
+
     /** Every unique key of [row] that does not depend on other rows' ids. */
     internal fun naturalKeys(spec: TableSpec, row: Row): List<String> {
         val foreign = spec.foreignKeys.map { it.column }.toSet()
