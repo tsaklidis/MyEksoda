@@ -91,6 +91,8 @@
     <string name="comparison_one_merchant">Έχει αγοραστεί μόνο από %1$s μέχρι τώρα.</string>
     <string name="comparison_unknown_unit">Προσθέστε μέγεθος συσκευασίας για να συγκρίνετε τιμές ανά κιλό ή λίτρο.</string>
     <string name="history_title">Ιστορικό αγορών</string>
+    <!-- After a purchase entered by hand (a paper receipt without a QR code). -->
+    <string name="purchase_manual">χωρίς απόδειξη QR</string>
     <string name="history_empty">Δεν υπάρχουν ακόμη αγορές με τιμή.</string>
     <string name="merge_menu">Συγχώνευση με άλλα προϊόντα</string>
     <string name="merge_title">Είναι το ίδιο προϊόν</string>

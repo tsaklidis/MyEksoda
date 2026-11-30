@@ -469,8 +469,13 @@ internal fun PurchaseRow(
 ) {
     val locale = appLocale()
     val colors = EksodaTheme.colors
-    val shop = listOfNotNull(entry.merchant.name, entry.store?.label?.ifEmpty { null })
-        .joinToString(", ")
+    // A manual expense's line: its shop or description, and that it came without a receipt.
+    val manual = if (entry.manual) stringResource(R.string.purchase_manual) else null
+    val shop = listOfNotNull(
+        entry.merchant.name.ifEmpty { null },
+        entry.store?.label?.ifEmpty { null },
+        manual,
+    ).joinToString(", ")
     val quantity = entry.quantity?.let { formatQuantity(it, locale) }
     val price = entry.normalizedUnitPrice
     val detail = listOfNotNull(

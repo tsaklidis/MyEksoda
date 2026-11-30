@@ -524,11 +524,17 @@ private fun RecentReceipt(receipt: Receipt, today: LocalDate, onClick: () -> Uni
 @Composable
 private fun RecentManual(expense: ManualExpense, today: LocalDate, onClick: () -> Unit) {
     val category = expense.category?.let { categoryName(it) }
+    val shop = expense.merchant
     RecentRow(
-        avatar = { CategoryTile(expense.category?.slug, size = 38.dp) },
-        title = expense.description.ifEmpty {
-            category ?: stringResource(R.string.home_manual_untitled)
+        avatar = {
+            if (shop != null) {
+                MerchantAvatar(shop.id, shop.name, size = 38.dp, logo = shop.brand?.logo)
+            } else {
+                CategoryTile(expense.category?.slug, size = 38.dp)
+            }
         },
+        title = expense.description.ifEmpty { shop?.name ?: category }
+            ?: stringResource(R.string.home_manual_untitled),
         mark = {},
         subtitle = listOf(dayLabel(expense.date, today), stringResource(R.string.home_manual))
             .joinToString(" · "),

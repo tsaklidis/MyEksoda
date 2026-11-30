@@ -213,6 +213,15 @@ class ReceiptRepositoryImpl @Inject constructor(
             note = note,
             excludedFromAnalytics = excludedFromAnalytics,
             zone = zone,
+        ).copy(
+            merchant = shop(
+                merchantId.ifEmpty { null },
+                shopName,
+                merchantCountry,
+                merchantVat,
+                merchantNameSetByUser,
+            ),
+            itemCount = itemCount,
         )
     } else {
         toModel(zone)

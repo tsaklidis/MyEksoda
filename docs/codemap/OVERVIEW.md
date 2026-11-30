@@ -253,29 +253,45 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   above the mapping in `ReceiptRepositoryImpl`): unknown codes read as unknown, an import job
   with an unknown status is left out by the query (`ImportJobDao.pagingRows`' known statuses,
   before paging); one row never breaks the list or the detail.
-- **Manual expenses** (schema 10, issue #50): a purchase without a receipt to scan, entered by
-  hand. Its own table, `manual_expense` (amount, day `spent_local_date` and `spent_at`, payment
-  method cash/card/bank/other, optional category, description, note, "not in stats"), never a
-  fake receipt: no merchant, provider, document or lines, so receipt identity, duplicates,
-  merchants and product prices never see it. The rules are core:engine `expenses/ManualExpenses`
-  (amount above 0, in cents, at most 1 000 000; the offered payment methods; no day after
-  today; text cleaning; `spentAt`: the day chosen at the time of day it was entered, so it sorts
-  among the day's receipts). `ManualExpenseRepository` saves (refusals are
-  `ManualExpenseException(ManualExpenseError)`, core:model), deletes with a tombstone, and
-  includes or excludes. The receipt list and Home's latest show them among the receipts:
-  `ReceiptQuery` adds `ReceiptDao.MANUAL_LIST_SELECT` (the same columns as `LIST_SELECT`, in its
-  order, `manual = 1`) with `UNION ALL` unless a filter only receipts can match is set
-  (merchant, store, product, review, warnings, a kind other than purchases), and then the query
-  is the receipts' alone, unchanged. Rows are `HistoryEntry` (core:model: `Receipt` or
-  `ManualExpense`). Analytics count them next to the receipts, in separate `AnalyticsDao`
-  queries (`manual*`) that core:data adds: spending, purchases and the average (not
-  `receiptCount`; `PeriodTotals.manualCount`), the trend and Home pace, their category's bucket
-  (else uncategorized: `combineCategoryBuckets(manual = …)`) and its detail
-  (`CategoryDetail.manual`), and the e-payment goal when paid by card or bank; never merchants or
-  top products. Synced (`SyncSchema` `manual_expense`, no unique key) and backed up like the
-  receipts; an older backup has none. The form is feature:receipts `manual/`
-  (`ManualExpenseDestination(expenseId?)`), opened from the Scan screen's bottom bar (it takes
-  the scanner's place), the receipt list's top bar, and a manual row.
+- **Manual expenses** (schema 10, issue #50): a purchase without a receipt to scan (or a paper
+  receipt without a QR code), entered by hand. Its own tables, never a fake receipt (no
+  provider, document or receipt identity, so duplicates never see it): `manual_expense` (amount,
+  day `spent_local_date` and `spent_at`, payment method cash/card/bank/other, optional
+  category, optional shop `merchant_id` (one of the household's merchants, `SET NULL`),
+  description, note, "not in stats") and `manual_expense_item` (its lines: a product, quantity
+  in piece/kg/l, amount, and the normalized price columns a receipt line has, worked out by
+  core:data `products/ManualLinePrices` `withPrices` with the engine's `normalize`). With lines,
+  the amount is their sum. The rules are core:engine `expenses/ManualExpenses` (amount above 0,
+  in cents, at most 1 000 000; lines: at most 100, quantity, unit, amount; the offered payment
+  methods; no day after today; text cleaning; `spentAt`: the day chosen at the time of day it
+  was entered, so it sorts among the day's receipts). `ManualExpenseRepository` saves (refusals
+  are `ManualExpenseException(ManualExpenseError)`, core:model): a line names a product, or a new
+  name becomes a product in the expense's category (an existing product of that normalized name
+  is reused); lines keep their ids by position and lines removed get a tombstone, so household
+  sync sees edits. It deletes with a tombstone (lines cascade) and includes or excludes. The
+  receipt list and Home's latest show them among the receipts: `ReceiptQuery` adds
+  `ReceiptDao.MANUAL_LIST_SELECT` (the same columns as `LIST_SELECT`, in its order,
+  `manual = 1`, the shop joined as `merchant`) with `UNION ALL` unless a filter only receipts
+  can match is set (store, review, warnings, a kind other than purchases; an allow-list), and
+  then the query is the receipts' alone, unchanged. A shop, product, category (the expense's, a
+  line product's, the shop's default) and text (description, shop, line product names) filter
+  them too. Rows are `HistoryEntry` (core:model: `Receipt` or `ManualExpense`). Analytics count
+  them next to the receipts, in separate `AnalyticsDao` queries (`manual*`, `MANUAL_PARTS`)
+  that core:data adds: spending, purchases and the average (not `receiptCount`;
+  `PeriodTotals.manualCount`), the trend and Home pace, categories by part (each line in its
+  product's category, else the expense's, else the shop's default; what the lines do not cover
+  in the expense's, else the shop's default; else uncategorized:
+  `combineCategoryBuckets(manual = …)`) and the category detail (`CategoryDetail.manual`), the
+  shop's spending (`manualMerchantTotals`), Top products (one union with the receipt lines), and
+  the e-payment goal when paid by card or bank. Their lines are in the product's price history
+  (`ProductDao.observePrices`, `PriceEntry.manual`; only those at a shop are compared across
+  shops), its line count, merges and package changes (`ReviewService`), and keep it from being
+  an orphan. Synced (`SyncSchema` `manual_expense`, no unique key; `manual_expense_item`, keyed
+  by expense and line number) and backed up like the receipts; an older backup has none. The
+  form is feature:receipts `manual/` (`ManualExpenseDestination(expenseId?)`; the shop, the
+  lines and their add dialog in `ManualExpenseLines.kt`; the choices kept across a recreated
+  process in `KeptChoices.kt`), opened from the Scan screen's bottom bar (it takes the scanner's
+  place), the receipt list's top bar, a manual row, and a manual line in a product's history.
 - **Has warnings** is one answer everywhere: `receipt.has_warnings` (schema 8, a local column)
   is `StoredReceipt(...).hasWarnings`, kept by `repository/ReceiptWarningFlags` (always through
   `ReceiptWarningFlags.of`, never a copy of the rule): Persister on import, `SnapshotStore.apply`

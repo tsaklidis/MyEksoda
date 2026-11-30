@@ -11,9 +11,11 @@ import assertk.assertions.isTrue
 import io.eksoda.core.model.ManualExpenseDraft
 import io.eksoda.core.model.ManualExpenseError
 import io.eksoda.core.model.ManualExpenseException
+import io.eksoda.core.model.Option
 import io.eksoda.core.model.PaymentMethod
 import io.eksoda.core.testing.FakeCatalogRepository
 import io.eksoda.core.testing.FakeManualExpenseRepository
+import io.eksoda.core.testing.FakeReceiptOptionsRepository
 import io.eksoda.core.testing.MainDispatcherRule
 import io.eksoda.core.testing.keepCollecting
 import io.eksoda.core.testing.testCategory
@@ -33,12 +35,17 @@ class ManualExpenseViewModelTest {
     private val catalog = FakeCatalogRepository().apply {
         categories.value = listOf(testCategorySummary("groceries"))
     }
+    private val options = FakeReceiptOptionsRepository().apply {
+        merchants.value = listOf(Option("m1", "Λαϊκή"))
+        products = listOf(Option("p1", "Γάλα"), Option("p2", "Ψωμί"))
+    }
 
     private fun viewModel(id: String? = null, saved: Map<String, Any?> = emptyMap()) =
         ManualExpenseViewModel(
             SavedStateHandle(saved + if (id == null) emptyMap() else mapOf("expenseId" to id)),
             expenses,
             catalog,
+            options,
         )
 
     @Test
@@ -261,7 +268,7 @@ class ManualExpenseViewModelTest {
     @Test
     fun `the choices made survive a recreated process, over the defaults and the copy`() = runTest {
         val handle = SavedStateHandle()
-        val fresh = ManualExpenseViewModel(handle, expenses, catalog)
+        val fresh = ManualExpenseViewModel(handle, expenses, catalog, options)
         fresh.onEvent(ManualExpenseEvent.DateChanged(LocalDate.of(2026, 11, 2)))
         fresh.onEvent(ManualExpenseEvent.PaymentMethodChanged(PaymentMethod.BANK))
         fresh.onEvent(ManualExpenseEvent.CategoryChanged("groceries"))

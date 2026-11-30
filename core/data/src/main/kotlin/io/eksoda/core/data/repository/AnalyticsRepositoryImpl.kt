@@ -243,13 +243,32 @@ class AnalyticsRepositoryImpl @Inject constructor(
 
     private fun MerchantTotalRow.keyed() = KeyedTotal(merchantId, merchantName, money(totalMinor))
 
+    /**
+     * By shop: its receipts and the manual expenses entered at it (`receipts` counts both),
+     * largest first, then by name.
+     */
     override suspend fun getSpendingByMerchant(period: Period): Result<List<MerchantSpending>> =
         compute {
-            val rows = analytics.merchantTotals(
-                period.start.toString(),
-                period.end.toString(),
-                currency(),
-            )
+            val start = period.start.toString()
+            val end = period.end.toString()
+            val currency = currency()
+            val rows = (
+                analytics.merchantTotals(start, end, currency) +
+                    analytics.manualMerchantTotals(start, end, currency)
+                )
+                .groupBy { it.merchantId }
+                .map { (id, parts) ->
+                    MerchantTotalRow(
+                        id,
+                        parts.first().merchantName,
+                        parts.sumOf { it.totalMinor },
+                        parts.sumOf { it.receipts },
+                    )
+                }
+                .sortedWith(
+                    compareByDescending<MerchantTotalRow> { it.totalMinor }
+                        .thenBy { it.merchantName },
+                )
             val spending = money(rows.sumOf { it.totalMinor })
             rows.map {
                 val total = money(it.totalMinor)

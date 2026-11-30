@@ -16,10 +16,11 @@ public sealed interface HistoryEntry {
 }
 
 /**
- * An expense entered by hand, for a purchase without a receipt to scan. It has no merchant,
- * lines or document: only what the user said they paid. It counts in spending, in its category
- * (or as uncategorized) and, paid by card or bank, to the e-payment goal; never in merchant or
- * product statistics.
+ * An expense entered by hand, for a purchase without a receipt to scan (or a paper receipt
+ * without a QR code). It has no document: only what the user said they paid, optionally at one
+ * of their shops ([merchant]) and line by line ([lines]). It counts in spending, by category (a
+ * line in its product's, the rest in [category], else the shop's default), at its shop, in its
+ * products' prices and, paid by card or bank, to the e-payment goal.
  */
 public data class ManualExpense(
     override val id: String,
@@ -36,6 +37,11 @@ public data class ManualExpense(
     val description: String,
     val note: String,
     val excludedFromAnalytics: Boolean = false,
+    /** One of the household's shops, or none. */
+    val merchant: Merchant? = null,
+    val itemCount: Int = 0,
+    /** The lines, when read for its screen ([itemCount] in the lists, which leave them out). */
+    val lines: List<ManualExpenseLine> = emptyList(),
 ) : HistoryEntry {
     override val day: LocalDate get() = date
 
@@ -53,7 +59,20 @@ public data class ManualExpense(
     }
 }
 
-/** What the manual expense form saves. [amount] in the household's currency. */
+/** A line of a manual expense: [quantity] of a product in [unit] (piece, kg, l) for [amount]. */
+public data class ManualExpenseLine(
+    val id: String,
+    val productId: String,
+    val productName: String,
+    val quantity: BigDecimal,
+    val unit: String,
+    val amount: Money,
+)
+
+/**
+ * What the manual expense form saves. [amount] in the household's currency; with [lines], the
+ * amount is their sum and [amount] is not read.
+ */
 public data class ManualExpenseDraft(
     val amount: BigDecimal,
     val date: LocalDate,
@@ -61,7 +80,27 @@ public data class ManualExpenseDraft(
     val categoryId: String?,
     val description: String = "",
     val note: String = "",
+    /** One of the household's shops, or none. */
+    val merchantId: String? = null,
+    val lines: List<ManualLineDraft> = emptyList(),
 )
+
+/**
+ * A line to save: an existing product ([productId]), or, without one, a new product called
+ * [name] (in the expense's category). [unit]: piece, kg or l.
+ */
+public data class ManualLineDraft(
+    val productId: String?,
+    val name: String,
+    val quantity: BigDecimal,
+    val unit: String,
+    val amount: BigDecimal,
+) {
+    public companion object {
+        /** The units a line can be in (core:engine `ManualExpenses.LINE_UNITS`). */
+        public val UNITS: List<String> = listOf("piece", "kg", "l")
+    }
+}
 
 /** Why a manual expense was not saved (core:engine `ManualExpenseProblem`, and the rest). */
 public enum class ManualExpenseError {
@@ -81,6 +120,16 @@ public enum class ManualExpenseError {
 
     /** The category chosen is gone (deleted meanwhile, or by another phone). */
     CATEGORY_NOT_FOUND,
+
+    /** The shop chosen is gone. */
+    MERCHANT_NOT_FOUND,
+
+    /** A line's product is gone, or a new product has no name. */
+    PRODUCT_NOT_FOUND,
+    TOO_MANY_LINES,
+    LINE_QUANTITY,
+    LINE_UNIT,
+    LINE_AMOUNT,
 
     /** The expense being edited is gone. */
     NOT_FOUND,

@@ -6,13 +6,18 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.eksoda.core.data.repository.CatalogRepository
 import io.eksoda.core.data.repository.ManualExpenseRepository
+import io.eksoda.core.data.repository.ReceiptOptionsRepository
 import io.eksoda.core.model.Category
 import io.eksoda.core.model.ManualExpense
 import io.eksoda.core.model.ManualExpenseDraft
 import io.eksoda.core.model.ManualExpenseError
 import io.eksoda.core.model.ManualExpenseException
+import io.eksoda.core.model.ManualLineDraft
+import io.eksoda.core.model.Option
 import io.eksoda.core.model.PaymentMethod
 import io.eksoda.core.ui.text.parseMoneyInput
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,11 +25,15 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -49,11 +58,23 @@ data class ManualExpenseUiState(
     val paymentMethod: PaymentMethod? = ManualExpense.DEFAULT_PAYMENT_METHOD,
     val categoryId: String? = null,
     val categories: List<Category> = emptyList(),
+    /** One of the household's shops, or none. */
+    val merchantId: String? = null,
+    val merchants: List<Option> = emptyList(),
+    /** The products bought (a paper receipt's lines); with any, the amount is their sum. */
+    val lines: List<ManualLineDraft> = emptyList(),
+    /** Products matching what is typed in the line dialog. */
+    val productSuggestions: List<Option> = emptyList(),
     val saving: Boolean = false,
     /** Why the last Save was refused; cleared when the field it is about changes. */
     val error: ManualExpenseError? = null,
 ) {
     val paymentMethods: List<PaymentMethod> get() = ManualExpense.PAYMENT_METHODS
+
+    /** The lines' sum, which the expense is when it has lines; null without lines. */
+    val linesTotal: BigDecimal?
+        get() = lines.takeIf { it.isNotEmpty() }
+            ?.fold(BigDecimal.ZERO) { sum, line -> sum + line.amount }
 }
 
 sealed interface ManualExpenseEvent {
@@ -68,6 +89,15 @@ sealed interface ManualExpenseEvent {
     data class PaymentMethodChanged(val method: PaymentMethod) : ManualExpenseEvent
 
     data class CategoryChanged(val categoryId: String?) : ManualExpenseEvent
+
+    data class MerchantChanged(val merchantId: String?) : ManualExpenseEvent
+
+    /** The line dialog's text, for product suggestions. */
+    data class ProductSearched(val query: String) : ManualExpenseEvent
+
+    data class LineAdded(val line: ManualLineDraft) : ManualExpenseEvent
+
+    data class LineRemoved(val index: Int) : ManualExpenseEvent
 
     data object Save : ManualExpenseEvent
 
@@ -86,20 +116,24 @@ sealed interface ManualExpenseEffect {
 }
 
 /**
- * Entering an expense without a receipt, or changing one ([EXPENSE_ID] in the destination). The
- * texts are typed in the screen and sent here (again after the process was recreated: the
- * screen restores them); the day, payment method and category chosen are kept in [handle], so
- * they survive it too. The rules are core:engine's, applied by the repository on Save, so a
- * refusal comes back as a [ManualExpenseError] next to its field.
+ * Entering an expense without a receipt (or from a paper receipt without a QR code), or changing
+ * one ([EXPENSE_ID] in the destination). The texts are typed in the screen and sent here (again
+ * after the process was recreated: the screen restores them); the day, payment method,
+ * category, shop and lines chosen are kept in [handle] (KeptChoices.kt), so they survive it too.
+ * The rules are core:engine's, applied by the repository on Save, so a refusal comes back as a
+ * [ManualExpenseError] next to its field.
  */
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 class ManualExpenseViewModel @Inject constructor(
     private val handle: SavedStateHandle,
     private val expenses: ManualExpenseRepository,
     catalog: CatalogRepository,
+    options: ReceiptOptionsRepository,
 ) : ViewModel() {
     private val expenseId: String? = handle[EXPENSE_ID]
     private val form = MutableStateFlow(ManualExpenseUiState(editing = expenseId != null))
+    private val productQuery = MutableStateFlow("")
 
     // The texts as typed, sent by the screen; read on Save.
     private var amountText = ""
@@ -109,11 +143,26 @@ class ManualExpenseViewModel @Inject constructor(
     private val _effects = Channel<ManualExpenseEffect>(Channel.BUFFERED)
     val effects: Flow<ManualExpenseEffect> = _effects.receiveAsFlow()
 
+    /** A newer query cancels an older one; a blank one is never searched. */
+    private val suggestions: Flow<List<Option>> = productQuery
+        .debounce { if (it.isBlank()) 0L else PRODUCT_DEBOUNCE_MS }
+        .distinctUntilChanged()
+        .mapLatest { text ->
+            if (text.isBlank()) {
+                emptyList()
+            } else {
+                runCatching { options.searchProducts(text) }.getOrDefault(emptyList())
+            }
+        }
+
     val state: StateFlow<ManualExpenseUiState> = combine(
         form,
         catalog.getCategoryList().onStart { emit(emptyList()) }.catch { emit(emptyList()) },
-    ) { current, categories -> current.copy(categories = categories) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), form.value)
+        options.merchantOptions().onStart { emit(emptyList()) }.catch { emit(emptyList()) },
+        suggestions.onStart { emit(emptyList()) },
+    ) { current, categories, merchants, products ->
+        current.copy(categories = categories, merchants = merchants, productSuggestions = products)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), form.value)
 
     init {
         viewModelScope.launch {
@@ -151,6 +200,16 @@ class ManualExpenseViewModel @Inject constructor(
                     method in ManualExpense.PAYMENT_METHODS
                 },
                 categoryId = expense.category?.id,
+                merchantId = expense.merchant?.id,
+                lines = expense.lines.map { line ->
+                    ManualLineDraft(
+                        productId = line.productId,
+                        name = line.productName,
+                        quantity = line.quantity,
+                        unit = line.unit,
+                        amount = line.amount.amount,
+                    )
+                },
             ).withChoices()
         }
     }
@@ -160,11 +219,9 @@ class ManualExpenseViewModel @Inject constructor(
         date = handle.get<String>(CHOSEN_DATE)?.let(LocalDate::parse) ?: date,
         paymentMethod = handle.get<String>(CHOSEN_METHOD)?.let(PaymentMethod::fromCode)
             ?: paymentMethod,
-        categoryId = if (CHOSEN_CATEGORY in handle) {
-            handle.get<String>(CHOSEN_CATEGORY)?.ifEmpty { null }
-        } else {
-            categoryId
-        },
+        categoryId = handle.keptId(CHOSEN_CATEGORY, categoryId),
+        merchantId = handle.keptId(CHOSEN_MERCHANT, merchantId),
+        lines = handle.keptLines(lines),
     )
 
     fun onEvent(event: ManualExpenseEvent) {
@@ -196,10 +253,30 @@ class ManualExpenseViewModel @Inject constructor(
                 clearError(setOf(ManualExpenseError.CATEGORY_NOT_FOUND))
             }
 
+            is ManualExpenseEvent.MerchantChanged -> {
+                handle[CHOSEN_MERCHANT] = event.merchantId.orEmpty()
+                form.update { it.copy(merchantId = event.merchantId) }
+                clearError(setOf(ManualExpenseError.MERCHANT_NOT_FOUND))
+            }
+
+            is ManualExpenseEvent.ProductSearched -> productQuery.value = event.query
+
+            is ManualExpenseEvent.LineAdded -> changeLines { it + event.line }
+
+            is ManualExpenseEvent.LineRemoved ->
+                changeLines { lines -> lines.filterIndexed { index, _ -> index != event.index } }
+
             ManualExpenseEvent.Save -> save()
 
             ManualExpenseEvent.Delete -> delete()
         }
+    }
+
+    private fun changeLines(change: (List<ManualLineDraft>) -> List<ManualLineDraft>) {
+        val lines = change(form.value.lines)
+        handle.keepLines(lines)
+        form.update { it.copy(lines = lines) }
+        clearError(LINE_ERRORS + AMOUNT_ERRORS)
     }
 
     private fun clearError(errors: Set<ManualExpenseError>) {
@@ -210,7 +287,8 @@ class ManualExpenseViewModel @Inject constructor(
         val current = form.value
         val date = current.date
         if (current.saving || current.text == null || date == null) return
-        val amount = parseMoneyInput(amountText) ?: return refuse(
+        // With lines, the amount is their sum (the repository works it out): nothing to read.
+        val amount = current.linesTotal ?: parseMoneyInput(amountText) ?: return refuse(
             if (amountText.isBlank()) {
                 ManualExpenseError.AMOUNT_MISSING
             } else {
@@ -227,6 +305,8 @@ class ManualExpenseViewModel @Inject constructor(
                 categoryId = current.categoryId,
                 description = descriptionText,
                 note = noteText,
+                merchantId = current.merchantId,
+                lines = current.lines,
             )
             expenses.save(expenseId, draft)
                 .onSuccess {
@@ -266,13 +346,7 @@ class ManualExpenseViewModel @Inject constructor(
         /** The destination's argument: the expense to change; absent for a new one. */
         const val EXPENSE_ID = "expenseId"
         private const val STOP_TIMEOUT_MS = 5_000L
-
-        // The choices kept across a recreated process (the texts are kept by the screen).
-        private const val CHOSEN_DATE = "chosenDate"
-        private const val CHOSEN_METHOD = "chosenPaymentMethod"
-
-        /** The category's id, or "" for none. */
-        private const val CHOSEN_CATEGORY = "chosenCategory"
+        private const val PRODUCT_DEBOUNCE_MS = 200L
 
         private val AMOUNT_ERRORS = setOf(
             ManualExpenseError.AMOUNT_MISSING,
@@ -280,6 +354,15 @@ class ManualExpenseViewModel @Inject constructor(
             ManualExpenseError.AMOUNT_NOT_POSITIVE,
             ManualExpenseError.AMOUNT_TOO_PRECISE,
             ManualExpenseError.AMOUNT_TOO_LARGE,
+        )
+
+        /** Refusals about the lines, said under them. */
+        val LINE_ERRORS = setOf(
+            ManualExpenseError.TOO_MANY_LINES,
+            ManualExpenseError.LINE_QUANTITY,
+            ManualExpenseError.LINE_UNIT,
+            ManualExpenseError.LINE_AMOUNT,
+            ManualExpenseError.PRODUCT_NOT_FOUND,
         )
     }
 }

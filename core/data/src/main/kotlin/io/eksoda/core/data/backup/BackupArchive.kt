@@ -61,6 +61,7 @@ internal object BackupArchive {
         "receipt",
         "receipt_item",
         "manual_expense",
+        "manual_expense_item",
         "import_job",
         "tombstone",
     )

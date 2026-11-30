@@ -182,4 +182,32 @@
     <string name="manual_swipe_excluded">Το έξοδο δεν μετράει στα στατιστικά</string>
     <string name="manual_swipe_included">Το έξοδο μετράει στα στατιστικά</string>
     <string name="manual_deleted">Το έξοδο διαγράφηκε</string>
+    <!-- A paper receipt without a QR code: its shop and the products on it -->
+    <string name="manual_amount_from_lines">Το άθροισμα των ειδών</string>
+    <string name="manual_shop">Κατάστημα</string>
+    <string name="manual_no_shop">Χωρίς κατάστημα</string>
+    <string name="manual_shop_hint">Ένα κατάστημα από τις αποδείξεις σας. Τότε μετράει στα έξοδα εκεί.</string>
+    <string name="manual_lines">Είδη</string>
+    <string name="manual_lines_hint">Για χάρτινη απόδειξη χωρίς QR: προσθέστε τα προϊόντα της, και μετράνε στις τιμές τους.</string>
+    <string name="manual_add_line">Προσθήκη είδους</string>
+    <string name="manual_remove_line">Αφαίρεση είδους</string>
+    <string name="manual_line_add">Προσθήκη</string>
+    <string name="manual_line_product">Προϊόν</string>
+    <string name="manual_line_new_product">Νέο προϊόν: %1$s</string>
+    <string name="manual_line_quantity">Ποσότητα</string>
+    <string name="manual_line_amount">Τιμή (συνολικά)</string>
+    <string name="manual_unit_piece">Τεμάχια</string>
+    <string name="manual_unit_kg">Κιλά</string>
+    <string name="manual_unit_l">Λίτρα</string>
+    <string name="manual_unit_piece_short">τεμ.</string>
+    <string name="manual_unit_kg_short">κιλά</string>
+    <string name="manual_unit_l_short">λίτρα</string>
+    <string name="manual_error_shop">Το κατάστημα δεν υπάρχει πια. Επιλέξτε άλλο.</string>
+    <string name="manual_error_product">Ένα προϊόν δεν υπάρχει πια. Αφαιρέστε το είδος και προσθέστε το ξανά.</string>
+    <string name="manual_error_too_many_lines">Έως 100 είδη.</string>
+    <string name="manual_error_line">Ένα είδος έχει λάθος ποσότητα ή τιμή.</string>
+    <plurals name="manual_item_count">
+        <item quantity="one">%d είδος</item>
+        <item quantity="other">%d είδη</item>
+    </plurals>
 </resources>

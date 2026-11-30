@@ -139,7 +139,11 @@ private fun MainNavHost(launch: AppLaunch?, onLaunchHandled: () -> Unit) {
                     }
                 }
                 composable<ProductDetailDestination> {
-                    ProductDetailRoute(onBack = back, onReceiptClick = openReceipt)
+                    ProductDetailRoute(
+                        onBack = back,
+                        onReceiptClick = openReceipt,
+                        onManualExpenseClick = openManualExpense,
+                    )
                 }
                 composable<ReviewDestination> {
                     ReviewRoute(onBack = back, onReceiptClick = openReceipt)

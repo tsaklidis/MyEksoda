@@ -186,4 +186,32 @@
     <string name="manual_swipe_excluded">Expense left out of stats</string>
     <string name="manual_swipe_included">Expense included in stats</string>
     <string name="manual_deleted">Expense deleted</string>
+    <!-- A paper receipt without a QR code: its shop and the products on it -->
+    <string name="manual_amount_from_lines">The sum of the items</string>
+    <string name="manual_shop">Shop</string>
+    <string name="manual_no_shop">No shop</string>
+    <string name="manual_shop_hint">A shop you have receipts from. It then counts in that shop\'s spending.</string>
+    <string name="manual_lines">Items</string>
+    <string name="manual_lines_hint">For a paper receipt without a QR code: add its products, and they count in their prices.</string>
+    <string name="manual_add_line">Add item</string>
+    <string name="manual_remove_line">Remove item</string>
+    <string name="manual_line_add">Add</string>
+    <string name="manual_line_product">Product</string>
+    <string name="manual_line_new_product">A new product: %1$s</string>
+    <string name="manual_line_quantity">Quantity</string>
+    <string name="manual_line_amount">Price (all of it)</string>
+    <string name="manual_unit_piece">Pieces</string>
+    <string name="manual_unit_kg">Kilos</string>
+    <string name="manual_unit_l">Liters</string>
+    <string name="manual_unit_piece_short">pcs</string>
+    <string name="manual_unit_kg_short">kg</string>
+    <string name="manual_unit_l_short">l</string>
+    <string name="manual_error_shop">That shop no longer exists. Choose another.</string>
+    <string name="manual_error_product">A product no longer exists. Remove the item and add it again.</string>
+    <string name="manual_error_too_many_lines">Up to 100 items.</string>
+    <string name="manual_error_line">An item has a wrong quantity or price.</string>
+    <plurals name="manual_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
 </resources>

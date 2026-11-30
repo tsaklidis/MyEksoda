@@ -40,7 +40,7 @@ public object SyncSchema {
      * The version of what is synced: the database schema in which a synced column last changed.
      * Phones sync when theirs are equal, so a schema change to local columns or tables only (8:
      * `receipt.has_warnings`) does not stop a phone syncing with one that has not updated yet.
-     * 10: the `manual_expense` table (a phone without it would drop the household's manual
+     * 10: the `manual_expense` and `manual_expense_item` tables (a phone without it would drop the household's manual
      * expenses from what it merges, so the phones must both have it).
      * Raise it to the new database version whenever a synced table changes: a column, its key,
      * an index that makes rows unique, a foreign key (core:data `SyncShapeTest` fails until it
@@ -59,6 +59,7 @@ public object SyncSchema {
     public const val RECEIPT: String = "receipt"
     public const val PRODUCT: String = "product"
     public const val MANUAL_EXPENSE: String = "manual_expense"
+    public const val MANUAL_EXPENSE_ITEM: String = "manual_expense_item"
     internal const val MERCHANT = "merchant"
     internal const val MAPPING = "merchant_product_mapping"
 
@@ -123,7 +124,18 @@ public object SyncSchema {
         // Random ids and no unique key: two phones never enter the same expense by themselves.
         TableSpec(
             MANUAL_EXPENSE,
-            foreignKeys = listOf(ForeignKeySpec("category_id", "category", OnDelete.SET_NULL)),
+            foreignKeys = listOf(
+                ForeignKeySpec("category_id", "category", OnDelete.SET_NULL),
+                ForeignKeySpec("merchant_id", MERCHANT, OnDelete.SET_NULL),
+            ),
+        ),
+        TableSpec(
+            MANUAL_EXPENSE_ITEM,
+            keys = listOf(listOf("expense_id", "line_number")),
+            foreignKeys = listOf(
+                ForeignKeySpec("expense_id", MANUAL_EXPENSE, OnDelete.CASCADE),
+                ForeignKeySpec("product_id", PRODUCT, OnDelete.RESTRICT),
+            ),
         ),
     )
 

@@ -15,17 +15,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.eksoda.core.designsystem.component.CategoryTile
+import io.eksoda.core.designsystem.component.MerchantAvatar
 import io.eksoda.core.designsystem.theme.EksodaTheme
 import io.eksoda.core.model.ManualExpense
 import io.eksoda.core.model.Money
 import io.eksoda.core.model.PaymentMethod
 import io.eksoda.core.ui.component.MoneyText
+import io.eksoda.core.ui.component.logo
 import io.eksoda.core.ui.text.categoryName
 import io.eksoda.feature.receipts.R
 import java.math.BigDecimal
@@ -34,15 +37,19 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 /**
- * An expense entered by hand, in the receipt list: its category's tile where a receipt has the
- * merchant's, its description (else its category), and a "No receipt" tag, so it is never taken
- * for an imported receipt.
+ * An expense entered by hand, in the receipt list: its shop's avatar (else its category's tile)
+ * where a receipt has the merchant's; its description, else its shop, else its category, as the
+ * title, the others after it; and a "No receipt" tag, so it is never taken for an imported
+ * receipt.
  */
 @Composable
 internal fun ManualExpenseRow(expense: ManualExpense, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val category = expense.category?.let { categoryName(it) }
+    val shop = expense.merchant
+    val title = expense.description.ifEmpty { shop?.name ?: category }
+        ?: stringResource(R.string.manual_untitled)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -53,12 +60,14 @@ internal fun ManualExpenseRow(expense: ManualExpense, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        CategoryTile(expense.category?.slug)
+        if (shop != null) {
+            MerchantAvatar(shop.id, shop.name, logo = shop.brand?.logo)
+        } else {
+            CategoryTile(expense.category?.slug)
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = expense.description.ifEmpty {
-                    category ?: stringResource(R.string.manual_untitled)
-                },
+                text = title,
                 style = typography.bodyLarge,
                 color = colors.onSurface,
                 fontWeight = FontWeight.SemiBold,
@@ -66,9 +75,11 @@ internal fun ManualExpenseRow(expense: ManualExpense, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
             val payment = paymentLabel(expense.paymentMethod)?.let { stringResource(it) }
-            // The category is the title when there is no description.
-            val shownCategory = category.takeIf { expense.description.isNotEmpty() }
-            val summary = listOfNotNull(shownCategory, payment)
+            val items = expense.itemCount.takeIf { it > 0 }?.let {
+                pluralStringResource(R.plurals.manual_item_count, it, it)
+            }
+            // What is not the title already.
+            val summary = listOfNotNull(shop?.name, category, items, payment).filter { it != title }
             if (summary.isNotEmpty()) {
                 Text(
                     text = summary.joinToString(" · "),

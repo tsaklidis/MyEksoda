@@ -178,16 +178,33 @@ private fun ManualExpenseForm(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        val linesTotal = state.linesTotal
+        // With lines, the amount is their sum: shown, not typed.
         OutlinedTextField(
-            value = amount,
+            value = if (linesTotal != null) {
+                amountInput(linesTotal.toPlainString(), locale)
+            } else {
+                amount
+            },
             onValueChange = {
                 amount = it
                 onEvent(ManualExpenseEvent.AmountChanged(it))
             },
+            readOnly = linesTotal != null,
             label = { Text(stringResource(R.string.manual_amount)) },
             suffix = { Text(currencySymbol(state.currency, locale)) },
             isError = error?.isAboutAmount == true,
-            supportingText = error?.takeIf { it.isAboutAmount }?.let { { Text(errorText(it)) } },
+            supportingText = when {
+                error?.isAboutAmount == true -> {
+                    { Text(errorText(error)) }
+                }
+
+                linesTotal != null -> {
+                    { Text(stringResource(R.string.manual_amount_from_lines)) }
+                }
+
+                else -> null
+            },
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Decimal,
@@ -229,6 +246,19 @@ private fun ManualExpenseForm(
                 imeAction = ImeAction.Next,
             ),
             modifier = Modifier.fillMaxWidth(),
+        )
+        ShopField(
+            merchants = state.merchants,
+            selectedId = state.merchantId,
+            error = error?.takeIf { it == ManualExpenseError.MERCHANT_NOT_FOUND },
+            onSelect = { onEvent(ManualExpenseEvent.MerchantChanged(it)) },
+        )
+        LinesSection(
+            lines = state.lines,
+            currency = state.currency,
+            suggestions = state.productSuggestions,
+            error = error?.takeIf { it in ManualExpenseViewModel.LINE_ERRORS },
+            onEvent = onEvent,
         )
         OutlinedTextField(
             value = note,
@@ -420,7 +450,7 @@ private val ManualExpenseError.isAboutAmount: Boolean
         this == ManualExpenseError.AMOUNT_TOO_LARGE
 
 @Composable
-private fun errorText(error: ManualExpenseError): String = stringResource(
+internal fun errorText(error: ManualExpenseError): String = stringResource(
     when (error) {
         ManualExpenseError.AMOUNT_MISSING -> R.string.manual_error_amount_missing
         ManualExpenseError.AMOUNT_UNREADABLE -> R.string.manual_error_amount_unreadable
@@ -430,6 +460,13 @@ private fun errorText(error: ManualExpenseError): String = stringResource(
         ManualExpenseError.PAYMENT_METHOD -> R.string.manual_error_payment
         ManualExpenseError.DATE_IN_FUTURE -> R.string.manual_error_date
         ManualExpenseError.CATEGORY_NOT_FOUND -> R.string.manual_error_category
+        ManualExpenseError.MERCHANT_NOT_FOUND -> R.string.manual_error_shop
+        ManualExpenseError.PRODUCT_NOT_FOUND -> R.string.manual_error_product
+        ManualExpenseError.TOO_MANY_LINES -> R.string.manual_error_too_many_lines
+        ManualExpenseError.LINE_QUANTITY,
+        ManualExpenseError.LINE_UNIT,
+        ManualExpenseError.LINE_AMOUNT,
+        -> R.string.manual_error_line
         ManualExpenseError.NOT_FOUND -> R.string.manual_missing
     },
 )
@@ -440,7 +477,7 @@ private const val DATE_PATTERN = "EEEE d MMMM yyyy"
  * A stored amount ("4.50", plain) as this language writes it for editing: "4,50" in Greek. Text
  * that is not a plain amount is left as it is. Never grouped, so `parseMoneyInput` reads it back.
  */
-private fun amountInput(plain: String, locale: Locale): String {
+internal fun amountInput(plain: String, locale: Locale): String {
     val value = plain.toBigDecimalOrNull() ?: return plain
     val format = NumberFormat.getNumberInstance(locale)
     format.isGroupingUsed = false

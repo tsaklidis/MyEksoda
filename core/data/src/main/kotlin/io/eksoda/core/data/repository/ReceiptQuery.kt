@@ -16,9 +16,9 @@ import java.math.BigDecimal
  * Every value is a bound argument; only fixed SQL fragments are concatenated.
  *
  * Expenses entered by hand are in the same list ([ReceiptDao.MANUAL_LIST_SELECT], one
- * `UNION ALL`) whenever the filters could match one: never with a merchant, store, product,
- * "needs review", "has warnings" or a document kind other than purchases, which only receipts
- * have. With those, the query is the receipts' alone, as it was before manual expenses.
+ * `UNION ALL`) whenever the filters could match one: never with a store, "needs review", "has
+ * warnings" or a document kind other than purchases, which only receipts have. With those, the
+ * query is the receipts' alone, as it was before manual expenses.
  */
 internal object ReceiptQuery {
     fun list(filter: ReceiptFilter): SimpleSQLiteQuery = select(filter, limit = null)
@@ -40,7 +40,7 @@ internal object ReceiptQuery {
         val (sql, args) = if (manualCanMatch(filter)) {
             val manual = ManualConditions()
             manual.text(filter.query)
-            manual.category(filter)
+            manual.references(filter)
             manual.ranges(filter)
             val union = "$receipts UNION ALL ${ReceiptDao.MANUAL_LIST_SELECT}${manual.clause()}"
             "$union ORDER BY ${unionOrderBy(filter.ordering)}" to where.args() + manual.args()
@@ -56,13 +56,15 @@ internal object ReceiptQuery {
 
     /**
      * Whether a manual expense could pass [filter]: every filter is one [ManualConditions]
-     * applies (text, category, days, totals, purchases, hiding cancelled ones, the ordering), or
-     * is unset. An allow-list, so a filter added later leaves manual expenses out until it is
+     * applies (text, shop, category, product, days, totals, purchases, hiding cancelled ones, the
+     * ordering), or is unset. An allow-list, so a filter added later leaves manual expenses out until it is
      * taught to them, rather than letting them through unfiltered.
      */
     private fun manualCanMatch(filter: ReceiptFilter): Boolean = filter.copy(
         query = null,
+        merchant = null,
         category = null,
+        product = null,
         issuedFrom = null,
         issuedTo = null,
         minTotal = null,
@@ -146,14 +148,26 @@ internal object ReceiptQuery {
 
     /** The same filters for the manual expenses (they are never cancelled). */
     private class ManualConditions : Where() {
-        /** Text in the description. */
+        /** Text in the description, the shop's name or a line's product name. */
         fun text(query: String?) {
             val key = searchKey(query) ?: return
-            add("instr(manual_expense.normalized_description, ?) > 0", key)
+            add(
+                "(instr(manual_expense.normalized_description, ?) > 0 " +
+                    "OR instr(merchant.normalized_display_name, ?) > 0 OR $MANUAL_LINE_TEXT)",
+                key,
+                key,
+                key,
+            )
         }
 
-        fun category(filter: ReceiptFilter) {
-            filter.category?.let { add("manual_expense.category_id = ?", it.id) }
+        /**
+         * Its shop; its product; its category: the expense's, a line's product's, or its shop's
+         * default (as a receipt's is a product's or its merchant's default).
+         */
+        fun references(filter: ReceiptFilter) {
+            filter.merchant?.let { add("manual_expense.merchant_id = ?", it.id) }
+            filter.category?.let { add(MANUAL_CATEGORY, it.id, it.id, it.id) }
+            filter.product?.let { add(MANUAL_LINE_PRODUCT, it.id) }
         }
 
         /** A day that is not a date is in no range, as for receipts. */
@@ -167,6 +181,16 @@ internal object ReceiptQuery {
             filter.maxTotal?.let { add("manual_expense.amount_minor <= ?", minor(it)) }
         }
     }
+
+    private const val MANUAL_LINE_TEXT = "EXISTS (SELECT 1 FROM manual_expense_item l " +
+        "JOIN product p ON p.id = l.product_id " +
+        "WHERE l.expense_id = manual_expense.id AND instr(p.normalized_name, ?) > 0)"
+    private const val MANUAL_LINE_PRODUCT = "EXISTS (SELECT 1 FROM manual_expense_item l " +
+        "WHERE l.expense_id = manual_expense.id AND l.product_id = ?)"
+    private const val MANUAL_CATEGORY = "(manual_expense.category_id = ? " +
+        "OR EXISTS (SELECT 1 FROM manual_expense_item l JOIN product p ON p.id = l.product_id " +
+        "WHERE l.expense_id = manual_expense.id AND p.category_id = ?) " +
+        "OR merchant.default_category_id = ?)"
 
     private fun searchKey(query: String?): String? =
         query?.let(::normalizeText)?.takeIf { it.isNotEmpty() }

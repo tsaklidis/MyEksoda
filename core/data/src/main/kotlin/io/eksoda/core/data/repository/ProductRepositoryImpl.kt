@@ -76,13 +76,17 @@ class ProductRepositoryImpl @Inject constructor(
     override fun getProduct(id: String): Flow<Product?> =
         products.observeRow(id).map { it?.toModel() }
 
-    /** Statistics and the comparison are computed over every entry, off the main thread. */
+    /**
+     * Statistics are computed over every entry, the comparison over those at a shop (a manual
+     * expense without one has no shop to compare), off the main thread.
+     */
     override fun getPrices(id: String, unit: Flow<String?>): Flow<ProductPrices> {
         val history = products.observePrices(id).map { rows ->
             val zone = householdZone.current()
             val observations = rows.mapNotNull { it.toObservation() }
             val entries = rows.map { it.toEntry(zone) }
-            PriceHistory(entries, priceStats(observations).map { it.toModel() }) to observations
+            val atShops = observations.filter { it.merchantId.isNotEmpty() }
+            PriceHistory(entries, priceStats(observations).map { it.toModel() }) to atShops
         }
         return combine(history, unit) { (prices, observations), selected ->
             ProductPrices(prices, compare(observations, selected).toModel())
@@ -152,6 +156,7 @@ internal fun PriceRow.toEntry(zone: ZoneId): PriceEntry = PriceEntry(
     normalizedQuantity = Fixed.toDecimalOrNull(normalizedQuantityE6, Fixed.E6),
     normalizedUnit = normalizedUnit,
     normalizedUnitPrice = unitPriceInCents(),
+    manual = manual,
 )
 
 /**

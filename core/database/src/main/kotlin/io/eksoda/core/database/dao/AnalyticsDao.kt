@@ -109,6 +109,30 @@ private const val MANUAL_INCLUDED = """manual_expense.excluded_from_analytics = 
     AND ${ManualExpenseDao.READABLE_DAY}"""
 private const val MANUAL_OWN = "manual_expense.currency = :currency"
 
+/**
+ * The included manual expenses in parts, each with its category: every line under its product's
+ * category, else the expense's, else its shop's default; and what the lines do not cover (the
+ * whole expense when it has none) under the expense's category, else its shop's default. The
+ * parts add up to the expenses' amounts even if a damaged copy's lines do not.
+ */
+private const val MANUAL_PARTS = """SELECT manual_expense.id AS expense_id,
+        COALESCE(manual_expense.category_id, merchant.default_category_id) AS category_id,
+        manual_expense.amount_minor - COALESCE((SELECT SUM(i.amount_minor)
+            FROM manual_expense_item AS i WHERE i.expense_id = manual_expense.id), 0)
+            AS amount_minor
+    FROM manual_expense LEFT JOIN merchant ON merchant.id = manual_expense.merchant_id
+    WHERE $MANUAL_INCLUDED AND $MANUAL_OWN
+    UNION ALL
+    SELECT manual_expense.id,
+        COALESCE(product.category_id, manual_expense.category_id,
+            merchant.default_category_id),
+        line.amount_minor
+    FROM manual_expense_item AS line
+    JOIN manual_expense ON manual_expense.id = line.expense_id
+    JOIN product ON product.id = line.product_id
+    LEFT JOIN merchant ON merchant.id = manual_expense.merchant_id
+    WHERE $MANUAL_INCLUDED AND $MANUAL_OWN"""
+
 /** The lines of the included receipts, with their merchant and product. */
 private const val LINES = """receipt_item
     JOIN receipt ON receipt.id = receipt_item.receipt_id
@@ -201,22 +225,36 @@ interface AnalyticsDao {
     )
     suspend fun merchantTotals(start: String, end: String, currency: String): List<MerchantTotalRow>
 
-    /** [byCount]: by the number of receipts the product was on; else by spend. */
+    /**
+     * The receipts' price-history lines and the included manual expenses' lines with a price;
+     * `receipts` counts the receipts and manual expenses the product was on. [byCount]: by that
+     * number; else by spend.
+     */
     @Query(
         """SELECT product.id AS product_id, product.name AS product_name,
-            COUNT(DISTINCT receipt_item.receipt_id) AS receipts,
-            SUM(receipt_item.gross_amount_minor) AS spend_minor
-           FROM receipt_item
-           JOIN receipt ON receipt.id = receipt_item.receipt_id
-           JOIN product ON product.id = receipt_item.product_id
-           WHERE $INCLUDED AND $OWN
-             AND receipt_item.line_type = 'product'
-             AND receipt_item.normalized_unit_price_e4 IS NOT NULL
-             AND receipt_item.quantity_e4 > 0 AND receipt_item.gross_amount_minor > 0
-             AND receipt.document_kind = 'sale'
+            COUNT(DISTINCT bought.owner_id) AS receipts,
+            SUM(bought.amount_minor) AS spend_minor
+           FROM (
+               SELECT receipt_item.product_id AS product_id,
+                   receipt_item.receipt_id AS owner_id,
+                   receipt_item.gross_amount_minor AS amount_minor
+               FROM receipt_item JOIN receipt ON receipt.id = receipt_item.receipt_id
+               WHERE $INCLUDED AND $OWN
+                 AND receipt_item.line_type = 'product'
+                 AND receipt_item.normalized_unit_price_e4 IS NOT NULL
+                 AND receipt_item.quantity_e4 > 0 AND receipt_item.gross_amount_minor > 0
+                 AND receipt.document_kind = 'sale'
+               UNION ALL
+               SELECT line.product_id, line.expense_id, line.amount_minor
+               FROM manual_expense_item AS line
+               JOIN manual_expense ON manual_expense.id = line.expense_id
+               WHERE $MANUAL_INCLUDED AND $MANUAL_OWN
+                 AND line.normalized_unit_price_e4 IS NOT NULL
+           ) AS bought
+           JOIN product ON product.id = bought.product_id
            GROUP BY product.id
-           ORDER BY CASE WHEN :byCount THEN COUNT(DISTINCT receipt_item.receipt_id)
-                ELSE SUM(receipt_item.gross_amount_minor) END DESC, product.name
+           ORDER BY CASE WHEN :byCount THEN COUNT(DISTINCT bought.owner_id)
+                ELSE SUM(bought.amount_minor) END DESC, product.name
            LIMIT :limit""",
     )
     suspend fun topProducts(
@@ -316,10 +354,10 @@ interface AnalyticsDao {
     )
     suspend fun manualTotals(start: String, end: String, currency: String): ManualTotalsRow
 
-    /** By their category (null: none), as [DefaultCategoryTotalRow]s. */
+    /** By category ([MANUAL_PARTS]; null: none), as [DefaultCategoryTotalRow]s. */
     @Query(
         """SELECT category_id AS default_category_id, SUM(amount_minor) AS total_minor
-           FROM manual_expense WHERE $MANUAL_INCLUDED AND $MANUAL_OWN GROUP BY 1""",
+           FROM ($MANUAL_PARTS) GROUP BY 1""",
     )
     suspend fun manualByCategory(
         start: String,
@@ -327,11 +365,14 @@ interface AnalyticsDao {
         currency: String,
     ): List<DefaultCategoryTotalRow>
 
-    /** In category :categoryId; with a null one, those without a category (`IS`). */
+    /**
+     * Their parts ([MANUAL_PARTS]) in category :categoryId; with a null one, those without a
+     * category (`IS`). `expenses` counts the expenses with a part there.
+     */
     @Query(
-        """SELECT COALESCE(SUM(amount_minor), 0) AS total_minor, COUNT(*) AS expenses
-           FROM manual_expense WHERE $MANUAL_INCLUDED AND $MANUAL_OWN
-             AND category_id IS :categoryId""",
+        """SELECT COALESCE(SUM(amount_minor), 0) AS total_minor,
+            COUNT(DISTINCT expense_id) AS expenses
+           FROM ($MANUAL_PARTS) WHERE category_id IS :categoryId AND amount_minor != 0""",
     )
     suspend fun manualInCategory(
         categoryId: String?,
@@ -355,6 +396,20 @@ interface AnalyticsDao {
            GROUP BY 1 ORDER BY 1""",
     )
     suspend fun manualDayTotals(start: String, end: String, currency: String): List<KeyTotalRow>
+
+    /** Those at one of the household's shops, by shop (spending by merchant). */
+    @Query(
+        """SELECT merchant.id AS merchant_id, merchant.display_name AS merchant_name,
+            SUM(manual_expense.amount_minor) AS total_minor, COUNT(*) AS receipts
+           FROM manual_expense JOIN merchant ON merchant.id = manual_expense.merchant_id
+           WHERE $MANUAL_INCLUDED AND $MANUAL_OWN
+           GROUP BY merchant.id""",
+    )
+    suspend fun manualMerchantTotals(
+        start: String,
+        end: String,
+        currency: String,
+    ): List<MerchantTotalRow>
 
     /** Paid by card or bank payment: they count to the e-payment goal like receipts. */
     @Query(

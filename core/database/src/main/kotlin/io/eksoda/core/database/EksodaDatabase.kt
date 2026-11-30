@@ -19,6 +19,7 @@ import io.eksoda.core.database.entity.CategoryEntity
 import io.eksoda.core.database.entity.HouseholdEntity
 import io.eksoda.core.database.entity.ImportJobEntity
 import io.eksoda.core.database.entity.ManualExpenseEntity
+import io.eksoda.core.database.entity.ManualExpenseItemEntity
 import io.eksoda.core.database.entity.MerchantEntity
 import io.eksoda.core.database.entity.MerchantProductMappingEntity
 import io.eksoda.core.database.entity.ProductEntity
@@ -41,7 +42,8 @@ import io.eksoda.core.database.entity.TombstoneEntity
  *
  * 8 (manual, [MIGRATION_7_8]): receipt.has_warnings, seeded in SQL; core:data works it out.
  * 9 (manual, [MIGRATION_8_9]): import_job.requested_at, seeded from updated_at.
- * 10 (auto): the manual_expense table (expenses entered without a receipt).
+ * 10 (auto): the manual_expense and manual_expense_item tables (expenses entered without a
+ * receipt, and their lines).
  */
 @Database(
     entities = [
@@ -59,6 +61,7 @@ import io.eksoda.core.database.entity.TombstoneEntity
         SyncPeerEntity::class,
         SyncEventEntity::class,
         ManualExpenseEntity::class,
+        ManualExpenseItemEntity::class,
     ],
     version = 10,
     exportSchema = true,
@@ -70,7 +73,7 @@ import io.eksoda.core.database.entity.TombstoneEntity
         // 7: receipt.source_url nullable (synced receipts have no link), tombstone.natural_key
         // and tombstone.replaced_by.
         AutoMigration(from = 6, to = 7),
-        // 10: the manual_expense table.
+        // 10: the manual_expense and manual_expense_item tables.
         AutoMigration(from = 9, to = 10),
     ],
 )

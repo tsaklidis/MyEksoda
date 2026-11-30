@@ -16,7 +16,9 @@ import kotlinx.coroutines.flow.Flow
 
 private const val PRODUCT_ROW = """SELECT product.*, category.name AS category_name,
         category.slug AS category_slug, category.is_system AS category_is_system,
-        (SELECT COUNT(*) FROM receipt_item i WHERE i.product_id = product.id) AS line_count
+        (SELECT COUNT(*) FROM receipt_item i WHERE i.product_id = product.id) +
+        (SELECT COUNT(*) FROM manual_expense_item l WHERE l.product_id = product.id)
+        AS line_count
     FROM product LEFT JOIN category ON category.id = product.category_id"""
 
 /** The product list's filters: name substring, category, bought at a merchant. */
@@ -25,7 +27,7 @@ private const val PRODUCT_LIST_WHERE = """WHERE (:key = '' OR instr(product.norm
     AND (:merchantId IS NULL OR EXISTS (SELECT 1 FROM merchant_product_mapping m
         WHERE m.product_id = product.id AND m.merchant_id = :merchantId))"""
 
-/** A product with its category and the number of receipt lines linked to it. */
+/** A product with its category and the number of lines (receipts' and manual) linked to it. */
 data class ProductRow(
     @Embedded val product: ProductEntity,
     @ColumnInfo(name = "category_name") val categoryName: String?,
@@ -34,10 +36,15 @@ data class ProductRow(
     @ColumnInfo(name = "line_count") val lineCount: Int,
 )
 
-/** One `PRICE_HISTORY` line, with its receipt. */
+/**
+ * One `PRICE_HISTORY` line, with its receipt; or a manual expense's line ([manual]: then
+ * [receiptId] is the expense's id, the merchant its shop's, else an empty id and its description).
+ */
 data class PriceRow(
     val id: String,
     @ColumnInfo(name = "receipt_id") val receiptId: String,
+    @ColumnInfo(name = "line_number") val lineNumber: Int,
+    val manual: Boolean,
     @ColumnInfo(name = "issued_at") val issuedAt: Long,
     @ColumnInfo(name = "merchant_id") val merchantId: String,
     @ColumnInfo(name = "merchant_name") val merchantName: String,
@@ -94,6 +101,10 @@ interface ProductDao {
     @Query("SELECT * FROM product WHERE id IN (:ids)")
     suspend fun getAll(ids: List<String>): List<ProductEntity>
 
+    /** The oldest product whose normalized name is [key] (a name typed for a manual line). */
+    @Query("SELECT * FROM product WHERE normalized_name = :key ORDER BY created_at, id LIMIT 1")
+    suspend fun findByNormalizedName(key: String): ProductEntity?
+
     /** Products without a category, with their first merchant's default category. */
     @Query(
         """SELECT product.id AS id, product.name AS name,
@@ -117,6 +128,7 @@ interface ProductDao {
     /** No lines and no mappings left, e.g. after a wrong automatic match was corrected. */
     @Query(
         """SELECT NOT EXISTS (SELECT 1 FROM receipt_item WHERE product_id = :id)
+           AND NOT EXISTS (SELECT 1 FROM manual_expense_item WHERE product_id = :id)
            AND NOT EXISTS (SELECT 1 FROM merchant_product_mapping WHERE product_id = :id)""",
     )
     suspend fun isOrphan(id: String): Boolean
@@ -153,19 +165,34 @@ interface ProductDao {
     @Query("$PRODUCT_ROW WHERE product.id = :id")
     fun observeRow(id: String): Flow<ProductRow?>
 
-    /** `price_entries`: the product's price observations, newest first. */
+    /**
+     * `price_entries`: the product's price observations, newest first: its receipt lines, and
+     * the lines of manual expenses (paper receipts without a QR code) with a price.
+     */
     @Query(
-        """SELECT i.id, i.receipt_id, r.issued_at, r.merchant_id, m.display_name AS merchant_name,
-                r.store_id, s.display_name AS store_name, s.street AS store_street,
-                s.city AS store_city, i.description, i.quantity_e4, i.unit,
-                i.gross_amount_minor, r.currency, i.normalized_quantity_e6, i.normalized_unit,
-                i.normalized_unit_price_e4
+        """SELECT i.id AS id, i.receipt_id AS receipt_id, i.line_number AS line_number,
+                0 AS manual, r.issued_at AS issued_at, r.merchant_id AS merchant_id,
+                m.display_name AS merchant_name, r.store_id AS store_id,
+                s.display_name AS store_name, s.street AS store_street, s.city AS store_city,
+                i.description AS description, i.quantity_e4 AS quantity_e4, i.unit AS unit,
+                i.gross_amount_minor AS gross_amount_minor, r.currency AS currency,
+                i.normalized_quantity_e6 AS normalized_quantity_e6,
+                i.normalized_unit AS normalized_unit,
+                i.normalized_unit_price_e4 AS normalized_unit_price_e4
            FROM receipt_item i JOIN receipt r ON r.id = i.receipt_id
            JOIN merchant m ON m.id = r.merchant_id LEFT JOIN store s ON s.id = r.store_id
            WHERE i.product_id = :productId AND i.line_type = 'product'
            AND i.normalized_unit_price_e4 IS NOT NULL AND i.quantity_e4 > 0
            AND i.gross_amount_minor > 0 AND r.status = 'active' AND r.document_kind = 'sale'
-           ORDER BY r.issued_at DESC, i.line_number DESC""",
+           UNION ALL
+           SELECT l.id, l.expense_id, l.line_number, 1, e.spent_at, COALESCE(e.merchant_id, ''),
+                COALESCE(m.display_name, e.description), NULL, NULL, NULL, NULL, p.name,
+                l.quantity_e4, l.unit, l.amount_minor, e.currency, l.normalized_quantity_e6,
+                l.normalized_unit, l.normalized_unit_price_e4
+           FROM manual_expense_item l JOIN manual_expense e ON e.id = l.expense_id
+           JOIN product p ON p.id = l.product_id LEFT JOIN merchant m ON m.id = e.merchant_id
+           WHERE l.product_id = :productId AND l.normalized_unit_price_e4 IS NOT NULL
+           ORDER BY issued_at DESC, line_number DESC""",
     )
     fun observePrices(productId: String): Flow<List<PriceRow>>
 

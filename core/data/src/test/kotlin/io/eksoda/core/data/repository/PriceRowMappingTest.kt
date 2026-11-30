@@ -12,6 +12,8 @@ class PriceRowMappingTest {
     private fun row(priceE4: Long? = 99_400L, unit: String? = "kg") = PriceRow(
         id = "i1",
         receiptId = "r1",
+        lineNumber = 1,
+        manual = false,
         issuedAt = 0L,
         merchantId = "m1",
         merchantName = "MyMarket",

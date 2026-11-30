@@ -1,6 +1,7 @@
 // The rules of an expense entered by hand, for a purchase without a receipt to scan (cash at a
-// kiosk, a market stall). It is not a receipt: no merchant, provider or document, only what the
-// user says they paid (docs/codemap/OVERVIEW.md, "Manual expenses").
+// kiosk, a market stall, a paper receipt without a QR code). It is not a receipt: no provider or
+// document, only what the user says they paid, optionally at one of their shops and line by line
+// (docs/codemap/OVERVIEW.md, "Manual expenses").
 package io.eksoda.engine.expenses
 
 import io.eksoda.engine.text.collapseWhitespace
@@ -28,7 +29,25 @@ public enum class ManualExpenseProblem {
 
     /** After today: an expense is something already paid. */
     DATE_IN_FUTURE,
+
+    /** More than [ManualExpenses.MAX_LINES] lines. */
+    TOO_MANY_LINES,
+
+    /** A line's quantity is 0 or less, finer than [ManualExpenses.QUANTITY_DECIMALS], or huge. */
+    LINE_QUANTITY,
+
+    /** A line's unit is not one of [ManualExpenses.LINE_UNITS]. */
+    LINE_UNIT,
+
+    /** A line's amount is 0 or less, or not in cents. */
+    LINE_AMOUNT,
 }
+
+/**
+ * One line of a manual expense: a product bought, [quantity] of it in [unit] (`piece`, `kg`,
+ * `l`, the receipt line units), for [amount] in all.
+ */
+public data class ManualLine(val quantity: BigDecimal, val unit: String, val amount: BigDecimal)
 
 public object ManualExpenses {
     /**
@@ -44,7 +63,45 @@ public object ManualExpenses {
     public const val MAX_DESCRIPTION_LENGTH: Int = 200
     public const val MAX_NOTE_LENGTH: Int = 2000
 
+    /** The units a line can be in, as `receipt_item.unit` codes. */
+    public val LINE_UNITS: List<String> = listOf("piece", "kg", "l")
+
+    /** A paper receipt is long, not this long. */
+    public const val MAX_LINES: Int = 100
+
+    /** A line's quantity is stored with four decimals (`quantity_e4`). */
+    public const val QUANTITY_DECIMALS: Int = 4
+
+    /** The largest quantity accepted, inclusive. */
+    public val MAX_QUANTITY: BigDecimal = BigDecimal("10000")
+
     private const val CENTS = 2
+
+    /**
+     * What an expense with [lines] comes to: their sum. An expense with lines is the sum of its
+     * lines, never a typed amount next to them, so the lines and the total cannot disagree.
+     */
+    public fun total(lines: List<ManualLine>): BigDecimal =
+        lines.fold(BigDecimal.ZERO) { sum, line -> sum + line.amount }
+
+    /** The first problem of [lines] (their total is checked by [problem]), or null. */
+    public fun linesProblem(lines: List<ManualLine>): ManualExpenseProblem? = when {
+        lines.size > MAX_LINES -> ManualExpenseProblem.TOO_MANY_LINES
+        else -> lines.firstNotNullOfOrNull(::lineProblem)
+    }
+
+    private fun lineProblem(line: ManualLine): ManualExpenseProblem? = when {
+        line.quantity.signum() <= 0 ||
+            line.quantity.stripTrailingZeros().scale() > QUANTITY_DECIMALS ||
+            line.quantity > MAX_QUANTITY -> ManualExpenseProblem.LINE_QUANTITY
+
+        line.unit !in LINE_UNITS -> ManualExpenseProblem.LINE_UNIT
+
+        line.amount.signum() <= 0 || line.amount.stripTrailingZeros().scale() > CENTS ->
+            ManualExpenseProblem.LINE_AMOUNT
+
+        else -> null
+    }
 
     /**
      * The first problem that stops the expense being saved, or null when it can be. [amount] is

@@ -91,6 +91,7 @@
     <string name="comparison_one_merchant">Only bought at %1$s so far.</string>
     <string name="comparison_unknown_unit">Add a package size to compare prices per kg or liter.</string>
     <string name="history_title">Purchase history</string>
+    <string name="purchase_manual">no QR receipt</string>
     <string name="history_empty">No purchases with a price yet.</string>
     <string name="merge_menu">Merge with other products</string>
     <string name="merge_title">These are the same product</string>

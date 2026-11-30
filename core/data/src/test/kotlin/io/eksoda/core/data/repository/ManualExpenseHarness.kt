@@ -2,10 +2,13 @@ package io.eksoda.core.data.repository
 
 import androidx.paging.testing.asSnapshot
 import io.eksoda.core.data.imports.ImportHarness
+import io.eksoda.core.data.imports.ProductMatcher
+import io.eksoda.core.data.products.ReviewService
 import io.eksoda.core.model.Category
 import io.eksoda.core.model.HistoryEntry
 import io.eksoda.core.model.ManualExpense
 import io.eksoda.core.model.ManualExpenseDraft
+import io.eksoda.core.model.ManualLineDraft
 import io.eksoda.core.model.PaymentMethod
 import io.eksoda.core.model.ReceiptFilter
 import kotlinx.coroutines.flow.first
@@ -25,15 +28,32 @@ internal class ManualExpenseHarness private constructor(
 ) : AutoCloseable {
     private val database = app.database
     private val zone = HouseholdZone(database.householdDao())
+    private val review = ReviewService(
+        database.productDao(),
+        database.manualExpenseDao(),
+        database.tombstoneDao(),
+        ProductMatcher(database.productDao(), app.clock),
+        app.clock,
+    )
 
     val expenses = ManualExpenseRepositoryImpl(
         database.manualExpenseDao(),
         database.categoryDao(),
+        database.merchantDao(),
+        database.productDao(),
+        review,
         database.householdDao(),
         database.tombstoneDao(),
         app.coordinator,
         zone,
         app.clock,
+    )
+    val products = ProductRepositoryImpl(
+        database.productDao(),
+        review,
+        app.coordinator,
+        zone,
+        app.dispatcher,
     )
     val analytics = AnalyticsRepositoryImpl(
         database,
@@ -88,6 +108,7 @@ internal class ManualExpenseHarness private constructor(
 }
 
 /** A draft; only what a test names differs. */
+@Suppress("LongParameterList")
 internal fun draft(
     amount: String = "12.50",
     date: String = "2026-11-21",
@@ -95,6 +116,8 @@ internal fun draft(
     categoryId: String? = null,
     description: String = "",
     note: String = "",
+    merchantId: String? = null,
+    lines: List<ManualLineDraft> = emptyList(),
 ) = ManualExpenseDraft(
     BigDecimal(amount),
     LocalDate.parse(date),
@@ -102,4 +125,15 @@ internal fun draft(
     categoryId,
     description,
     note,
+    merchantId,
+    lines,
 )
+
+/** A line: [name]'s product (a new one unless [productId]), [quantity] [unit] for [amount]. */
+internal fun line(
+    name: String,
+    amount: String,
+    quantity: String = "1",
+    unit: String = "piece",
+    productId: String? = null,
+) = ManualLineDraft(productId, name, BigDecimal(quantity), unit, BigDecimal(amount))

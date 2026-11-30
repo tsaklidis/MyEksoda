@@ -51,6 +51,32 @@ class ManualExpensesTest {
     }
 
     @Test
+    fun `lines add up to the total, and each must be a real purchase`() {
+        val milk = ManualLine(BigDecimal("2"), "piece", BigDecimal("2.40"))
+        val cheese = ManualLine(BigDecimal("0.355"), "kg", BigDecimal("4.62"))
+        assertThat(ManualExpenses.total(listOf(milk, cheese))).isEqualTo(BigDecimal("7.02"))
+        assertThat(ManualExpenses.total(emptyList())).isEqualTo(BigDecimal.ZERO)
+        assertThat(ManualExpenses.linesProblem(listOf(milk, cheese))).isNull()
+        assertThat(ManualExpenses.linesProblem(emptyList())).isNull()
+
+        val problems = mapOf(
+            milk.copy(quantity = BigDecimal.ZERO) to ManualExpenseProblem.LINE_QUANTITY,
+            milk.copy(quantity = BigDecimal("0.00001")) to ManualExpenseProblem.LINE_QUANTITY,
+            milk.copy(quantity = BigDecimal("10001")) to ManualExpenseProblem.LINE_QUANTITY,
+            milk.copy(unit = "other") to ManualExpenseProblem.LINE_UNIT,
+            milk.copy(amount = BigDecimal("-1")) to ManualExpenseProblem.LINE_AMOUNT,
+            milk.copy(amount = BigDecimal("1.001")) to ManualExpenseProblem.LINE_AMOUNT,
+        )
+        problems.forEach { (line, problem) ->
+            assertThat(ManualExpenses.linesProblem(listOf(milk, line)), name = line.toString())
+                .isEqualTo(problem)
+        }
+        assertThat(ManualExpenses.linesProblem(List(ManualExpenses.MAX_LINES + 1) { milk }))
+            .isEqualTo(ManualExpenseProblem.TOO_MANY_LINES)
+        assertThat(ManualExpenses.LINE_UNITS).containsExactly("piece", "kg", "l")
+    }
+
+    @Test
     fun `the description is one line and the note keeps its lines, both cut to length`() {
         assertThat(ManualExpenses.description("  Λαϊκή \n Κυψέλης\t ")).isEqualTo("Λαϊκή Κυψέλης")
         assertThat(ManualExpenses.description("x".repeat(500)).length)
