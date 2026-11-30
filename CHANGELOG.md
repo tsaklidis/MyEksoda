@@ -3,6 +3,42 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.15 - Expenses without a receipt
+
+Record what you paid without an e-receipt, and imports that keep a deleted receipt deleted.
+Install it over 0.3.14 as usual: your data stays. The update adds the new expenses to the
+database on your phone. **Household sync needs 0.3.15 on every phone**: a phone still on
+0.3.14 says the two phones have different versions of Eksoda until it is updated too.
+
+### New
+
+- **Expenses without a receipt.** Add what you paid in cash at the market, a paper receipt
+  without a QR code, or anything else with no e-receipt: "Enter without a receipt" in the
+  scanner, or the new button in the receipts list. Write the amount, the date, how you paid
+  and, if you like, a category, a description and a note. Such an expense shows in the
+  receipts list marked "No receipt", and counts in your spending on Home, in Insights, in its
+  category, and (paid by card or bank) in the year's e-payment total. Tap it to change it,
+  swipe it to leave it out of your statistics, like a receipt.
+- **A shop and its products, for a paper receipt.** An expense can be at a shop you already
+  have receipts from: it then counts in that shop's spending and, without a category of its
+  own, in the shop's category. Add the receipt's items (product, quantity in pieces, kilos or
+  liters, and price): the amount becomes their sum, each product counts in its own category,
+  and its price shows in the product's price history, marked as a purchase without a receipt.
+  A product you have not bought before is added to your products.
+- **Backups and household sync carry them.** Expenses without a receipt are in your backups,
+  and sync to the household's other phones like your receipts.
+
+### Fixed
+
+- **A receipt you deleted stays deleted.** A receipt can arrive while its import is still
+  waiting to be retried: from another phone of the household, or from another link to it. If
+  you deleted it (on any of the household's phones), the import brought it back when it
+  finished; it no longer does, nor does the retry of old failed imports after an update. Scan
+  it again and it is saved as usual.
+- **An import that could not save its error is retried at once.** When a failed import could
+  not even record its failure, it waited for the next time you opened the app; it is now tried
+  again right away.
+
 ## 0.3.14 - Receipts with damaged details still open
 
 Fixes for receipts whose saved details are damaged. Install it over 0.3.13 as usual: your
