@@ -68,6 +68,7 @@
     </plurals>
     <!-- Product detail, redesign (docs/design/ui-redesign.md §5) -->
     <string name="last_paid">Τελευταία αγορά · %1$s στο %2$s</string>
+    <string name="last_paid_manual">Τελευταία αγορά · %1$s, χωρίς απόδειξη QR</string>
     <string name="price_change_more">%1$s ακριβότερο από την προηγούμενη αγορά</string>
     <string name="price_change_less">%1$s φθηνότερο από την προηγούμενη αγορά</string>
     <string name="price_change_first">Πρώτη αγορά</string>

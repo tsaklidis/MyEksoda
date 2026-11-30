@@ -47,7 +47,7 @@ import io.eksoda.core.model.Option
 import io.eksoda.core.ui.component.MoneyText
 import io.eksoda.core.ui.text.appLocale
 import io.eksoda.core.ui.text.currencySymbol
-import io.eksoda.core.ui.text.formatAmount
+import io.eksoda.core.ui.text.formatQuantity
 import io.eksoda.core.ui.text.parseDecimalInput
 import io.eksoda.core.ui.text.parseMoneyInput
 import io.eksoda.feature.receipts.R
@@ -182,7 +182,8 @@ private fun LineRow(line: ManualLineDraft, currency: String, onRemove: () -> Uni
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = formatAmount(line.quantity, appLocale()) + " " + unitShort(line.unit),
+                // "2 τεμ.", "0,355 κιλά": a quantity, not money, so no forced cents.
+                text = formatQuantity(line.quantity, appLocale()) + " " + unitShort(line.unit),
                 style = MaterialTheme.typography.bodySmall,
                 color = EksodaTheme.colors.ink2,
             )

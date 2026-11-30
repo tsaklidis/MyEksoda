@@ -93,8 +93,16 @@ private fun monthAndShop(entry: PriceEntry): String {
     val locale = appLocale()
     val month = entry.issuedAt.format(dateFormatter("LLL", locale))
         .replaceFirstChar { it.titlecase(locale) }
-    return "$month · ${entry.merchant.name}"
+    return "$month · ${shopOf(entry)}"
 }
+
+/**
+ * Where a purchase was made: its shop; for a manual expense's line without one, its description,
+ * else that it came without a QR receipt.
+ */
+@Composable
+private fun shopOf(entry: PriceEntry): String =
+    entry.merchant.name.ifEmpty { stringResource(R.string.purchase_manual) }
 
 /**
  * The price card (docs/design/ui-redesign.md §5): the last price paid in periwinkle with where and
@@ -116,12 +124,13 @@ internal fun PriceCard(stats: PriceStats, priced: List<PriceEntry>) {
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (latest != null) {
+                    val day = latest.issuedAt.format(dateFormatter("d MMM", locale))
                     Text(
-                        text = stringResource(
-                            R.string.last_paid,
-                            latest.issuedAt.format(dateFormatter("d MMM", locale)),
-                            latest.merchant.name,
-                        ),
+                        text = if (latest.merchant.name.isEmpty()) {
+                            stringResource(R.string.last_paid_manual, day)
+                        } else {
+                            stringResource(R.string.last_paid, day, latest.merchant.name)
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.ink2,
                         maxLines = 1,
