@@ -304,7 +304,7 @@ interface AnalyticsDao {
     )
     suspend fun mixedPayments(start: String, end: String, currency: String): List<MixedPaymentRow>
 
-    // Expenses entered by hand (schema 9), counted next to the receipts: never as receipt lines,
+    // Expenses entered by hand (schema 10), counted next to the receipts: never as receipt lines,
     // at a merchant or for a product. core:data adds them to the receipts' figures.
 
     @Query(

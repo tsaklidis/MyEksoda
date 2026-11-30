@@ -40,7 +40,8 @@ import io.eksoda.core.database.entity.TombstoneEntity
  * missing migration fails to open.
  *
  * 8 (manual, [MIGRATION_7_8]): receipt.has_warnings, seeded in SQL; core:data works it out.
- * 9 (auto): the manual_expense table (expenses entered without a receipt).
+ * 9 (manual, [MIGRATION_8_9]): import_job.requested_at, seeded from updated_at.
+ * 10 (auto): the manual_expense table (expenses entered without a receipt).
  */
 @Database(
     entities = [
@@ -59,7 +60,7 @@ import io.eksoda.core.database.entity.TombstoneEntity
         SyncEventEntity::class,
         ManualExpenseEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         // 5: the budget table and household.annual_income_minor.
@@ -69,8 +70,8 @@ import io.eksoda.core.database.entity.TombstoneEntity
         // 7: receipt.source_url nullable (synced receipts have no link), tombstone.natural_key
         // and tombstone.replaced_by.
         AutoMigration(from = 6, to = 7),
-        // 9: the manual_expense table.
-        AutoMigration(from = 8, to = 9),
+        // 10: the manual_expense table.
+        AutoMigration(from = 9, to = 10),
     ],
 )
 abstract class EksodaDatabase : RoomDatabase() {

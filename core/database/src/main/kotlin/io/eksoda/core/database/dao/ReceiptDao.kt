@@ -72,7 +72,7 @@ data class ReceiptListRow(
     /** No link on this phone: the receipt came from another phone by household sync. */
     @ColumnInfo(name = "from_other_phone") val fromOtherPhone: Boolean,
     /**
-     * The row is an expense entered by hand ([ReceiptDao.MANUAL_LIST_SELECT], schema 9): its
+     * The row is an expense entered by hand ([ReceiptDao.MANUAL_LIST_SELECT], schema 10): its
      * description is in `merchant_name`, and the columns below are its own. Receipts have none.
      */
     val manual: Boolean = false,

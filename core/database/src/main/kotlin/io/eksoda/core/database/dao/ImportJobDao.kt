@@ -76,13 +76,13 @@ interface ImportJobDao {
 
     /**
      * `_requeue` for a resubmission: failed jobs and jobs whose receipt was deleted start again
-     * with the full schedule, with the newly submitted link.
+     * with the full schedule, with the newly submitted link, asked for now.
      */
     @Query(
         """UPDATE import_job SET status = 'pending', outcome = NULL, attempt_count = 0,
            next_attempt_at = :now, last_error_code = NULL, last_error_message = NULL,
            finished_at = NULL, submitted_url = :submittedUrl, url_fingerprint = :urlFingerprint,
-           updated_at = :now
+           requested_at = :now, updated_at = :now
            WHERE id = :id AND (status = 'failed' OR (status = 'completed' AND outcome = 'receipt_deleted'))""",
     )
     suspend fun requeueResubmitted(
@@ -92,14 +92,18 @@ interface ImportJobDao {
         now: Long,
     ): Int
 
-    /** `retry_import`: a failed job starts again with the full schedule. */
+    /**
+     * `retry_import`: a failed job starts again with the full schedule. [byUser]: the user asked
+     * (Retry), so the import is asked for now; the retry after an update keeps the old request.
+     */
     @Query(
         """UPDATE import_job SET status = 'pending', outcome = NULL, attempt_count = 0,
            next_attempt_at = :now, last_error_code = NULL, last_error_message = NULL,
-           finished_at = NULL, updated_at = :now
+           finished_at = NULL,
+           requested_at = CASE WHEN :byUser THEN :now ELSE requested_at END, updated_at = :now
            WHERE id = :id AND status = 'failed'""",
     )
-    suspend fun requeueFailed(id: String, now: Long): Int
+    suspend fun requeueFailed(id: String, now: Long, byUser: Boolean): Int
 
     /** `claim`: count the attempt of a pending job. */
     @Query(
@@ -108,6 +112,7 @@ interface ImportJobDao {
     )
     suspend fun countAttempt(id: String, now: Long): Int
 
+    /** A pending job is done: [receiptId] is null when the receipt was deleted since asked for. */
     @Query(
         """UPDATE import_job SET status = 'completed', outcome = :outcome, receipt_id = :receiptId,
            issuer_vat = :issuerVat, next_attempt_at = NULL, last_error_code = NULL,
@@ -117,7 +122,7 @@ interface ImportJobDao {
     suspend fun complete(
         id: String,
         outcome: String,
-        receiptId: String,
+        receiptId: String?,
         issuerVat: String,
         now: Long,
     ): Int

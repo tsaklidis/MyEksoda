@@ -7,7 +7,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * An expense entered by hand, for a purchase without a receipt (schema 9). Not a receipt: no
+ * An expense entered by hand, for a purchase without a receipt (schema 10). Not a receipt: no
  * merchant, provider, document or lines, so nothing here takes part in receipt identity,
  * duplicates, merchants or product prices. Synced and backed up like the receipts.
  */

@@ -10,7 +10,7 @@ import io.eksoda.core.data.repository.ManualExpenseRepositoryImpl
 import io.eksoda.core.database.EksodaDatabase
 import io.eksoda.core.database.dao.ManualExpenseDao
 
-/** Expenses entered by hand (schema 9): their DAO and repository. */
+/** Expenses entered by hand (schema 10): their DAO and repository. */
 @Module
 @InstallIn(SingletonComponent::class)
 object ManualExpenseDatabaseModule {

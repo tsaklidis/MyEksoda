@@ -7,6 +7,7 @@ import io.eksoda.core.database.CategorySeed
 import io.eksoda.core.database.dao.MerchantDao
 import io.eksoda.core.database.dao.MerchantRef
 import io.eksoda.core.database.dao.ReceiptDao
+import io.eksoda.core.database.dao.TombstoneDao
 import io.eksoda.core.database.entity.MerchantEntity
 import io.eksoda.core.database.entity.ReceiptEntity
 import io.eksoda.core.database.entity.ReceiptItemEntity
@@ -29,6 +30,7 @@ import io.eksoda.engine.persist.isCancelled
 import io.eksoda.engine.persist.paymentMethod
 import io.eksoda.engine.persist.sourceData
 import io.eksoda.engine.products.merchantCategorySlug
+import io.eksoda.engine.sync.SyncSchema
 import io.eksoda.engine.text.fingerprint
 import io.eksoda.engine.text.normalizeText
 import io.eksoda.engine.validation.ValidationIssue
@@ -57,8 +59,34 @@ class Persister @Inject constructor(
     private val merchants: MerchantDao,
     private val matcher: ProductMatcher,
     private val receipts: ReceiptDao,
+    private val tombstones: TombstoneDao,
     private val clock: Clock,
 ) {
+    /**
+     * Whether the user deleted this receipt after [requestedAt], when its import was asked for (on
+     * this phone, or on another one and synced): the deletion wins, and the import writes
+     * nothing. Asked for again after the deletion (a new scan, Retry), it is imported; a copy
+     * stored meanwhile is not deleted (the import finds it as a duplicate).
+     * Every unique key of the receipt is looked up, like sync's merge does: the deleted copy may
+     * have been stored with fewer of them.
+     */
+    suspend fun deletedSince(canonical: CanonicalReceipt, requestedAt: Long): Boolean {
+        val identity = canonical.identity
+        val keys = SyncSchema.naturalKeys(
+            SyncSchema.RECEIPT,
+            mapOf(
+                "mark" to identity.mark?.ifEmpty { null },
+                "issuer_country" to canonical.issuer.countryCode,
+                "issuer_vat" to canonical.issuer.vatNumber,
+                "uid" to identity.uid?.ifEmpty { null },
+                "source_key" to identity.sourceKey?.ifEmpty { null },
+            ),
+        )
+        if (keys.isEmpty() || findExisting(canonical) != null) return false
+        val deletedAt = tombstones.latestDeletion(SyncSchema.RECEIPT, keys) ?: return false
+        return deletedAt > requestedAt
+    }
+
     suspend fun persist(
         canonical: CanonicalReceipt,
         issues: List<ValidationIssue>,

@@ -40,13 +40,13 @@ public object SyncSchema {
      * The version of what is synced: the database schema in which a synced column last changed.
      * Phones sync when theirs are equal, so a schema change to local columns or tables only (8:
      * `receipt.has_warnings`) does not stop a phone syncing with one that has not updated yet.
-     * 9: the `manual_expense` table (a phone without it would drop the household's manual
+     * 10: the `manual_expense` table (a phone without it would drop the household's manual
      * expenses from what it merges, so the phones must both have it).
      * Raise it to the new database version whenever a synced table changes: a column, its key,
      * an index that makes rows unique, a foreign key (core:data `SyncShapeTest` fails until it
      * is), or its [TableSpec] here.
      */
-    public const val SHAPE: Int = 9
+    public const val SHAPE: Int = 10
 
     public const val ID: String = "id"
 
@@ -135,6 +135,14 @@ public object SyncSchema {
      */
     public fun naturalKey(table: String, row: Row): String? =
         byName[table]?.let { naturalKeys(it, row).firstOrNull() }
+
+    /**
+     * Every key a tombstone of [row] may hold as its [naturalKey]: a copy of the row stored with
+     * fewer keys (another phone's, or before a key was known) was deleted under one of these.
+     * Empty for a table that is not synced.
+     */
+    public fun naturalKeys(table: String, row: Row): List<String> =
+        byName[table]?.let { naturalKeys(it, row) }.orEmpty()
 
     /** Every unique key of [row] that does not depend on other rows' ids. */
     internal fun naturalKeys(spec: TableSpec, row: Row): List<String> {

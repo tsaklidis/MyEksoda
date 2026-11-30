@@ -57,6 +57,7 @@ class ImportService @Inject constructor(
                         appVersionAtFailure = null,
                         createdAt = now,
                         updatedAt = now,
+                        requestedAt = now,
                     )
                     jobs.insert(job)
                     ImportSubmission.Queued(job.id)
@@ -83,9 +84,14 @@ class ImportService @Inject constructor(
         return submission
     }
 
-    /** `retry_import`: a failed job starts again with the full schedule. False when it is not failed. */
+    /**
+     * `retry_import`: a failed job starts again with the full schedule, asked for now (a receipt
+     * deleted before is imported again). False when it is not failed.
+     */
     suspend fun retry(jobId: String): Boolean {
-        val requeued = coordinator.write { jobs.requeueFailed(jobId, clock.millis()) == 1 }
+        val requeued = coordinator.write {
+            jobs.requeueFailed(jobId, clock.millis(), byUser = true) == 1
+        }
         if (requeued) scheduler.enqueue(jobId, userInitiated = true)
         return requeued
     }

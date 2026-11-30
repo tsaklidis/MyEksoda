@@ -17,7 +17,7 @@ data class ManualExpenseRow(
     @ColumnInfo(name = "category_is_system") val categoryIsSystem: Boolean?,
 )
 
-/** Expenses entered by hand (schema 9). Their analytics are in [AnalyticsDao]. */
+/** Expenses entered by hand (schema 10). Their analytics are in [AnalyticsDao]. */
 @Dao
 interface ManualExpenseDao {
     @Insert

@@ -42,17 +42,15 @@ class ImportStartup @Inject constructor(
     /**
      * On the first start of a new versionCode, jobs that failed with a format change, an
      * inconsistent page or an internal error go back to pending once: the new version may have
-     * the parser fix. `app_version_at_failure` prevents loops.
+     * the parser fix. `app_version_at_failure` prevents loops. The user did not ask again, so a
+     * receipt deleted since the original request is not brought back.
      */
     private suspend fun retryAfterUpdate() {
         val lastVersion = preferences.data.first()[LAST_VERSION_KEY]
         if (lastVersion != null && lastVersion >= appVersion.code) return
         val candidates = jobs.failedBeforeVersion(AFTER_UPDATE_CODES, appVersion.code)
         val requeued = coordinator.write {
-            candidates.filter {
-                jobs.requeueFailed(it.id, clock.millis()) ==
-                    1
-            }
+            candidates.filter { jobs.requeueFailed(it.id, clock.millis(), byUser = false) == 1 }
         }
         requeued.forEach { scheduler.enqueue(it.id) }
         preferences.edit { it[LAST_VERSION_KEY] = appVersion.code }
