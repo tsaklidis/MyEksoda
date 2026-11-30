@@ -455,6 +455,10 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   `ImportConsistencyTest` is the import's all-or-nothing contract: a write refused by an SQL
   trigger (`RAISE(ABORT)`), a run cut short in the fetch (`FixtureFetcher.hold`), runs and
   links racing for one receipt, and deletions racing an import.
+  `MadeReceipts` (core:data tests, `repository/`) stores receipts made for a test through the
+  real Persister: copies of a parsed fixture at a chosen instant, total, kind, merchant, branch
+  and lines; `ReceiptListBoundariesTest` and `AnalyticsBoundariesTest` use it for days around
+  midnight and the DST changes, month and year edges, refunds, ties in paging and search.
   `FakeAndroidKeyStore` stands in for the Android Keystore (KeyManager, KeystoreSyncDevice);
   `SyncDiscovery` runs on Robolectric's NSD and connectivity shadows; `SyncRuntimeTest`
   syncs two phones over loopback through a fake `PeerDiscovery` (`SyncTestPhone` is the
