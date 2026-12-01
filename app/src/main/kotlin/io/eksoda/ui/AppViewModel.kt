@@ -6,6 +6,7 @@ import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.eksoda.core.data.di.IoDispatcher
 import io.eksoda.core.data.repository.HouseholdRepository
+import io.eksoda.feature.scan.share.SharedReceipt
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,10 +32,10 @@ enum class AppState {
     UNAVAILABLE,
 }
 
-/** Something the app was opened with: a shared link or a notification. */
+/** Something the app was opened with: a share or a notification. */
 sealed interface AppLaunch {
-    /** Shared text that may hold a receipt link. Kept in memory only. */
-    data class Share(val text: String) : AppLaunch
+    /** Shared text that may hold a receipt link, or a picture or PDF. Kept in memory only. */
+    data class Share(val shared: SharedReceipt) : AppLaunch
 
     data class OpenReceipt(val receiptId: String) : AppLaunch
 }
