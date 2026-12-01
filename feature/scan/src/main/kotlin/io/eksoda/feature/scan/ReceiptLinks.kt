@@ -15,6 +15,14 @@ internal object ReceiptLinks {
         return trimmed.startsWith("https://", ignoreCase = true) && trimmed.none(Char::isWhitespace)
     }
 
+    /**
+     * The receipt's code among all the codes in a picture or a page: the first https link,
+     * trimmed, so a shop's loyalty or app code printed before it is passed over. With no link,
+     * the first code (it is then not a receipt), or null with no code at all.
+     */
+    fun receiptCode(texts: List<String>): String? =
+        texts.firstOrNull(::isHttpsLink)?.trim() ?: texts.firstOrNull()
+
     /** The first link in shared or pasted text ("Look at this https://…"). */
     fun extract(text: String): String? = LINK.find(text)?.value?.trimEnd('.', ',', ')', '"', '\'')
 

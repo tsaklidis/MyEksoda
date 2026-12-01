@@ -76,7 +76,16 @@ a drawable and its arm in `core:ui` `MerchantLogos.kt` (the `when` will not comp
 ```
 Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link already sent this
  session, a photo or paste always sends it, a link whose submit failed unexpectedly is forgotten
- so any of the three retries it; photos are read through PhotoQrReader, zxing-cpp's QrImageDecoder)
+ so any of the three retries it; photos are read through PhotoQrReader, zxing-cpp's QrImageDecoder.
+ A share (MainActivity → SharedReceipt.fromShare → AppLaunch.Share → ShareImportDialog/
+ ShareImportViewModel) is text with a link, a picture or PDF from another app's content provider
+ (SharedReceipt.file: never file:// or Eksoda's own providers, even as `0@io.eksoda…`; the
+ provider's type before the sender's), or Unreadable (answered "no receipt link"). Files are read
+ by SharedFileDecoder: pictures by QrImageDecoder, PDFs by PdfQrDecoder (PdfRenderer on white,
+ the first two pages and the last; a PDF handed out as a pipe is never saved to read it), and
+ the other reader when the type's finds nothing. Both read with BitmapQrReader and pick the
+ receipt's code among several (ReceiptLinks.receiptCode: the https link over a loyalty code).
+ Bitmap sizes: QrBitmaps, a photo's side within 2048, a long picture's pixels within 8 MP.)
  → ReceiptRepository.importReceipt(url)               core:data/repository/ReceiptRepositoryImpl
  → ImportService.submit(rawUrl)                       core:data/imports/ImportService
      engine.resolve(url)  (Rejected(code) on InvalidUrl/Unsupported*: nothing stored)

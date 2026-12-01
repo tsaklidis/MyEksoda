@@ -190,7 +190,7 @@ private fun MainNavHost(launch: AppLaunch?, onLaunchHandled: () -> Unit) {
     }
     if (launch is AppLaunch.Share) {
         ShareImportDialog(
-            sharedText = launch.text,
+            shared = launch.shared,
             onDismiss = onLaunchHandled,
             onViewReceipt = { receiptId ->
                 onLaunchHandled()

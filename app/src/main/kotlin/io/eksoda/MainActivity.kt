@@ -3,17 +3,20 @@ package io.eksoda
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dagger.hilt.android.AndroidEntryPoint
 import io.eksoda.core.data.imports.ImportNotifier
 import io.eksoda.core.designsystem.theme.EksodaTheme
 import io.eksoda.core.ui.text.AppLanguage
+import io.eksoda.feature.scan.share.SharedReceipt
 import io.eksoda.ui.AppLaunch
 import io.eksoda.ui.AppState
 import io.eksoda.ui.AppViewModel
@@ -53,18 +56,31 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * A shared link or a tapped import notification. The shared text is taken out of the intent
-     * once read, so the link does not stay in the activity's intent.
+     * A shared link, a shared picture or PDF of a receipt, or a tapped import notification. What
+     * was shared is taken out of the intent once read, so it does not stay in the activity's
+     * intent. A shared file is read while this activity holds the sender's read grant.
      */
     private fun handle(intent: Intent) {
-        val launch = when {
-            intent.action == Intent.ACTION_SEND && intent.type == "text/plain" ->
-                intent.getStringExtra(Intent.EXTRA_TEXT)?.let { AppLaunch.Share(it) }
+        val launch = when (intent.action) {
+            Intent.ACTION_SEND -> AppLaunch.Share(
+                SharedReceipt.fromShare(
+                    type = intent.type,
+                    text = intent.getStringExtra(Intent.EXTRA_TEXT),
+                    stream = IntentCompat.getParcelableExtra(
+                        intent,
+                        Intent.EXTRA_STREAM,
+                        Uri::class.java,
+                    ),
+                    ownPackage = packageName,
+                    providerType = { runCatching { contentResolver.getType(it) }.getOrNull() },
+                ),
+            )
 
             else -> intent.getStringExtra(ImportNotifier.EXTRA_RECEIPT_ID)
                 ?.let { AppLaunch.OpenReceipt(it) }
         }
         intent.removeExtra(Intent.EXTRA_TEXT)
+        intent.removeExtra(Intent.EXTRA_STREAM)
         intent.removeExtra(ImportNotifier.EXTRA_RECEIPT_ID)
         launch?.let(appViewModel::onLaunch)
     }
