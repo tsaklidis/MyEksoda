@@ -83,6 +83,15 @@ class SharedReceiptTest {
             .isEqualTo(SharedReceipt.Text("look https://r.example.gr/v/1"))
         assertThat(share("application/pdf", stream = shared))
             .isEqualTo(SharedReceipt.File(shared, "application/pdf"))
+        assertThat(
+            SharedReceipt.fromShare(
+                type = "text/plain",
+                text = null,
+                stream = shared,
+                ownPackage = OWN_PACKAGE,
+                providerType = { "image/png" },
+            ),
+        ).isEqualTo(SharedReceipt.File(shared, "image/png"))
         assertThat(share("text/plain")).isEqualTo(SharedReceipt.Unreadable)
         assertThat(share("application/pdf")).isEqualTo(SharedReceipt.Unreadable)
         assertThat(share("image/png", stream = Uri.parse("file:///sdcard/r.png")))

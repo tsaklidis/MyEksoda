@@ -34,10 +34,11 @@ sealed interface SharedReceipt {
             stream: Uri?,
             ownPackage: String,
             providerType: (Uri) -> String?,
-        ): SharedReceipt = if (type == TEXT) {
-            text?.let(::Text) ?: Unreadable
-        } else {
-            file(stream, type, ownPackage, providerType) ?: Unreadable
+        ): SharedReceipt {
+            val sharedFile = file(stream, type, ownPackage, providerType)
+            if (sharedFile != null) return sharedFile
+            if (type == TEXT && text != null) return Text(text)
+            return Unreadable
         }
 
         /**

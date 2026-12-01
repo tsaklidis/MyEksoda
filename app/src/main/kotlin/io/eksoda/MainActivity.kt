@@ -62,15 +62,11 @@ class MainActivity : ComponentActivity() {
      */
     private fun handle(intent: Intent) {
         val launch = when (intent.action) {
-            Intent.ACTION_SEND -> AppLaunch.Share(
+            Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> AppLaunch.Share(
                 SharedReceipt.fromShare(
                     type = intent.type,
                     text = intent.getStringExtra(Intent.EXTRA_TEXT),
-                    stream = IntentCompat.getParcelableExtra(
-                        intent,
-                        Intent.EXTRA_STREAM,
-                        Uri::class.java,
-                    ),
+                    stream = streamUri(intent),
                     ownPackage = packageName,
                     providerType = { runCatching { contentResolver.getType(it) }.getOrNull() },
                 ),
@@ -84,4 +80,19 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(ImportNotifier.EXTRA_RECEIPT_ID)
         launch?.let(appViewModel::onLaunch)
     }
+
+    private fun streamUri(intent: Intent): Uri? =
+        if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            IntentCompat.getParcelableArrayListExtra(
+                intent,
+                Intent.EXTRA_STREAM,
+                Uri::class.java,
+            )?.firstOrNull()
+        } else {
+            IntentCompat.getParcelableExtra(
+                intent,
+                Intent.EXTRA_STREAM,
+                Uri::class.java,
+            )
+        }
 }
