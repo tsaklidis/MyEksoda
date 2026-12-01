@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
                 SharedReceipt.fromShare(
                     type = intent.type,
                     text = intent.getStringExtra(Intent.EXTRA_TEXT),
-                    stream = streamUri(intent),
+                    streams = streamUris(intent),
                     ownPackage = packageName,
                     providerType = { runCatching { contentResolver.getType(it) }.getOrNull() },
                 ),
@@ -81,18 +81,20 @@ class MainActivity : ComponentActivity() {
         launch?.let(appViewModel::onLaunch)
     }
 
-    private fun streamUri(intent: Intent): Uri? =
+    private fun streamUris(intent: Intent): List<Uri> =
         if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
             IntentCompat.getParcelableArrayListExtra(
                 intent,
                 Intent.EXTRA_STREAM,
                 Uri::class.java,
-            )?.firstOrNull()
+            ).orEmpty()
         } else {
-            IntentCompat.getParcelableExtra(
-                intent,
-                Intent.EXTRA_STREAM,
-                Uri::class.java,
+            listOfNotNull(
+                IntentCompat.getParcelableExtra(
+                    intent,
+                    Intent.EXTRA_STREAM,
+                    Uri::class.java,
+                ),
             )
         }
 }

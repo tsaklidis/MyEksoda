@@ -66,17 +66,19 @@ class ShareImportViewModel @Inject constructor(
                 ?.let { ShareImportUiState.Confirm(it) }
                 ?: ShareImportUiState.NoLink
 
-            is SharedReceipt.File -> read(shared)
+            is SharedReceipt.File -> read(listOf(shared))
+
+            is SharedReceipt.Files -> read(shared.files)
 
             SharedReceipt.Unreadable -> _state.value = ShareImportUiState.NoLink
         }
     }
 
-    private fun read(file: SharedReceipt.File) {
+    private fun read(filesList: List<SharedReceipt.File>) {
         _state.value = ShareImportUiState.Reading
         reading = viewModelScope.launch {
             val text = try {
-                files.decode(file)?.trim()
+                decodeFirstCode(filesList)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -88,6 +90,16 @@ class ShareImportViewModel @Inject constructor(
                 else -> ShareImportUiState.Done(ImportFeedback.NotAReceipt)
             }
         }
+    }
+
+    private suspend fun decodeFirstCode(filesList: List<SharedReceipt.File>): String? {
+        var firstNonLink: String? = null
+        for (file in filesList) {
+            val text = files.decode(file)?.trim() ?: continue
+            if (ReceiptLinks.isHttpsLink(text)) return text
+            if (firstNonLink == null) firstNonLink = text
+        }
+        return firstNonLink
     }
 
     fun import() {
