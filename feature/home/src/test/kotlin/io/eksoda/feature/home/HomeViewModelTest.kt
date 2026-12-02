@@ -15,15 +15,19 @@ import io.eksoda.core.testing.testCategorySpending
 import io.eksoda.core.testing.testMonthBudgets
 import io.eksoda.core.testing.testReceipt
 import io.eksoda.core.testing.testSummary
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
     @get:Rule
-    val main = MainDispatcherRule()
+    val main = MainDispatcherRule(StandardTestDispatcher())
 
     private val analytics = FakeAnalyticsRepository(today = LocalDate.parse("2026-11-20"))
     private val goals = FakeGoalsRepository()
@@ -34,6 +38,29 @@ class HomeViewModelTest {
     private fun everythingLoads() {
         analytics.summary = Result.success(testSummary(spent = "42.00", needsReview = 3))
         analytics.categories = Result.success(testCategorySpending())
+        analytics.pace = Result.success(
+            io.eksoda.core.model.MonthPace(
+                currency = "EUR",
+                month = java.time.YearMonth.parse("2026-11"),
+                today = LocalDate.parse("2026-11-20"),
+                current = emptyList(),
+                previous = emptyList(),
+                previousBySameDay = java.math.BigDecimal.ZERO,
+            ),
+        )
+    }
+
+    @Test
+    fun `home transitions from loading to content when figures load`() = runTest {
+        everythingLoads()
+        val viewModel = viewModel()
+        keepCollecting(viewModel.uiState)
+        assertThat(viewModel.uiState.value.loading).isTrue()
+
+        advanceUntilIdle()
+        val state = viewModel.uiState.value
+        assertThat(state.loading).isFalse()
+        assertThat(state.summary?.current?.spending?.toPlainString()).isEqualTo("42.00")
     }
 
     @Test
@@ -44,6 +71,8 @@ class HomeViewModelTest {
         receipts.receipts.value = (1..5).map { testReceipt("r$it") }
         val viewModel = viewModel()
         keepCollecting(viewModel.uiState)
+        advanceUntilIdle()
+
         val state = viewModel.uiState.value
         assertThat(state.loading).isFalse()
         assertThat(state.today).isEqualTo(LocalDate.parse("2026-11-20"))
@@ -60,10 +89,27 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `empty state updates when first receipt is added`() = runTest {
+        everythingLoads()
+        receipts.receipts.value = emptyList()
+        val viewModel = viewModel()
+        keepCollecting(viewModel.uiState)
+        advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.recent).isEqualTo(emptyList())
+
+        receipts.receipts.value = listOf(testReceipt("r1"))
+        advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.recent.map { it.id }).containsExactly("r1")
+    }
+
+    @Test
     fun `the budgets reuse the month's category spending instead of querying it again`() = runTest {
         everythingLoads()
         val viewModel = viewModel()
         keepCollecting(viewModel.uiState)
+        advanceUntilIdle()
         assertThat(goals.spendingPassed).containsExactly(testCategorySpending())
     }
 
@@ -73,6 +119,7 @@ class HomeViewModelTest {
         // The category spending, the pace and the budgets fail.
         val viewModel = viewModel()
         keepCollecting(viewModel.uiState)
+        advanceUntilIdle()
         val state = viewModel.uiState.value
         assertThat(state.failed).isTrue()
         assertThat(state.summary).isEqualTo(testSummary())
@@ -85,17 +132,40 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `repository error sets failed state, and retry recovers content`() = runTest {
+        analytics.summary = Result.failure(IllegalStateException("repository error"))
+        val viewModel = viewModel()
+        keepCollecting(viewModel.uiState)
+        advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.failed).isTrue()
+
+        everythingLoads()
+        viewModel.retry()
+        advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.failed).isFalse()
+        assertThat(
+            viewModel.uiState.value.summary?.current?.spending?.toPlainString(),
+        ).isEqualTo("42.00")
+    }
+
+    @Test
     fun `a change to the data or a retry loads the figures again`() = runTest {
         val viewModel = viewModel()
         keepCollecting(viewModel.uiState)
+        advanceUntilIdle()
         assertThat(viewModel.uiState.value.failed).isTrue()
+
         everythingLoads()
         analytics.change()
+        advanceUntilIdle()
         assertThat(
             viewModel.uiState.value.summary,
         ).isEqualTo(testSummary(spent = "42.00", needsReview = 3))
         val loads = analytics.loads
         viewModel.retry()
+        advanceUntilIdle()
         assertThat(analytics.loads).isEqualTo(loads + 1)
     }
 
