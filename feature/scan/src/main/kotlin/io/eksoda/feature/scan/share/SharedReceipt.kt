@@ -14,6 +14,9 @@ sealed interface SharedReceipt {
      */
     data class File(val uri: Uri, val mimeType: String) : SharedReceipt
 
+    /** Pictures or PDFs shared with Eksoda, read in order for their QR code. */
+    data class Files(val files: List<File>) : SharedReceipt
+
     /**
      * A share Eksoda does not read: no text, no file, or a file it does not take. The user is
      * told it holds no receipt link, rather than the app opening with no answer.
@@ -25,20 +28,44 @@ sealed interface SharedReceipt {
         const val TEXT = "text/plain"
 
         /**
-         * What a share (`ACTION_SEND`) holds: [text] when its [type] is text, else the file in
-         * [stream] ([file]), else [Unreadable].
+         * What a share (`ACTION_SEND` or `ACTION_SEND_MULTIPLE`) holds: [text] when its [type] is
+         * text, else the files in [streams] ([files]), else [Unreadable].
          */
+        fun fromShare(
+            type: String?,
+            text: String?,
+            streams: List<Uri>,
+            ownPackage: String,
+            providerType: (Uri) -> String?,
+        ): SharedReceipt {
+            val validFiles = files(streams, type, ownPackage, providerType)
+            if (validFiles.isNotEmpty()) return Files(validFiles)
+            if (type == TEXT && text != null) return Text(text)
+            return Unreadable
+        }
+
+        /** Convenience overload for a single stream share. */
         fun fromShare(
             type: String?,
             text: String?,
             stream: Uri?,
             ownPackage: String,
             providerType: (Uri) -> String?,
-        ): SharedReceipt = if (type == TEXT) {
-            text?.let(::Text) ?: Unreadable
-        } else {
-            file(stream, type, ownPackage, providerType) ?: Unreadable
-        }
+        ): SharedReceipt = fromShare(
+            type = type,
+            text = text,
+            streams = listOfNotNull(stream),
+            ownPackage = ownPackage,
+            providerType = providerType,
+        )
+
+        /** Shared pictures or PDFs from another app's content provider. */
+        fun files(
+            uris: List<Uri>,
+            type: String?,
+            ownPackage: String,
+            providerType: (Uri) -> String?,
+        ): List<File> = uris.mapNotNull { file(it, type, ownPackage, providerType) }
 
         /**
          * A shared picture or PDF, or null for anything else. Only another app's file through its

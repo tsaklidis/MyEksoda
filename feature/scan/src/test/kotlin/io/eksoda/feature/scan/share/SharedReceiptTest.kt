@@ -82,12 +82,43 @@ class SharedReceiptTest {
         assertThat(share("text/plain", text = "look https://r.example.gr/v/1"))
             .isEqualTo(SharedReceipt.Text("look https://r.example.gr/v/1"))
         assertThat(share("application/pdf", stream = shared))
-            .isEqualTo(SharedReceipt.File(shared, "application/pdf"))
+            .isEqualTo(SharedReceipt.Files(listOf(SharedReceipt.File(shared, "application/pdf"))))
+        assertThat(
+            SharedReceipt.fromShare(
+                type = "text/plain",
+                text = null,
+                stream = shared,
+                ownPackage = OWN_PACKAGE,
+                providerType = { "image/png" },
+            ),
+        ).isEqualTo(SharedReceipt.Files(listOf(SharedReceipt.File(shared, "image/png"))))
         assertThat(share("text/plain")).isEqualTo(SharedReceipt.Unreadable)
         assertThat(share("application/pdf")).isEqualTo(SharedReceipt.Unreadable)
         assertThat(share("image/png", stream = Uri.parse("file:///sdcard/r.png")))
             .isEqualTo(SharedReceipt.Unreadable)
         assertThat(share(null, stream = shared)).isEqualTo(SharedReceipt.Unreadable)
+    }
+
+    @Test
+    fun `multiple streams are filtered for readable files in order`() {
+        val uri1 = Uri.parse("content://shop.app.files/1.png")
+        val uri2 = Uri.parse("content://shop.app.files/2.pdf")
+        val invalid = Uri.parse("file:///sdcard/3.pdf")
+        val result = SharedReceipt.fromShare(
+            type = "image/*",
+            text = null,
+            streams = listOf(invalid, uri1, uri2),
+            ownPackage = OWN_PACKAGE,
+            providerType = { if (it == uri2) "application/pdf" else "image/png" },
+        )
+        assertThat(result).isEqualTo(
+            SharedReceipt.Files(
+                listOf(
+                    SharedReceipt.File(uri1, "image/png"),
+                    SharedReceipt.File(uri2, "application/pdf"),
+                ),
+            ),
+        )
     }
 
     @Test

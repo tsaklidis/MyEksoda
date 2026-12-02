@@ -50,6 +50,17 @@ class ShareImportFileTest {
     }
 
     @Test
+    fun `multiple files are decoded in order until an https link is found`() = runTest {
+        viewModel.reset()
+        val noCode = file(Result.success(null))
+        val loyalty = file(Result.success("LIDLPLUS:1234"))
+        val receipt = file(Result.success(LINK))
+        viewModel.open(SharedReceipt.Files(listOf(noCode, loyalty, receipt)))
+        assertThat(state).isEqualTo(ShareImportUiState.Confirm(LINK))
+        assertThat(read).containsExactly(noCode, loyalty, receipt)
+    }
+
+    @Test
     fun `a code with space around it is confirmed and saved trimmed`() = runTest {
         viewModel.open(file(Result.success(" $LINK\n")))
         assertThat(state).isEqualTo(ShareImportUiState.Confirm(LINK))
