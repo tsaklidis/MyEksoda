@@ -56,6 +56,7 @@ class ImportListViewModelTest {
             "done" to ImportStatus.COMPLETED,
         )
 
+        // PENDING -> COMPLETED
         receipts.jobs.value = listOf(
             job("pending", ImportStatus.COMPLETED),
             job("failed", ImportStatus.FAILED),
@@ -68,6 +69,25 @@ class ImportListViewModelTest {
             "failed" to ImportStatus.FAILED,
             "done" to ImportStatus.COMPLETED,
         )
+
+        // PENDING -> FAILED
+        receipts.jobs.value = listOf(
+            job("pending", ImportStatus.FAILED),
+            job("failed", ImportStatus.FAILED),
+            job("done", ImportStatus.COMPLETED),
+        )
+        advanceUntilIdle()
+
+        assertThat(viewModel.items.asSnapshot().map { it.id to it.status }).containsExactly(
+            "pending" to ImportStatus.FAILED,
+            "failed" to ImportStatus.FAILED,
+            "done" to ImportStatus.COMPLETED,
+        )
+
+        // Appears under FAILED filter
+        viewModel.onEvent(ImportListEvent.FilterChanged(ImportFilter.FAILED))
+        advanceUntilIdle()
+        assertThat(viewModel.items.asSnapshot().map { it.id }).containsExactly("pending", "failed")
     }
 
     @Test
