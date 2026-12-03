@@ -3,6 +3,24 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.17 - Three more receipt providers
+
+Receipts from RapidSign, iView and Primer now import. Install it over 0.3.16 as usual: your
+data stays.
+
+### New
+
+- **RapidSign receipts** (`invoices.rapidsign.gr`, a mini market's till receipt, for one): the
+  receipt's lines, VAT rates, total and payment are read from the printout RapidSign shows.
+- **iView receipts** (`www.iview.gr`, from shops that invoice with Oxygen, such as Olympian
+  Gods): lines, VAT breakdown, totals and payment. iView shows no time of day, so the receipt
+  is on its date only.
+- **Primer receipts** (`primer.gr`, Pharmaverse, for one): Primer's page is only a viewer, so
+  Eksoda asks Primer's own server for the receipt, sending the receipt's code from the QR
+  code and nothing else.
+- Receipts from these providers that Eksoda refused before ("not supported") were not saved:
+  scan their QR codes again to import them.
+
 ## 0.3.16 - Receipts shared as a PDF or a picture
 
 Share a receipt's PDF or picture to Eksoda, and failed imports that tell you what to do next.

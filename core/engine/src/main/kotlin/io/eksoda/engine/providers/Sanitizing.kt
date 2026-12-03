@@ -2,6 +2,8 @@ package io.eksoda.engine.providers
 
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import org.jsoup.nodes.TextNode
+import org.jsoup.select.NodeTraversor
 
 // Shared machinery for turning saved receipt pages into personal-data-free pages for bug
 // reports.
@@ -113,9 +115,19 @@ internal fun Secrets.redactMydataQr() {
     replacePattern(MYDATA_QR_TOKEN, { MYDATA_QR_TOKEN_REDACTED }, "mydata_qr_token")
 }
 
-/** Removes scripts, styles, external links and hidden form values. */
-public fun stripActiveContent(document: Document) {
-    document.select("script, style, noscript, link").remove()
+/** The text nodes under [root], in document order (a sanitizer that fakes part of a node). */
+internal fun textNodes(root: Element): List<TextNode> {
+    val nodes = mutableListOf<TextNode>()
+    NodeTraversor.traverse({ node, _ -> if (node is TextNode) nodes += node }, root)
+    return nodes
+}
+
+/**
+ * Removes scripts, styles, external links and hidden form values, except the elements [keep]
+ * accepts (a script that only holds data the parser reads, such as a QR code's text).
+ */
+public fun stripActiveContent(document: Document, keep: (Element) -> Boolean = { false }) {
+    document.select("script, style, noscript, link").filterNot(keep).forEach { it.remove() }
     document.select("input[type=\"hidden\"]").attr("value", "")
 }
 

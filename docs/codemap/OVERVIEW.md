@@ -11,7 +11,8 @@ line range. Keep this file current when a change adds a module, a pipeline step 
 
 Your receipts never leave the phone: no account, no analytics, no crash reporting.
 The only network traffic is HTTPS GETs to the receipt providers (Impact, s1ecos, Entersoft,
-AADE, Epsilon Digital, Parochos), and, only when the user turns household sync on, encrypted sessions with
+AADE, Epsilon Digital, Parochos, RapidSign, iView; and Primer, asked with a JSON POST of the
+receipt's UID to its API host), and, only when the user turns household sync on, encrypted sessions with
 the household's phones on the local network (private addresses, never the internet).
 Data is in a SQLCipher database; Android cloud backup is off (`allowBackup=false`,
 `dataExtractionRules`); the user's own encrypted export is the only backup.
@@ -141,10 +142,11 @@ right after its identity checks and before reading amounts, which a delivery not
 (Impact, Epsilon/Parochos, Entersoft, AADE FHM); `parseWithLayouts` calls it again on the
 parsed receipt, so a layout that forgets cannot store one.
 
-Providers: `engine/providers/{impact,s1ecos,entersoft,aadefhm,epsilon,parochos}/` each with
+Providers: `engine/providers/{impact,s1ecos,entersoft,aadefhm,epsilon,parochos,rapidsign,iview,primer}/` each with
 `Urls.kt` (recognize), `Parser.kt` (layouts → `CanonicalReceipt`), `Sanitize.kt`; Impact also
 `Labels.kt`, `Views.kt`. Shared: `Base.kt` (`Provider`, `Layout`, `UrlIdentity`,
-`maskUrl`), `Registry.kt` (`REGISTRY`), `Html.kt` (`textOf`, Jsoup), `Sanitizing.kt`.
+`maskUrl`), `Registry.kt` (`REGISTRY`), `Html.kt` (`textOf`, `linesOf`: text split at `<br>`,
+Jsoup), `Sanitizing.kt`.
 The registry finds a provider by exact host (`Provider.hosts`), then by `Provider.hostPattern`
 (only Epsilon has one). One host, one provider: a listed host matching another provider's
 pattern fails at startup, and a host two patterns match is refused. A provider with a pattern
@@ -209,6 +211,44 @@ parser (`entersoft/Parser.kt` `unitPriceBasis`) takes the issuer's basis when it
 (`validation/Validation.kt` `inferPriceBasis`), with VAT on a tie. R5 checks a price before VAT
 with the line's VAT rate added. A merchant found printing prices before VAT is added to
 `NET_PRICED_ISSUERS`.
+RapidSign (`invoices.rapidsign.gr`, MAT Advanced Technology): the QR link is
+`/invoices/preview/qr/<issuer VAT>/<document UUID>`, printed in capitals (`rapidsign/Urls.kt`);
+the UUID is the access token, not the UID. The page shows the till's printout as text
+(`div#RAWReceipt`, 32 columns, one `<br>` per line), read line by line (`linesOf`): issuer, document type (the line before the date), items with their amount and VAT
+rate (a quantity other than one on a second line), total (must equal the items' amounts, else
+`inconsistent_source`), payments, total quantity (must equal the items'), MARK and UID. No net, VAT amounts or VAT breakdown are printed. The page's QR script
+holds its own link, which must name the same issuer and UUID; the sanitizer keeps that script
+(`stripActiveContent`'s `keep`) with the UUID zeroed. A UUID RapidSign does not hold answers
+"synchronization pending" (`receipt_not_found`, retried).
+iView (`www.iview.gr`, Oxygen Pelatologio; the bare `iview.gr` redirects to it): the link is
+`/<20-digit document code>`, the access token, not the UID (`iview/Urls.kt`). The page has a
+summary card (`#company_afm`, `#uid_code`, `#mark_code`, two `p#price_value`) and the printable
+document (`#printable_html_pdf`), which is read (`iview/Parser.kt`): the provider block (MARK,
+UID), the header cell of labeled lines (type, series, number, date, payment method), the issuer's
+cell, the lines table by its column labels (unit price and values before VAT: `PriceBasis.NET`),
+the totals and the VAT breakdown. The card must agree on issuer, UID, MARK, total and amount
+payable (`crossChecked`). Amounts have a decimal point; the date has no time of day
+(`DATE_ONLY`). The printed link must carry the link's code. The buyer's cell, the delivery
+details (`#transfer_data`), the remarks and the customer balance are never read; the sanitizer
+fakes them, the code everywhere it appears, the QR image and the CSRF token. An unknown code
+answers "Δεν βρέθηκε παραστατικό" (`receipt_not_found`).
+Primer (`primer.gr/mydatasearch/<40-hex>`, or the viewer `mydata.primer.gr/<40-hex>` it
+redirects to): the 40-hex id is the myDATA UID and all the viewer needs, so the UID is the
+credential (fixtures zero it). The viewer is a script; the receipt is read from its API instead
+(`primer/Sanitize.kt` `fetchDocument`: `postJson` of `{"identifier": "<UID>"}` to
+`mydata-backend.primer.gr/api/public/mydatasearch`, that host only). The answer is JSON
+(`primer/Parser.kt` `parseJson`, no layouts): `data`, Primer's view in myDATA's names and codes
+(issuer, header with date and time, lines with net and VAT, payments, totals; a line's total is
+myDATA's gross composition, as for Epsilon), and `originalJson`, the document as submitted,
+which must have the same UID, MARK, number and total (`crossChecked`; read without it when
+absent). Amounts are JSON numbers read from their text. A UID Primer does not hold answers
+status "400", "δεν βρέθηκε" (`receipt_not_found`; an HTTP 400 answer is read, not refused:
+`postJson`'s `acceptStatuses`). The sanitizer works by JSON path
+(`sanitizeJson`; a path to an object fakes every value under it): the UID and authentication
+code zeroed, the buyer (`counterpart`, in the view and the submitted document), notes, device, user and
+the issuer's representative and contacts faked (a sole trader's, which are the business's own
+name and VAT, stay). Its fixtures are `.json` (`FixturesTest`, `DriftTest`: each value blanked
+or garbled, each key and item removed; core:data `FixtureFetcher.serveJson`).
 Fixtures: `testdata/fixtures/<provider>/` (sample page + expected JSON), edited with the parser.
 `EpsilonTest` compares its fixture with the golden JSON and, on a difference, writes the
 actual output to `core/engine/build/golden/` for review.
@@ -216,8 +256,10 @@ actual output to `core/engine/build/golden/` for review.
 Fetcher: `engine/fetch/SafeFetcher.kt`, the only OkHttp client in the app: https/443 to
 allowlisted hosts, a `Dns` that rejects non-public addresses (`PublicAddress.kt`), no
 redirects/cookies/cache/proxy, timeouts 5/15/30 s, 2 MiB after decompression, `text/html`
-only (a provider may ask for other types: `XML_TYPES`), one request per host at least 1 s
-apart.
+only (a provider may ask for other types: `XML_TYPES`, `JSON_TYPES`), one request per host at
+least 1 s apart. A GET, or `postJson` (a JSON body, same rules) for a source whose page a
+script draws from a JSON API (Primer); `Fetcher.postJson`'s default refuses, so only fetchers
+that serve such a source implement it.
 
 Text helpers (stored keys depend on their exact behavior; reuse them, don't reinvent):
 `text/PyStrings.kt` (`pySplit`, `pyStrip`, `pyIsDigit`, `pyRegex` = Unicode-aware regex),

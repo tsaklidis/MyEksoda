@@ -36,6 +36,28 @@ public fun textOf(element: Element?): String {
     return collapseWhitespace(parts.joinToString(" "))
 }
 
+/** Pages pad columns with it; [collapseWhitespace] (so [linesOf]) reads it as a space. */
+internal val NO_BREAK_SPACE: Char = Char(0xA0)
+
+/**
+ * The text of [element] split at its `<br>` elements, each line's whitespace collapsed
+ * ([NO_BREAK_SPACE] included), blank lines left out: a printout drawn as text (RapidSign) or a
+ * cell of labeled lines (iView).
+ */
+public fun linesOf(element: Element): List<String> {
+    val lines = mutableListOf(StringBuilder())
+    NodeTraversor.traverse(
+        NodeVisitor { node, _ ->
+            when {
+                node is TextNode -> lines.last().append(node.wholeText)
+                node is Element && node.normalName() == "br" -> lines += StringBuilder()
+            }
+        },
+        element,
+    )
+    return lines.map { collapseWhitespace(it.toString()) }.filter { it.isNotEmpty() }
+}
+
 /** Comparison key for labels/headers: normalized text without a trailing colon. */
 public fun keyOf(label: String): String = normalizeText(label.pyStrip().trimEnd(':'))
 

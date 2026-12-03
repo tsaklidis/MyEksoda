@@ -1,0 +1,1 @@
+{"url": "https://primer.gr/mydatasearch/0000000000000000000000000000000000000000", "description": "Primer's API answer for a UID it does not hold: status 400, not found", "expect": {"error": "receipt_not_found"}}

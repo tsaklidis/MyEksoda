@@ -42,6 +42,9 @@ public val HTML_TYPES: Set<String> = setOf("text/html")
 /** The content types of myDATA XML documents (sources that offer the XML instead of a page). */
 public val XML_TYPES: Set<String> = setOf("application/xml", "text/xml")
 
+/** The content type of JSON answers (sources whose page a script draws from a JSON API). */
+public val JSON_TYPES: Set<String> = setOf("application/json")
+
 /**
  * Fetches receipt pages. [SafeFetcher] is the real one; tests use a fake that serves the
  * receipt fixtures.
@@ -58,4 +61,17 @@ public interface Fetcher {
         acceptStatuses: Set<Int> = emptySet(),
         contentTypes: Set<String> = HTML_TYPES,
     ): FetchedDocument
+
+    /**
+     * Posts [json], a JSON body, and reads the answer like [get]: for a source whose page a
+     * script draws from a JSON API (Primer), statuses in [acceptStatuses] returned for the
+     * provider to read its answer. A fetcher that only serves pages refuses it.
+     */
+    public suspend fun postJson(
+        url: ParsedUrl,
+        json: String,
+        allowedHosts: Set<String>,
+        acceptStatuses: Set<Int> = emptySet(),
+        contentTypes: Set<String> = JSON_TYPES,
+    ): FetchedDocument = throw UnsupportedOperationException("this fetcher does not post")
 }

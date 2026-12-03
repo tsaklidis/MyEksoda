@@ -1,0 +1,161 @@
+{
+    "status": "200",
+    "message": "OK",
+    "data": {
+        "uid": "0000000000000000000000000000000000000000",
+        "mark": 400014587006392,
+        "authCode": "0000000000000000000000000000000000000000",
+        "qrUrl": "https://mydatapi.aade.gr/myDATA/TimologioQR/QRInfo?q=REDACTED",
+        "logo": null,
+        "issuer": {
+            "country": "GR",
+            "branch": "Κεντρικό",
+            "vatNumber": "803260708",
+            "companyAddress": "ΠΑΠΑΔΑ 41",
+            "companyName": "PHARMAVERSE Ο Ε",
+            "companyDoy": "ΚΕΦΟΔΕ ΑΤΤΙΚΗΣ",
+            "companyEmail": "XXXXXXXXXXXXX@XXXXX.XXX",
+            "companyMobilePhoneNumber": "0000000000",
+            "companyActivity": "ΥΠΗΡΕΣΙΕΣ ΛΙΑΝΙΚΗΣ ΠΩΛΗΣΗΣ ΚΑΛΛΥΝΤΙΚΩΝ ΚΑΙ ΕΙΔΩΝ ΚΑΛΛΩΠΙΣΜΟΥ",
+            "gemh": "193280901000",
+            "representativeName": "XXXXXXXXXX",
+            "representativeSurname": "XXXXXXXXXXXX",
+            "representativeVatNumber": "000000000",
+            "companyCity": "ΑΘΗΝΑ",
+            "companyTk": "11526",
+            "companyPhoneNumber": "0000000000"
+        },
+        "counterpart": {
+            "name": "XXXXXXX XXXXXXXX"
+        },
+        "invoiceHeader": {
+            "issueDate": "26/07/2026",
+            "time": "21:24",
+            "series": "",
+            "aa": "10364",
+            "invoiceType": "11.1",
+            "correlatedInvoices": [],
+            "currency": "EUR",
+            "notes": "\nXXXXXXXXXX XXXXXXX: #000000-0000000 \n"
+        },
+        "invoiceDetails": [
+            {
+                "lineNumber": 1,
+                "name": "Natural Doctor Complete D3, K2 & Magnesium Βιταμίνη για το Ανοσοποιητικό 60 φυτικές κάψουλες",
+                "quantity": 1,
+                "measurementUnit": 1,
+                "netValue": 26.13,
+                "vatCategory": 1,
+                "vatAmount": 6.27,
+                "incomeClassification": [
+                    {
+                        "classificationType": "E3_561_003",
+                        "classificationCategory": "category1_2",
+                        "amount": 26.13
+                    }
+                ]
+            }
+        ],
+        "paymentMethods": [
+            {
+                "type": 1,
+                "amount": 32.4
+            }
+        ],
+        "invoiceSummary": {
+            "totalNetValue": 26.13,
+            "totalVatAmount": 6.27,
+            "totalWithheldAmount": 0,
+            "totalFeesAmount": 0,
+            "totalOtherTaxesAmount": 0,
+            "totalStampDutyAmount": 0,
+            "totalDeductionsAmount": 0,
+            "totalGrossValue": 32.4
+        },
+        "template": "A4"
+    },
+    "originalJson": {
+        "uid": "0000000000000000000000000000000000000000",
+        "environment": "production",
+        "authCode": "0000000000000000000000000000000000000000",
+        "qrUrl": "https://mydatapi.aade.gr/myDATA/TimologioQR/QRInfo?q=REDACTED",
+        "invoice": [
+            {
+                "invoiceHeader": {
+                    "aa": "10364",
+                    "series": "0",
+                    "invoiceType": "11.1",
+                    "currency": "EUR",
+                    "issueDate": "2026-07-26",
+                    "correlatedInvoices": []
+                },
+                "invoiceSummary": {
+                    "incomeClassification": [
+                        {
+                            "amount": 26.13,
+                            "classificationCategory": "category1_2",
+                            "classificationType": "E3_561_003",
+                            "id": 1
+                        }
+                    ],
+                    "expensesClassification": [],
+                    "totalDeductionsAmount": 0,
+                    "totalWithheldAmount": 0,
+                    "totalNetValue": 26.13,
+                    "totalFeesAmount": 0,
+                    "totalOtherTaxesAmount": 0,
+                    "totalVatAmount": 6.27,
+                    "totalStampDutyAmount": 0,
+                    "totalGrossValue": 32.4
+                },
+                "downloadingInvoiceUrl": "https://mydata.primer.gr/0000000000000000000000000000000000000000",
+                "paymentMethods": {
+                    "paymentMethodDetails": [
+                        {
+                            "amount": 32.4,
+                            "type": 1
+                        }
+                    ]
+                },
+                "extra": {
+                    "sendEmail": false,
+                    "notes": "\nXXXXXXXXXX XXXXXXX: #000000-0000000 \n",
+                    "address": "XXXXX XXXXXX 0, 00000, XXXXXX XXXXXXX",
+                    "documentId": "A4",
+                    "time": "21:24",
+                    "email": "",
+                    "customerName": "XXXXXXXX XXXXXXXXX"
+                },
+                "invoiceDetails": [
+                    {
+                        "quantity": 1,
+                        "netValue": 26.13,
+                        "name": "Natural Doctor Complete D3, K2 & Magnesium Βιταμίνη για το Ανοσοποιητικό 60 φυτικές κάψουλες",
+                        "incomeClassification": [
+                            {
+                                "amount": 26.13,
+                                "classificationCategory": "category1_2",
+                                "classificationType": "E3_561_003",
+                                "id": 1
+                            }
+                        ],
+                        "expensesClassification": [],
+                        "vatCategory": 1,
+                        "lineNumber": 1,
+                        "measurementUnit": 1,
+                        "vatAmount": 6.27
+                    }
+                ],
+                "issuer": {
+                    "country": "GR",
+                    "branch": 0,
+                    "vatNumber": "803260708"
+                }
+            }
+        ],
+        "templateId": 0,
+        "deviceId": "0X0XX0X00X00000X",
+        "mark": 400014587006392,
+        "username": "X0XXXXXXX00X"
+    }
+}
