@@ -25,7 +25,7 @@ class SharedReceiptTest {
         }
 
     private fun share(type: String?, text: String? = null, stream: Uri? = null) =
-        SharedReceipt.fromShare(type, text, stream, OWN_PACKAGE) { null }
+        SharedReceipt.fromShare(type, text, listOfNotNull(stream), OWN_PACKAGE) { null }
 
     @Test
     fun `a picture or a PDF from another app's provider is read`() {
@@ -87,7 +87,7 @@ class SharedReceiptTest {
             SharedReceipt.fromShare(
                 type = "text/plain",
                 text = null,
-                stream = shared,
+                streams = listOf(shared),
                 ownPackage = OWN_PACKAGE,
                 providerType = { "image/png" },
             ),
@@ -97,6 +97,23 @@ class SharedReceiptTest {
         assertThat(share("image/png", stream = Uri.parse("file:///sdcard/r.png")))
             .isEqualTo(SharedReceipt.Unreadable)
         assertThat(share(null, stream = shared)).isEqualTo(SharedReceipt.Unreadable)
+    }
+
+    @Test
+    fun `a link in shared text comes before a file shared beside it`() {
+        // A picture beside the text, as its provider reports it.
+        fun withPicture(type: String, text: String) =
+            SharedReceipt.fromShare(type, text, listOf(shared), OWN_PACKAGE) { "image/png" }
+        val picture = SharedReceipt.Files(listOf(SharedReceipt.File(shared, "image/png")))
+        val link = "look https://r.example.gr/v/1"
+        assertThat(withPicture("text/plain", link)).isEqualTo(SharedReceipt.Text(link))
+        // Text without a link leaves the file to be read for its code.
+        assertThat(withPicture("text/plain", "my receipt")).isEqualTo(picture)
+        // With no file either, the text is answered (no receipt link).
+        assertThat(share("text/plain", text = "my receipt"))
+            .isEqualTo(SharedReceipt.Text("my receipt"))
+        // Text beside a picture's type is only the sender's caption: the picture is read.
+        assertThat(withPicture("image/png", link)).isEqualTo(picture)
     }
 
     @Test

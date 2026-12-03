@@ -2,6 +2,7 @@ package io.eksoda.feature.scan.share
 
 import android.content.ContentResolver
 import android.net.Uri
+import io.eksoda.feature.scan.ReceiptLinks
 
 /** Something another app shared with Eksoda. Kept in memory only, never logged. */
 sealed interface SharedReceipt {
@@ -29,7 +30,9 @@ sealed interface SharedReceipt {
 
         /**
          * What a share (`ACTION_SEND` or `ACTION_SEND_MULTIPLE`) holds: [text] when its [type] is
-         * text, else the files in [streams] ([files]), else [Unreadable].
+         * text and it holds a link, else the files in [streams] ([files]), else the text without
+         * a link (answered "no receipt link"), else [Unreadable]. A file shared beside a link (a
+         * preview) does not hide the link.
          */
         fun fromShare(
             type: String?,
@@ -38,26 +41,14 @@ sealed interface SharedReceipt {
             ownPackage: String,
             providerType: (Uri) -> String?,
         ): SharedReceipt {
+            val sharedText = text?.takeIf { type == TEXT }
+            if (sharedText != null && ReceiptLinks.extract(sharedText) != null) {
+                return Text(sharedText)
+            }
             val validFiles = files(streams, type, ownPackage, providerType)
             if (validFiles.isNotEmpty()) return Files(validFiles)
-            if (type == TEXT && text != null) return Text(text)
-            return Unreadable
+            return sharedText?.let(::Text) ?: Unreadable
         }
-
-        /** Convenience overload for a single stream share. */
-        fun fromShare(
-            type: String?,
-            text: String?,
-            stream: Uri?,
-            ownPackage: String,
-            providerType: (Uri) -> String?,
-        ): SharedReceipt = fromShare(
-            type = type,
-            text = text,
-            streams = listOfNotNull(stream),
-            ownPackage = ownPackage,
-            providerType = providerType,
-        )
 
         /** Shared pictures or PDFs from another app's content provider. */
         fun files(

@@ -26,7 +26,7 @@ interface ImportRepository {
     /** How many imports are still running. */
     val pendingImportCount: Flow<Int>
 
-    /** Retries a failed import its error lets the user retry ([ImportJob.canRetry]). */
+    /** Retries a failed import its error lets the user retry ([ImportJob.remedy] is Retry). */
     suspend fun retryImport(id: String): Result<Unit>
 
     /**

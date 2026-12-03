@@ -80,7 +80,8 @@ Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link alr
  A share (MainActivity → SharedReceipt.fromShare → AppLaunch.Share → ShareImportDialog/
  ShareImportViewModel) is text with a link, a picture or PDF from another app's content provider
  (SharedReceipt.file: never file:// or Eksoda's own providers, even as `0@io.eksoda…`; the
- provider's type before the sender's), or Unreadable (answered "no receipt link"). Files are read
+ provider's type before the sender's; a link in shared text comes before a file shared beside
+ it), or Unreadable (answered "no receipt link"). Files are read
  by SharedFileDecoder: pictures by QrImageDecoder, PDFs by PdfQrDecoder (PdfRenderer on white,
  the first two pages and the last; a PDF handed out as a pipe is never saved to read it), and
  the other reader when the type's finds nothing. Both read with BitmapQrReader and pick the
