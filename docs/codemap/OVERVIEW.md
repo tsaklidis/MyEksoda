@@ -11,7 +11,7 @@ line range. Keep this file current when a change adds a module, a pipeline step 
 
 Your receipts never leave the phone: no account, no analytics, no crash reporting.
 The only network traffic is HTTPS GETs to the receipt providers (Impact, s1ecos, Entersoft,
-AADE, Epsilon Digital, Parochos), and, only when the user turns household sync on, encrypted sessions with
+AADE, Epsilon Digital, Parochos, RapidSign), and, only when the user turns household sync on, encrypted sessions with
 the household's phones on the local network (private addresses, never the internet).
 Data is in a SQLCipher database; Android cloud backup is off (`allowBackup=false`,
 `dataExtractionRules`); the user's own encrypted export is the only backup.
@@ -141,7 +141,7 @@ right after its identity checks and before reading amounts, which a delivery not
 (Impact, Epsilon/Parochos, Entersoft, AADE FHM); `parseWithLayouts` calls it again on the
 parsed receipt, so a layout that forgets cannot store one.
 
-Providers: `engine/providers/{impact,s1ecos,entersoft,aadefhm,epsilon,parochos}/` each with
+Providers: `engine/providers/{impact,s1ecos,entersoft,aadefhm,epsilon,parochos,rapidsign}/` each with
 `Urls.kt` (recognize), `Parser.kt` (layouts → `CanonicalReceipt`), `Sanitize.kt`; Impact also
 `Labels.kt`, `Views.kt`. Shared: `Base.kt` (`Provider`, `Layout`, `UrlIdentity`,
 `maskUrl`), `Registry.kt` (`REGISTRY`), `Html.kt` (`textOf`, Jsoup), `Sanitizing.kt`.
@@ -209,6 +209,16 @@ parser (`entersoft/Parser.kt` `unitPriceBasis`) takes the issuer's basis when it
 (`validation/Validation.kt` `inferPriceBasis`), with VAT on a tie. R5 checks a price before VAT
 with the line's VAT rate added. A merchant found printing prices before VAT is added to
 `NET_PRICED_ISSUERS`.
+RapidSign (`invoices.rapidsign.gr`, MAT Advanced Technology): the QR link is
+`/invoices/preview/qr/<issuer VAT>/<document UUID>`, printed in capitals (`rapidsign/Urls.kt`);
+the UUID is the access token, not the UID. The page shows the till's printout as text
+(`div#RAWReceipt`, 32 columns, one `<br>` per line), read line by line (`rapidsign/Parser.kt`
+`printedLines`): issuer, document type (the line before the date), items with their amount and VAT
+rate (a quantity other than one on a second line), total, payments, total quantity (must equal
+the items'), MARK and UID. No net, VAT amounts or VAT breakdown are printed. The page's QR script
+holds its own link, which must name the same issuer and UUID; the sanitizer keeps that script
+(`stripActiveContent`'s `keep`) with the UUID zeroed. A UUID RapidSign does not hold answers
+"synchronization pending" (`receipt_not_found`, retried).
 Fixtures: `testdata/fixtures/<provider>/` (sample page + expected JSON), edited with the parser.
 `EpsilonTest` compares its fixture with the golden JSON and, on a difference, writes the
 actual output to `core/engine/build/golden/` for review.

@@ -25,6 +25,7 @@ class TestDataTest {
             "epsilon",
             "s1ecos",
             "parochos",
+            "rapidsign",
         )
         providers.forEach { provider ->
             val metaFiles = provider.listFiles { file ->
