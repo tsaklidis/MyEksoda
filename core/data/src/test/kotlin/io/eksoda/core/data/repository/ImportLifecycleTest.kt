@@ -15,6 +15,7 @@ import io.eksoda.core.data.imports.ImportHarness.Companion.KOGIMOU
 import io.eksoda.core.data.imports.ImportHarness.Companion.METRO_SAMPLE
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
 import io.eksoda.core.model.ImportOutcome
+import io.eksoda.core.model.ImportRemedy
 import io.eksoda.core.model.ImportStatus
 import io.eksoda.core.model.ImportSubmission
 import io.eksoda.engine.FormatChanged
@@ -68,24 +69,18 @@ class ImportLifecycleTest {
         assertThat(jobCount()).isEqualTo(1)
     }
 
-    @Test
-    fun `a failed link scanned again starts its own job over`() = runTest {
-        app.fetcher.failure = FormatChanged()
-        val jobId = queued(MYMARKET)
+    /** A job that failed with an internal error, which the user may retry. */
+    private suspend fun failedRetryable(fixture: String): String {
+        app.fetcher.failure = IllegalStateException("bug")
+        val jobId = queued(fixture)
         app.runWorker(jobId)
-        assertThat(app.jobs.get(jobId)?.status).isEqualTo("failed")
-
-        assertThat((submit(MYMARKET) as ImportSubmission.Queued).jobId).isEqualTo(jobId)
-        assertThat(jobCount()).isEqualTo(1)
-        assertThat(app.jobs.get(jobId)?.status).isEqualTo("pending")
+        app.fetcher.failure = null
+        return jobId
     }
 
     @Test
     fun `only a failed job can be retried`() = runTest {
-        app.fetcher.failure = FormatChanged()
-        val failed = queued(MYMARKET)
-        app.runWorker(failed)
-        app.fetcher.failure = null
+        val failed = failedRetryable(MYMARKET)
         val pending = queued(METRO_SAMPLE)
         val completed = app.import(KOGIMOU)
 
@@ -100,10 +95,7 @@ class ImportLifecycleTest {
 
     @Test
     fun `a retry that succeeds stores the receipt once and ends the job cleanly`() = runTest {
-        app.fetcher.failure = FormatChanged()
-        val jobId = queued(MYMARKET)
-        app.runWorker(jobId)
-        app.fetcher.failure = null
+        val jobId = failedRetryable(MYMARKET)
 
         repository.retryImport(jobId).getOrThrow()
         app.runWorker(jobId)
@@ -124,25 +116,25 @@ class ImportLifecycleTest {
 
     @Test
     fun `a retry that fails again is failed with the new error, and nothing stored`() = runTest {
-        app.fetcher.failure = FormatChanged()
-        val jobId = queued(MYMARKET)
-        app.runWorker(jobId)
+        val jobId = failedRetryable(MYMARKET)
 
         repository.retryImport(jobId).getOrThrow()
         // A retry starts the schedule over.
         assertThat(app.jobs.get(jobId)?.attemptCount).isEqualTo(0)
-        app.fetcher.failure = IllegalStateException("bug")
+        app.fetcher.failure = FormatChanged()
         app.runWorker(jobId)
 
         val job = checkNotNull(app.jobs.get(jobId))
         assertThat(job.status).isEqualTo("failed")
-        assertThat(job.lastErrorCode).isEqualTo("internal_error")
+        assertThat(job.lastErrorCode).isEqualTo("provider_format_changed")
         assertThat(job.receiptId).isNull()
         assertThat(job.attemptCount).isEqualTo(1)
         assertThat(app.count("SELECT COUNT(*) FROM receipt")).isEqualTo(0)
         val listed = repository.getImportJobs(ImportStatus.FAILED).asSnapshot().single()
-        assertThat(listed.errorCode).isEqualTo("internal_error")
+        assertThat(listed.errorCode).isEqualTo("provider_format_changed")
         assertThat(listed.nextAttemptAt).isNull()
+        // The new error decides: a changed page is not the user's to retry.
+        assertThat(listed.remedy).isEqualTo(ImportRemedy.AFTER_UPDATE)
     }
 
     @Test

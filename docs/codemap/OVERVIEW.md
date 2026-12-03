@@ -109,12 +109,30 @@ Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link alr
  → ImportNotifier (opt-in, only when app not visible, never the URL)
 ImportStartup (app start): after-update retry of format_changed/inconsistent/internal
 failures once per versionCode; requeue pending jobs.
+A failed job's remedy (core:model `ImportRemedy`) is one rule, `ImportService.remedyOf`: Retry
+when its error's policy lets the user (core:engine `userMayRetry`: transient, not found,
+internal), else the after-update retry when the engine promises one
+(`ErrorCode.retriedAfterUpdate`, the list ImportStartup uses), else scanning the right link.
+The imports list shows it (`ImportJob.remedy`: the hint, and Retry or "Scan again", which takes
+the list's place), ImportService.retry enforces it, and a resubmitted link whose failed job's
+remedy is not Retry is answered `Rejected(<its error>)` without fetching (scan and share show
+the error). Remove (after a confirmation) deletes only a failed job and its stored link
+(ImportService.dismiss, `ImportJobDao.deleteFailed`; import jobs are not synced, no tombstone);
+the link can then be tried anew. Screens reach imports through `ImportRepository` (submit, list,
+pending count, retry, remove), bound to `ReceiptRepositoryImpl` like `ReceiptRepository`.
 ```
 
 Engine entry point: `core/engine/.../engine/Engine.kt`: `resolve(rawUrl): ResolvedLink`,
 `suspend read(link): ParsedReceipt(receipt: CanonicalReceipt, issues)`. Errors are the
-sealed `ReceiptException` (`ReceiptException.kt`) with `code`, retry policy and
-`publicMessage` (never shown; UI maps `code` with `importErrorRes`).
+sealed `ReceiptException` (`ReceiptException.kt`) with `code` (`ErrorCode`, which carries the
+retry policy: the worker's schedule and the user's Retry both read it) and `publicMessage`
+(never shown; UI maps `code` with `importErrorRes`). A document that records no purchase
+(`mydata` `NOT_A_PURCHASE_TYPES`: 9.3, a delivery note; from a printed title only the exact
+"Δελτίο Αποστολής", `vocabulary` `DOCUMENT_TYPE_LABELS`: an invoice that is also the delivery
+note is a sale) is refused as `not_a_purchase`. Each layout checks the type right after its
+identity checks and before reading amounts, which a delivery note may not carry (Impact,
+Epsilon/Parochos, Entersoft, AADE FHM); `parseWithLayouts` checks the parsed type again for any
+layout.
 
 Providers: `engine/providers/{impact,s1ecos,entersoft,aadefhm,epsilon,parochos}/` each with
 `Urls.kt` (recognize), `Parser.kt` (layouts → `CanonicalReceipt`), `Sanitize.kt`; Impact also
@@ -163,6 +181,15 @@ parser version, read by Impact's layout (`impact/Parser.kt` `Site`: code, versio
 rule; `parsePage`) and Impact's sanitizer. Its QR link is `/v/<prefix><VAT>-<number>-<40-hex
 authentication code>-<GUID>` (`s1ecos/Urls.kt`); the page prints the `/p/` form, which must have
 the same issuer and access GUID (`printsLink`). Neither 40-hex id is the myDATA UID.
+A line of myDATA type 7 ("negative sign of values", `NEGATIVE_VALUES_LINE_TYPE`: a discount
+line) prints its amounts unsigned in the tax view and signed in the commercial one; the parser
+negates a positive tax-view amount of such a line (`signed`; one printed with its sign is read as
+printed) before the views are compared. A page that names a buyer also has the buyer's VAT number
+in its `<title>` (`{issuer}_{buyer}_{date}_{series}_{number}`), which the sanitizer fakes. A
+delivery note's other party ("Λοιπές συσχετιζόμενες οντοτήτες") is kept only when it is the
+carrier the commercial view names (`div.Transporter`, the same VAT number), else faked like the
+buyer; the order details' order number and reference code (`section-distributordetails`, never
+read) are faked wherever the page repeats them, the receipt element's id included.
 Entersoft (`e-invoicing.gr`) has two link forms (`entersoft/Urls.kt` `EntersoftLink`): the
 current `/edocuments/ViewInvoice/<ofenm>/<uuid>_<token>` (`DocumentLink`) and, printed until
 2025, `/edocuments/ViewInvoice?ct=…&id=<40 hex>&s=…&h=<token>` (`LegacyLink`; its id is the
@@ -329,7 +356,8 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   `@Provides` per DAO),
   `di/CoreModule.kt` (`Clock`, `@IoDispatcher`, `@DefaultDispatcher`). Parsing and analytics
   on Default, database and network on IO.
-- Repositories: Receipt, ReceiptOptions, ReceiptFilterStore (the receipt list's last filters
+- Repositories: Receipt, Import (receipt links and their jobs, the same `ReceiptRepositoryImpl`),
+  ReceiptOptions, ReceiptFilterStore (the receipt list's last filters
   in DataStore, ids only, names re-read from the database), Household, Product, Review (queue,
   link, create, reclassify), Catalog (categories, merchant rename and default category;
   refusals are `CatalogException`), Analytics (summary, by category with buckets, by merchant,

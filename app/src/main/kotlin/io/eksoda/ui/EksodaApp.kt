@@ -176,6 +176,10 @@ private fun MainNavHost(launch: AppLaunch?, onLaunchHandled: () -> Unit) {
                     ImportListRoute(
                         onBack = { navController.navigateUp() },
                         onReceiptClick = openReceipt,
+                        // A failed link is fixed by scanning or pasting the right one, through
+                        // the usual submit. The scanner takes this screen's place, as the list
+                        // takes the scanner's: going back and forth never stacks them.
+                        onScan = { navController.replaceImportsWith(ScanDestination) },
                     )
                 }
             }
@@ -210,6 +214,13 @@ private fun AnimatedContentScope.WithNavAnimation(content: @Composable () -> Uni
 private fun NavHostController.replaceScanWith(destination: Any) {
     navigate(destination) {
         popUpTo<ScanDestination> { inclusive = true }
+    }
+}
+
+/** "Scan again" on the imports list opens the scanner in its place. */
+private fun NavHostController.replaceImportsWith(destination: Any) {
+    navigate(destination) {
+        popUpTo<ImportsDestination> { inclusive = true }
     }
 }
 

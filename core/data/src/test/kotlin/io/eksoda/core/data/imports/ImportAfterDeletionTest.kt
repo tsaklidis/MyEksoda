@@ -7,7 +7,7 @@ import assertk.assertions.isEqualTo
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
 import io.eksoda.core.data.imports.ImportHarness.Companion.NOW
 import io.eksoda.core.model.ImportSubmission
-import io.eksoda.engine.FormatChanged
+import io.eksoda.engine.InternalError
 import io.eksoda.engine.sync.SyncSchema
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -59,7 +59,8 @@ class ImportAfterDeletionTest {
             attemptCount = 0,
             receiptId = null,
             finishedAt = null,
-            lastErrorCode = if (status == "failed") FormatChanged().code.code else null,
+            // An error the user may retry.
+            lastErrorCode = if (status == "failed") InternalError().code.code else null,
             updatedAt = NOW - MINUTE,
             requestedAt = requestedAt,
         )

@@ -55,6 +55,28 @@ internal object Labels {
         mapOf("ΑΦΜ" to "vat", "Κωδ. Χώρας" to "country", "Αρ. Εγκατάστασης" to "branch")
     const val ISSUER_PARTY_TITLE = "Στοιχεία Εκδότη"
 
+    /**
+     * myDATA's other correlated entities: parties of a delivery other than the issuer and the
+     * buyer (a carrier, a sender, a recipient, possibly a person; the page's own spelling). The
+     * parser never reads them. The sanitizer keeps one only when it is the carrier the commercial
+     * view names ([COMMERCIAL_CARRIER], the same VAT number: a courier company, observed
+     * 2026-12-01 on an s1ecos delivery note) and fakes any other like the buyer.
+     */
+    const val RELATED_ENTITIES_PARTY_TITLE = "Λοιπές συσχετιζόμενες οντοτήτες"
+
+    /** The commercial view's carrier ("Μεταφορέας"): a business, never read. */
+    const val COMMERCIAL_CARRIER = "div.Transporter"
+
+    /**
+     * The commercial view's order details ("Στοιχεία Διακίνησης", never read) and the fields there
+     * that identify the customer's order: its number and reference code (observed 2026-12-01).
+     * The sanitizer fakes them. The movement's purpose ("Πώληση", or a merchant's own such as
+     * "Standing Order Club"), the shipping method and the dispatch time describe the delivery,
+     * not the customer, and are printed elsewhere on the page too.
+     */
+    const val COMMERCIAL_ORDER = ".section-distributordetails"
+    val COMMERCIAL_ORDER_FIELDS = setOf("OrderNumber", "ReferenceCode")
+
     /** The cell holding the delivery (buyer's) address in the tax view's header. */
     const val TAX_DELIVERY_ADDRESS = "OtherDeliveryNoteHeaderDeliveryAddress"
 

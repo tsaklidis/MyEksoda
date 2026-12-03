@@ -1,11 +1,13 @@
 package io.eksoda.engine.providers
 
 import io.eksoda.engine.FormatChanged
+import io.eksoda.engine.NotAPurchase
 import io.eksoda.engine.UnsupportedProvider
 import io.eksoda.engine.UnsupportedUrlFormat
 import io.eksoda.engine.canonical.CanonicalReceipt
 import io.eksoda.engine.fetch.FetchedDocument
 import io.eksoda.engine.fetch.Fetcher
+import io.eksoda.engine.mydata.isNotAPurchase
 import io.eksoda.engine.text.fingerprint
 import io.eksoda.engine.url.ParsedUrl
 import io.eksoda.engine.url.parseSubmittedUrl
@@ -69,7 +71,13 @@ public fun parseWithLayouts(
     val layout =
         layouts.firstOrNull { it.matches(document) }
             ?: throw FormatChanged("no known layout matches the page")
-    return layout.parse(document, identity)
+    val receipt = layout.parse(document, identity)
+    // The layout has checked that the page is the linked document; one that records no purchase
+    // is refused, never stored as a receipt. A layout that cannot read such a page at all refuses
+    // it itself, after the same identity checks (Impact).
+    val typeCode = receipt.document.typeCode
+    if (isNotAPurchase(typeCode)) throw NotAPurchase("document type $typeCode")
+    return receipt
 }
 
 /** Parses a page the way BeautifulSoup(html, "lxml") is used by the parsers. */

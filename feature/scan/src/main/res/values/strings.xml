@@ -48,6 +48,15 @@
     <string name="imports_receipt_deleted">Η απόδειξη διαγράφηκε</string>
     <string name="imports_retry">Επανάληψη</string>
     <string name="imports_retry_failed">Δεν ήταν δυνατή η επανεκκίνηση της εισαγωγής.</string>
+    <string name="imports_failed_at">Απέτυχε: %1$s</string>
+    <string name="imports_hint_retry">Πατήστε «Επανάληψη» για να δοκιμάσετε ξανά.</string>
+    <string name="imports_hint_after_update">Το Eksoda θα τη δοκιμάσει ξανά μόνο του μετά την επόμενη ενημέρωση της εφαρμογής.</string>
+    <string name="imports_hint_wrong_link">Βεβαιωθείτε ότι σαρώσατε τον κωδικό QR της ίδιας της απόδειξης και δοκιμάστε ξανά.</string>
+    <string name="imports_scan_again">Νέα σάρωση</string>
+    <string name="imports_remove">Αφαίρεση</string>
+    <string name="imports_remove_title">Να αφαιρεθεί η εισαγωγή;</string>
+    <string name="imports_remove_body">Ο σύνδεσμός της διαγράφεται από αυτό το κινητό. Δεν διαγράφεται καμία απόδειξη και μπορείτε να τη σαρώσετε ξανά.</string>
+    <string name="imports_remove_failed">Δεν ήταν δυνατή η αφαίρεση της εισαγωγής.</string>
     <string name="imports_empty_hint">Οι αποδείξεις που σαρώνετε, επικολλάτε ή κοινοποιείτε εμφανίζονται εδώ όσο εισάγονται.</string>
     <string name="scan_camera_settings">Άνοιγμα ρυθμίσεων</string>
 </resources>

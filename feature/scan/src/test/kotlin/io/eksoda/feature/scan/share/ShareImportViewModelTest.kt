@@ -3,7 +3,7 @@ package io.eksoda.feature.scan.share
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
-import io.eksoda.core.data.repository.ReceiptRepository
+import io.eksoda.core.data.repository.ImportRepository
 import io.eksoda.core.model.ImportSubmission
 import io.eksoda.core.testing.FakeReceiptRepository
 import io.eksoda.core.testing.MainDispatcherRule
@@ -107,7 +107,7 @@ class ShareImportViewModelTest {
     }
 
     /** [receipts], whose saves wait for [gate]. */
-    private fun slow(gate: CompletableDeferred<Unit>) = object : ReceiptRepository by receipts {
+    private fun slow(gate: CompletableDeferred<Unit>) = object : ImportRepository by receipts {
         override suspend fun importReceipt(url: String): Result<ImportSubmission> {
             gate.await()
             return receipts.importReceipt(url)

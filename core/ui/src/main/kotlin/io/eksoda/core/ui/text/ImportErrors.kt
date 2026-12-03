@@ -21,5 +21,6 @@ fun importErrorRes(code: String?): Int = when (code) {
     "unexpected_content_type" -> R.string.import_error_unexpected_content_type
     "provider_format_changed" -> R.string.import_error_provider_format_changed
     "inconsistent_source" -> R.string.import_error_inconsistent_source
+    "not_a_purchase" -> R.string.import_error_not_a_purchase
     else -> R.string.import_error_internal_error
 }

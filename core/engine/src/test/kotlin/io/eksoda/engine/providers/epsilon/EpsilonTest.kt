@@ -14,6 +14,7 @@ import assertk.assertions.isTrue
 import io.eksoda.engine.Engine
 import io.eksoda.engine.FormatChanged
 import io.eksoda.engine.InconsistentSource
+import io.eksoda.engine.NotAPurchase
 import io.eksoda.engine.ProviderUnreachable
 import io.eksoda.engine.TestData
 import io.eksoda.engine.UnsupportedProvider
@@ -264,6 +265,23 @@ class EpsilonTest {
         assertFailure { engine.read(engine.resolve(typo)) }.isInstanceOf<ProviderUnreachable>()
         val known = engine.resolve(meta.getValue("url").jsonPrimitive.content)
         assertFailure { engine.read(known) }.isInstanceOf<ProviderUnreachable>()
+    }
+
+    @Test
+    fun `a delivery note is refused before its amounts are read`() {
+        val note = fixture.replace(
+            "<invoiceType>11.1</invoiceType>",
+            "<invoiceType>9.3</invoiceType>",
+        )
+        assertFailure { parse(note) }.isInstanceOf<NotAPurchase>()
+        // Without lines or a summary, as a delivery note may come, it is still not a purchase.
+        val amounts = Regex(
+            """<(invoiceDetails|invoiceSummary)>.*?</\1>""",
+            RegexOption.DOT_MATCHES_ALL,
+        )
+        val bare = note.replace(amounts, "")
+        assertThat(bare).doesNotContain("<invoiceDetails>")
+        assertFailure { parse(bare) }.isInstanceOf<NotAPurchase>()
     }
 
     @Test

@@ -1,6 +1,7 @@
 package io.eksoda.core.testing
 
 import androidx.paging.PagingData
+import io.eksoda.core.data.repository.ImportRepository
 import io.eksoda.core.data.repository.ReceiptRepository
 import io.eksoda.core.model.HistoryEntry
 import io.eksoda.core.model.ImportJob
@@ -19,7 +20,8 @@ import kotlinx.coroutines.flow.map
  */
 class FakeReceiptRepository :
     Recorder(),
-    ReceiptRepository {
+    ReceiptRepository,
+    ImportRepository {
     /** What [importReceipt] answers for a link; a queued import by default. */
     var submission: (String) -> ImportSubmission = { ImportSubmission.Queued("job-$it") }
 
@@ -63,6 +65,9 @@ class FakeReceiptRepository :
     override val pendingImportCount: Flow<Int> = pending
 
     override suspend fun retryImport(id: String): Result<Unit> = answer("retryImport($id)") {}
+
+    override suspend fun dismissImport(id: String): Result<Unit> =
+        answer("dismissImport($id)") { jobs.value = jobs.value.filterNot { it.id == id } }
 
     override suspend fun deleteReceipt(id: String): Result<Unit> =
         answer("deleteReceipt($id)") { details.value -= id }

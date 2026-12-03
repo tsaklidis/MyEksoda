@@ -11,10 +11,12 @@ import assertk.assertions.key
 import assertk.assertions.messageContains
 import io.eksoda.engine.FormatChanged
 import io.eksoda.engine.InconsistentSource
+import io.eksoda.engine.NotAPurchase
 import io.eksoda.engine.ReceiptNotFound
 import io.eksoda.engine.TestData
 import io.eksoda.engine.canonical.CanonicalReceipt
 import io.eksoda.engine.canonical.IssueTime
+import io.eksoda.engine.mydata.DocumentKind
 import io.eksoda.engine.mydata.Unit
 import io.eksoda.engine.providers.REGISTRY
 import io.eksoda.engine.url.parseSubmittedUrl
@@ -242,6 +244,18 @@ class EntersoftPageTest {
         assertThat(parsed.document.typeCode).isNull()
         assertThat(parsed.document.typeLabel).isEqualTo("Δελτίο Κάτι")
         assertThat(parsed.unknownFields).key("document.type_label").isEqualTo("Δελτίο Κάτι")
+    }
+
+    @Test
+    fun `a delivery note is refused before its amounts are read`() {
+        val note = edited(">Απόδειξη Λιανικής Πώλησης<", ">ΔΕΛΤΙΟ ΑΠΟΣΤΟΛΗΣ<")
+        assertFailure { parse(note) }.isInstanceOf<NotAPurchase>()
+        // Without its total, as a delivery note may print it, it is still not a purchase.
+        assertFailure { parse(note.replace("Σύνολο", "Σημείωση")) }
+            .isInstanceOf<NotAPurchase>()
+        // An invoice that is also the delivery note is a sale.
+        val invoice = parse(edited(">Απόδειξη Λιανικής Πώλησης<", ">Τιμολόγιο - Δελτίο Αποστολής<"))
+        assertThat(invoice.document.kind).isEqualTo(DocumentKind.SALE)
     }
 
     @Test

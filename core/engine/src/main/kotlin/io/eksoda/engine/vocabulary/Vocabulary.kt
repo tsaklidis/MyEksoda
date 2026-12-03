@@ -33,6 +33,9 @@ public val DOCUMENT_TYPE_LABELS: Map<String, String> = index(
     "Απόδειξη Λιανικής Πώλησης για Λογαριασμό Τρίτων" to "11.5",
     "Τιμολόγιο Πώλησης" to "1.1",
     "Τιμολόγιο Παροχής Υπηρεσιών" to "2.1",
+    // A delivery note alone records no purchase (mydata NOT_A_PURCHASE_TYPES). Only the exact
+    // label: an invoice that is also the delivery note ("Τιμολόγιο - Δελτίο Αποστολής") is a sale.
+    "Δελτίο Αποστολής" to "9.3",
 )
 
 public val UNIT_LABELS: Map<String, Unit> = index(
