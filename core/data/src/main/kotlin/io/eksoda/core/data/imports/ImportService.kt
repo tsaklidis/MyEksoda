@@ -3,9 +3,12 @@ package io.eksoda.core.data.imports
 import io.eksoda.core.data.db.WriteCoordinator
 import io.eksoda.core.database.dao.ImportJobDao
 import io.eksoda.core.database.entity.ImportJobEntity
+import io.eksoda.core.model.ImportRemedy
 import io.eksoda.core.model.ImportSubmission
 import io.eksoda.engine.Engine
+import io.eksoda.engine.ErrorCode
 import io.eksoda.engine.url.parseSubmittedUrl
+import io.eksoda.engine.userMayRetry
 import java.time.Clock
 import java.util.UUID
 import javax.inject.Inject
@@ -65,6 +68,13 @@ class ImportService @Inject constructor(
 
                 importedReceipt != null -> ImportSubmission.AlreadyImported(importedReceipt)
 
+                // Failed with an error asking again cannot change (the same rule as Retry): the
+                // answer is that error, at once, and nothing is fetched. Removing the import lets
+                // the link be tried anew.
+                remedyOf(existing.status, existing.lastErrorCode).let {
+                    it != null && it != ImportRemedy.RETRY
+                } -> ImportSubmission.Rejected(checkNotNull(existing.lastErrorCode))
+
                 // Failed, or its receipt was deleted: start again with the newly submitted link.
                 jobs.requeueResubmitted(
                     existing.id,
@@ -86,19 +96,47 @@ class ImportService @Inject constructor(
 
     /**
      * `retry_import`: a failed job starts again with the full schedule, asked for now (a receipt
-     * deleted before is imported again). False when it is not failed.
+     * deleted before is imported again). False unless the job's [remedyOf] is Retry: it is not
+     * failed, or the page would be read the same way ([ImportStartup] retries some of those once
+     * after an app update).
      */
     suspend fun retry(jobId: String): Boolean {
         val requeued = coordinator.write {
-            jobs.requeueFailed(jobId, clock.millis(), byUser = true) == 1
+            val job = jobs.get(jobId)
+            // requeueFailed checks the status again in its WHERE, against a concurrent change.
+            job != null && remedyOf(job.status, job.lastErrorCode) == ImportRemedy.RETRY &&
+                jobs.requeueFailed(jobId, clock.millis(), byUser = true) == 1
         }
         if (requeued) scheduler.enqueue(jobId, userInitiated = true)
         return requeued
     }
 
+    /**
+     * Removes a failed job and the link it stored. False when it is not failed: a pending job is
+     * still importing, and a completed one belongs to its receipt.
+     */
+    suspend fun dismiss(jobId: String): Boolean =
+        coordinator.write { jobs.deleteFailed(jobId) == 1 }
+
     companion object {
         const val STATUS_PENDING = "pending"
         const val STATUS_COMPLETED = "completed"
+        const val STATUS_FAILED = "failed"
         const val OUTCOME_RECEIPT_DELETED = "receipt_deleted"
+
+        /**
+         * What the user can do about a job with [status] and its last [errorCode]: the one rule
+         * for the imports list, Retry and a resubmitted link. Null when it has not failed.
+         * Retry when the error's policy lets the user ([userMayRetry]: a code this version does
+         * not know counts as internal), else the retry after an app update when the engine
+         * promises one ([ErrorCode.retriedAfterUpdate], as [ImportStartup] does), else scanning
+         * the right link.
+         */
+        fun remedyOf(status: String, errorCode: String?): ImportRemedy? = when {
+            status != STATUS_FAILED -> null
+            userMayRetry(errorCode) -> ImportRemedy.RETRY
+            ErrorCode.of(errorCode)?.retriedAfterUpdate == true -> ImportRemedy.AFTER_UPDATE
+            else -> ImportRemedy.SCAN_RIGHT_LINK
+        }
     }
 }

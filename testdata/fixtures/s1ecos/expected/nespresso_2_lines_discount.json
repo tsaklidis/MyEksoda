@@ -1,0 +1,281 @@
+{
+  "branch": {
+    "address": null,
+    "number": "0"
+  },
+  "coverage": {
+    "cross_checked": true,
+    "issue_time": "exact",
+    "line_items": true,
+    "line_tax_amounts": true,
+    "mydata_registered": true,
+    "official_codes": true
+  },
+  "culture": "el",
+  "document": {
+    "currency": "EUR",
+    "formatted_number": "ΕΛΕ1-895148",
+    "issued_at": "2026-11-09T11:24:00+02:00",
+    "issued_date": "2026-11-09",
+    "kind": "sale",
+    "number": "895148",
+    "series": "ΕΛΕ1",
+    "type_code": "1.1",
+    "type_label": "Τιμολόγιο Πώλησης"
+  },
+  "identity": {
+    "cancellation_mark": null,
+    "mark": "400015974403127",
+    "source_key": null,
+    "transmission_failure": true,
+    "uid": "0EC015EA90F2018072A849C73874DF8BFCEDA43C"
+  },
+  "issuer": {
+    "activity": "ΣΥΣΤΗΜΑΤΑ & ΠΡΟΙΟΝΤΑ ΚΑΦΕ",
+    "address": {
+      "city": "ΑΘΗΝΑ ΜΑΡΟΥΣΙ",
+      "country": null,
+      "number": "4",
+      "postal_code": "15125",
+      "street": "ΠΑΤΡΟΚΛΟΥ 4 ΠΑΡΑΔΕΙΣΟΣ ΑΜΑΡΟΥΣΙΟΥ"
+    },
+    "country_code": "GR",
+    "gemi_number": "9507101000",
+    "legal_name": "Nespresso Hellas S.A.",
+    "tax_office": "ΚΕΦΟΔΕ ΑΤΤΙΚΗΣ",
+    "vat_number": "997669880"
+  },
+  "lines": [
+    {
+      "annotation_code": "0",
+      "barcode": null,
+      "deductions": "0.00",
+      "description": "OL Ispirazione Napoli",
+      "digital_fee": "0.00",
+      "discount": null,
+      "fees": "0.00",
+      "gross": "50.00",
+      "gross_before_discount": null,
+      "line_number": 1,
+      "line_type_code": "0",
+      "merchant_product_code": null,
+      "net": "44.25",
+      "other_taxes": null,
+      "quantity": "100",
+      "raw": {
+        "commercial.AllowancesTotal": "0",
+        "commercial.Description1": "OL Ispirazione Napoli",
+        "commercial.MeasurementUnit": "Unit",
+        "commercial.NetTotal": "44,25",
+        "commercial.Quantity": "100,00",
+        "commercial.Total": "50,00",
+        "commercial.VATTotal": "5,75",
+        "commercial.VatCategory": "13",
+        "tax.accommodation_tax": "0,00",
+        "tax.code": "",
+        "tax.comments": "",
+        "tax.deduction_right": "Όχι",
+        "tax.deductions": "0,00",
+        "tax.description": "OL Ispirazione Napoli",
+        "tax.detail_type": "0",
+        "tax.digital_fee": "0,00",
+        "tax.digital_fee_category": "0",
+        "tax.fees": "0,00",
+        "tax.fees_category": "0",
+        "tax.line_number": "1",
+        "tax.line_type_code": "0",
+        "tax.net": "44,25",
+        "tax.not_vat_relevant": "Όχι",
+        "tax.other_taxes_category": "0",
+        "tax.quantity": "100",
+        "tax.unit_code": "0",
+        "tax.vat": "5,75",
+        "tax.vat_category": "2",
+        "tax.vat_exemption": "0",
+        "tax.withheld": "0,00",
+        "tax.withheld_category": "0"
+      },
+      "stamp_duty": null,
+      "unit": "other",
+      "unit_code": "0",
+      "unit_label": "Unit",
+      "unit_price": null,
+      "unit_price_basis": "unknown",
+      "vat": "5.75",
+      "vat_category_code": "2",
+      "vat_exemption_code": "0",
+      "vat_rate": "13",
+      "withheld": "0.00"
+    },
+    {
+      "annotation_code": "0",
+      "barcode": null,
+      "deductions": "0.00",
+      "description": "'Eκπτωση 10% coffee discount Original - My Coffee Plan",
+      "digital_fee": "0.00",
+      "discount": null,
+      "fees": "0.00",
+      "gross": "-5.00",
+      "gross_before_discount": null,
+      "line_number": 2,
+      "line_type_code": "7",
+      "merchant_product_code": null,
+      "net": "-4.42",
+      "other_taxes": null,
+      "quantity": "1",
+      "raw": {
+        "commercial.AllowancesTotal": "0",
+        "commercial.Description1": "'Eκπτωση 10% coffee discount Original - My Coffee Plan",
+        "commercial.MeasurementUnit": "",
+        "commercial.NetTotal": "-4,42",
+        "commercial.Quantity": "1,00",
+        "commercial.Total": "-5,00",
+        "commercial.VATTotal": "-0,58",
+        "commercial.VatCategory": "13",
+        "tax.accommodation_tax": "0,00",
+        "tax.code": "",
+        "tax.comments": "",
+        "tax.deduction_right": "Όχι",
+        "tax.deductions": "0,00",
+        "tax.description": "'Eκπτωση 10% coffee discount Original - My Coffee Plan",
+        "tax.detail_type": "0",
+        "tax.digital_fee": "0,00",
+        "tax.digital_fee_category": "0",
+        "tax.fees": "0,00",
+        "tax.fees_category": "0",
+        "tax.line_number": "2",
+        "tax.line_type_code": "7",
+        "tax.net": "4,42",
+        "tax.not_vat_relevant": "Όχι",
+        "tax.other_taxes_category": "0",
+        "tax.quantity": "1",
+        "tax.unit_code": "0",
+        "tax.vat": "0,58",
+        "tax.vat_category": "2",
+        "tax.vat_exemption": "0",
+        "tax.withheld": "0,00",
+        "tax.withheld_category": "0"
+      },
+      "stamp_duty": null,
+      "unit": "other",
+      "unit_code": "0",
+      "unit_label": null,
+      "unit_price": null,
+      "unit_price_basis": "unknown",
+      "vat": "-0.58",
+      "vat_category_code": "2",
+      "vat_exemption_code": "0",
+      "vat_rate": "13",
+      "withheld": "0.00"
+    }
+  ],
+  "notices": [],
+  "parser_version": "s1ecos/1",
+  "payments": [
+    {
+      "amount": "45.00",
+      "derived": false,
+      "method": "card",
+      "method_code": "7",
+      "method_label": "Κάρτα",
+      "tip": "0"
+    }
+  ],
+  "provider_code": "s1ecos",
+  "provider_payload": {
+    "commercial": {
+      "branch": {},
+      "certification": {
+        "Mark": "400015974403127",
+        "ServiceSupplier": "ENTERSOFTONE SA https://www.einvoicing.gr",
+        "Uid": "0EC015EA90F2018072A849C73874DF8BFCEDA43C"
+      },
+      "head_office": {
+        "City": "ΑΘΗΝΑ ΜΑΡΟΥΣΙ",
+        "Number": "4",
+        "Postal": "15125",
+        "Street": "ΠΑΤΡΟΚΛΟΥ 4 ΠΑΡΑΔΕΙΣΟΣ ΑΜΑΡΟΥΣΙΟΥ"
+      },
+      "identity": {
+        "DateIssued": "09/11/2026 11:24 π.μ.",
+        "InvoiceType": "Τιμολόγιο Πώλησης",
+        "IssuerFormatedInvoiceSeriesNumber": "ΕΛΕ1-895148"
+      },
+      "issuer": {
+        "Activities": "ΣΥΣΤΗΜΑΤΑ & ΠΡΟΙΟΝΤΑ ΚΑΦΕ",
+        "GeneralCommercialRegistryNumber": "9507101000",
+        "RegisteredName": "Nespresso Hellas S.A.",
+        "RegistrationNumber": "70018/01ΑΤ/Β/10/223",
+        "TaxOffice": "ΚΕΦΟΔΕ ΑΤΤΙΚΗΣ",
+        "Vat": "997669880"
+      },
+      "summary": {
+        "CurrencyCode": "EUR",
+        "TotalGrossValue": "45,00",
+        "TotalNetAmount": "39,83",
+        "TotalVATAmount": "5,17"
+      }
+    },
+    "tax": {
+      "header": {
+        "currency": "EUR",
+        "issue_date": "9/11/2026",
+        "number": "895148",
+        "self_billing": "Όχι",
+        "series": "ΕΛΕ1",
+        "type_code": "1.1"
+      },
+      "identifiers": {
+        "cancellation_mark": "0",
+        "mark": "400015974403127",
+        "transmission_failure": "1",
+        "uid": "0EC015EA90F2018072A849C73874DF8BFCEDA43C"
+      },
+      "issuer": {
+        "branch": "0",
+        "country": "GR",
+        "vat": "997669880"
+      },
+      "summary": {
+        "deductions": "0,00",
+        "digital_fee": "0,00",
+        "fees": "0,00",
+        "gross": "45,00",
+        "net": "39,83",
+        "other_taxes": "0,00",
+        "vat": "5,17",
+        "withheld": "0,00"
+      }
+    }
+  },
+  "source_url": "https://einvoice.s1ecos.gr/p/EL997669880/C282E3031BBED26007C05AD252B87741521D6F38/00000000000000000000000000000000",
+  "totals": {
+    "deductions": "0.00",
+    "digital_fee": "0.00",
+    "discount": null,
+    "fees": "0.00",
+    "gross": "45.00",
+    "gross_before_discount": null,
+    "net": "39.83",
+    "other_taxes": "0.00",
+    "stamp_duty": null,
+    "vat": "5.17",
+    "withheld": "0.00"
+  },
+  "unknown_fields": {
+    "commercial.line.AllowancesTotal": "0",
+    "commercial.payment.ExchangeCurrency": "EUR",
+    "commercial.payment.PaymentDate": "09/11/2026",
+    "commercial.summary.TotalDeductionsAmount": "0,00",
+    "commercial.summary.TotalWithheldAmount": "0,00",
+    "tax.header.Σκοπός Διακίνησης": "1"
+  },
+  "vat_breakdown": [
+    {
+      "category_code": null,
+      "net": "0.00",
+      "rate": null,
+      "vat": "5.17"
+    }
+  ]
+}

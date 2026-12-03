@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -33,7 +35,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -47,6 +52,7 @@ import androidx.paging.compose.itemKey
 import io.eksoda.core.designsystem.theme.EksodaTheme
 import io.eksoda.core.model.ImportJob
 import io.eksoda.core.model.ImportOutcome
+import io.eksoda.core.model.ImportRemedy
 import io.eksoda.core.model.ImportStatus
 import io.eksoda.core.ui.component.DelayedProgressIndicator
 import io.eksoda.core.ui.component.EmptyState
@@ -54,6 +60,7 @@ import io.eksoda.core.ui.component.MoneyText
 import io.eksoda.core.ui.text.appLocale
 import io.eksoda.core.ui.text.dateFormatter
 import io.eksoda.core.ui.text.dayLabel
+import io.eksoda.core.ui.text.dayTimeLabel
 import io.eksoda.core.ui.text.importErrorRes
 import io.eksoda.feature.scan.R
 import java.time.Instant
@@ -64,16 +71,19 @@ import java.time.ZoneId
 fun ImportListRoute(
     onBack: () -> Unit,
     onReceiptClick: (String) -> Unit,
+    onScan: () -> Unit,
     viewModel: ImportListViewModel = hiltViewModel(),
 ) {
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val items = viewModel.items.collectAsLazyPagingItems()
     val snackbarHostState = remember { SnackbarHostState() }
     val retryFailed = stringResource(R.string.imports_retry_failed)
+    val removeFailed = stringResource(R.string.imports_remove_failed)
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 ImportListEffect.RetryFailed -> snackbarHostState.showSnackbar(retryFailed)
+                ImportListEffect.DismissFailed -> snackbarHostState.showSnackbar(removeFailed)
             }
         }
     }
@@ -83,6 +93,7 @@ fun ImportListRoute(
         onEvent = viewModel::onEvent,
         onBack = onBack,
         onReceiptClick = onReceiptClick,
+        onScan = onScan,
         snackbarHostState = snackbarHostState,
     )
 }
@@ -96,8 +107,20 @@ fun ImportListScreen(
     onEvent: (ImportListEvent) -> Unit,
     onBack: () -> Unit,
     onReceiptClick: (String) -> Unit,
+    onScan: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
+    // The failed import the user asked to remove, until they confirm (an id, never the link).
+    var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    removing?.let { jobId ->
+        RemoveDialog(
+            onConfirm = {
+                removing = null
+                onEvent(ImportListEvent.Dismiss(jobId))
+            },
+            onDismiss = { removing = null },
+        )
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -136,7 +159,11 @@ fun ImportListScreen(
                             Column(modifier = Modifier.animateItem()) {
                                 ImportRow(
                                     job = job,
-                                    onRetry = { onEvent(ImportListEvent.Retry(job.id)) },
+                                    actions = FailedActions(
+                                        onRetry = { onEvent(ImportListEvent.Retry(job.id)) },
+                                        onScan = onScan,
+                                        onRemove = { removing = job.id },
+                                    ),
                                     onOpen = onReceiptClick,
                                 )
                                 HorizontalDivider()
@@ -175,8 +202,30 @@ private val ImportFilter.label: Int
         ImportFilter.DONE -> R.string.imports_filter_done
     }
 
+/** What a failed import's row offers. */
+private class FailedActions(
+    val onRetry: () -> Unit,
+    val onScan: () -> Unit,
+    val onRemove: () -> Unit,
+)
+
 @Composable
-private fun ImportRow(job: ImportJob, onRetry: () -> Unit, onOpen: (String) -> Unit) {
+private fun RemoveDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.imports_remove_title)) },
+        text = { Text(stringResource(R.string.imports_remove_body)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(R.string.imports_remove)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.scan_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun ImportRow(job: ImportJob, actions: FailedActions, onOpen: (String) -> Unit) {
     val deleted = job.outcome == ImportOutcome.RECEIPT_DELETED
     val receiptId = job.receiptId?.takeIf { job.status == ImportStatus.COMPLETED && !deleted }
     ListItem(
@@ -187,7 +236,13 @@ private fun ImportRow(job: ImportJob, onRetry: () -> Unit, onOpen: (String) -> U
         },
         leadingContent = { StatusIcon(job.status, deleted) },
         headlineContent = { Text(job.merchantName ?: job.sourceHost, maxLines = 1) },
-        supportingContent = { ImportDetail(job, deleted) },
+        supportingContent = {
+            if (job.status == ImportStatus.FAILED) {
+                FailedDetail(job, actions)
+            } else {
+                ImportDetail(job, deleted)
+            }
+        },
         trailingContent = {
             Column(horizontalAlignment = Alignment.End) {
                 Text(
@@ -195,15 +250,67 @@ private fun ImportRow(job: ImportJob, onRetry: () -> Unit, onOpen: (String) -> U
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (job.status == ImportStatus.FAILED) {
-                    TextButton(onClick = onRetry) { Text(stringResource(R.string.imports_retry)) }
-                } else if (receiptId != null) {
-                    job.total?.let { MoneyText(money = it) }
-                }
+                if (receiptId != null) job.total?.let { MoneyText(money = it) }
             }
         },
     )
 }
+
+/**
+ * Why the import failed, what to do about it ([ImportJob.remedy]) and when it failed, with the
+ * actions its error allows: Retry when asking again can help, scanning the right link when this
+ * one will not import, nothing more when an app update brings the retry; Remove always.
+ */
+@Composable
+private fun FailedDetail(job: ImportJob, actions: FailedActions) {
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = stringResource(importErrorRes(job.errorCode)),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        job.remedy?.let { remedy ->
+            Text(
+                stringResource(remedy.hintRes),
+                color = secondary,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        job.finishedAt?.let { failedAt ->
+            Text(
+                text = stringResource(R.string.imports_failed_at, dayTimeLabel(failedAt)),
+                color = secondary,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        // Wraps when the labels do not fit on one line (never shortened to capitals).
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            when (job.remedy) {
+                ImportRemedy.RETRY -> TextButton(onClick = actions.onRetry) {
+                    Text(stringResource(R.string.imports_retry))
+                }
+
+                // The same link would be refused again: only another one helps.
+                ImportRemedy.SCAN_RIGHT_LINK -> TextButton(onClick = actions.onScan) {
+                    Text(stringResource(R.string.imports_scan_again))
+                }
+
+                ImportRemedy.AFTER_UPDATE, null -> Unit
+            }
+            TextButton(onClick = actions.onRemove) {
+                Text(stringResource(R.string.imports_remove))
+            }
+        }
+    }
+}
+
+private val ImportRemedy.hintRes: Int
+    get() = when (this) {
+        ImportRemedy.RETRY -> R.string.imports_hint_retry
+        ImportRemedy.AFTER_UPDATE -> R.string.imports_hint_after_update
+        ImportRemedy.SCAN_RIGHT_LINK -> R.string.imports_hint_wrong_link
+    }
 
 @Composable
 private fun ImportDetail(job: ImportJob, deleted: Boolean) {
@@ -214,8 +321,6 @@ private fun ImportDetail(job: ImportJob, deleted: Boolean) {
 
         job.status == ImportStatus.COMPLETED -> job.sourceHost
 
-        job.status == ImportStatus.FAILED -> error.orEmpty()
-
         retryAt != null && error != null ->
             stringResource(R.string.imports_retrying, clockTime(retryAt), error)
 
@@ -223,11 +328,7 @@ private fun ImportDetail(job: ImportJob, deleted: Boolean) {
     }
     Text(
         text = text,
-        color = if (job.status == ImportStatus.FAILED) {
-            MaterialTheme.colorScheme.error
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodySmall,
     )
 }

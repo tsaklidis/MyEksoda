@@ -9,19 +9,8 @@ import io.eksoda.core.model.ReceiptDetail
 import io.eksoda.core.model.ReceiptFilter
 import kotlinx.coroutines.flow.Flow
 
-/** Receipts and their import jobs, all local. */
-interface ReceiptRepository {
-    /**
-     * The spending history: receipts, and the expenses entered by hand whenever [filter] could
-     * match one (not with a merchant, store, product, review, warnings or refund filter).
-     */
-    fun getReceipts(filter: ReceiptFilter): Flow<PagingData<HistoryEntry>>
-
-    fun getReceipt(id: String): Flow<ReceiptDetail?>
-
-    /** The [limit] newest receipts and manual expenses (Home). */
-    fun getRecentReceipts(limit: Int): Flow<List<HistoryEntry>>
-
+/** Receipt links and their import jobs, all local: the scan, share and imports screens. */
+interface ImportRepository {
     /**
      * Saves an import job for a receipt link and queues it. A link Eksoda cannot read
      * gives [ImportSubmission.Rejected] and stores nothing.
@@ -37,7 +26,28 @@ interface ReceiptRepository {
     /** How many imports are still running. */
     val pendingImportCount: Flow<Int>
 
+    /** Retries a failed import its error lets the user retry ([ImportJob.canRetry]). */
     suspend fun retryImport(id: String): Result<Unit>
+
+    /**
+     * Removes a failed import and the link it stored. Fails for one that is importing or done;
+     * no receipt is ever deleted here.
+     */
+    suspend fun dismissImport(id: String): Result<Unit>
+}
+
+/** Stored receipts, all local. Importing them is [ImportRepository]. */
+interface ReceiptRepository {
+    /**
+     * The spending history: receipts, and the expenses entered by hand whenever [filter] could
+     * match one (not with a merchant, store, product, review, warnings or refund filter).
+     */
+    fun getReceipts(filter: ReceiptFilter): Flow<PagingData<HistoryEntry>>
+
+    fun getReceipt(id: String): Flow<ReceiptDetail?>
+
+    /** The [limit] newest receipts and manual expenses (Home). */
+    fun getRecentReceipts(limit: Int): Flow<List<HistoryEntry>>
 
     suspend fun deleteReceipt(id: String): Result<Unit>
 

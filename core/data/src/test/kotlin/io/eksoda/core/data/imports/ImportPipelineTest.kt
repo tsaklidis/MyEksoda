@@ -1,5 +1,6 @@
 package io.eksoda.core.data.imports
 
+import androidx.paging.testing.asSnapshot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkInfo
 import assertk.assertThat
@@ -15,6 +16,8 @@ import io.eksoda.core.data.imports.ImportHarness.Companion.METRO_SAMPLE
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
 import io.eksoda.core.data.imports.ImportHarness.Companion.NOW
 import io.eksoda.core.data.repository.receipts
+import io.eksoda.core.model.ImportRemedy
+import io.eksoda.core.model.ImportStatus
 import io.eksoda.core.model.ImportSubmission
 import io.eksoda.core.model.MatchStatus
 import io.eksoda.core.model.PaymentMethod
@@ -148,24 +151,29 @@ class ImportPipelineTest {
     }
 
     @Test
-    fun `a changed page fails at once, and a retry starts the job again`() = runTest {
+    fun `a changed page fails at once and waits for an app update`() = runTest {
         app.fetcher.failure = FormatChanged()
-        val jobId = (app.service.submit(Fixtures.url(MYMARKET)) as ImportSubmission.Queued).jobId
+        val submitted = app.service.submit(Fixtures.url(MYMARKET))
+        val jobId = (submitted as ImportSubmission.Queued).jobId
         app.runWorker(jobId)
         val failed = checkNotNull(app.jobs.get(jobId))
         assertThat(listOf(failed.status, failed.lastErrorCode))
             .isEqualTo(listOf("failed", FormatChanged().code.code))
         assertThat(failed.appVersionAtFailure).isNotNull()
 
-        assertThat(app.repository.retryImport(jobId).isSuccess).isTrue()
-        assertThat(app.jobs.get(jobId)?.status).isEqualTo(ImportService.STATUS_PENDING)
-        // Only a failed job can be retried.
+        // The same page would be read the same way: Retry is refused and changes nothing (the
+        // retry after an app update brings the parser fix).
         assertThat(app.repository.retryImport(jobId).exceptionOrNull())
             .isNotNull()
             .isInstanceOf<IllegalStateException>()
-        // Scanning the link again while it waits does not add a job.
+        assertThat(app.jobs.get(jobId)).isEqualTo(failed)
+        val listed = app.repository.getImportJobs(ImportStatus.FAILED).asSnapshot().single()
+        assertThat(listed.remedy).isEqualTo(ImportRemedy.AFTER_UPDATE)
+
+        // Scanning the link again answers the same error and adds no job.
         assertThat(app.service.submit(Fixtures.url(MYMARKET)))
-            .isEqualTo(ImportSubmission.AlreadyPending(jobId))
+            .isEqualTo(ImportSubmission.Rejected(FormatChanged().code.code))
+        assertThat(app.jobs.get(jobId)).isEqualTo(failed)
     }
 
     @Test

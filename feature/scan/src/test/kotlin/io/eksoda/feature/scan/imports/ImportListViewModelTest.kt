@@ -140,6 +140,19 @@ class ImportListViewModelTest {
         assertThat(receipts.calls).containsExactly("retryImport(failed)", "retryImport(done)")
     }
 
+    @Test
+    fun `a dismissed failed import leaves the list, and a refused one says so`() = runTest {
+        viewModel.effects.test {
+            viewModel.onEvent(ImportListEvent.Dismiss("failed"))
+            expectNoEvents()
+            receipts.failNext("dismissImport")
+            viewModel.onEvent(ImportListEvent.Dismiss("done"))
+            assertThat(awaitItem()).isEqualTo(ImportListEffect.DismissFailed)
+        }
+        assertThat(receipts.calls).containsExactly("dismissImport(failed)", "dismissImport(done)")
+        assertThat(viewModel.items.asSnapshot().map { it.id }).containsExactly("pending", "done")
+    }
+
     private fun job(id: String, status: ImportStatus) = ImportJob(
         id = id,
         status = status,

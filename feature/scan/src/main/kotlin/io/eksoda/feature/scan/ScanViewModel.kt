@@ -4,7 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.eksoda.core.data.repository.ReceiptRepository
+import io.eksoda.core.data.repository.ImportRepository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,7 +56,7 @@ sealed interface ScanEffect {
  */
 @HiltViewModel
 class ScanViewModel @Inject constructor(
-    private val receipts: ReceiptRepository,
+    private val receipts: ImportRepository,
     private val photoDecoder: PhotoQrReader,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ScanUiState())

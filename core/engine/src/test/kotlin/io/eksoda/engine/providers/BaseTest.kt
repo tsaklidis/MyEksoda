@@ -7,6 +7,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isSameInstanceAs
 import io.eksoda.engine.FormatChanged
+import io.eksoda.engine.NotAPurchase
 import io.eksoda.engine.UnsupportedProvider
 import io.eksoda.engine.UnsupportedUrlFormat
 import io.eksoda.engine.fetch.FetchedDocument
@@ -15,7 +16,9 @@ import io.eksoda.engine.providers.impact.IMPACT
 import io.eksoda.engine.text.fingerprint
 import io.eksoda.engine.url.ParsedUrl
 import io.eksoda.engine.url.parseSubmittedUrl
+import io.eksoda.engine.validation.CLEAN
 import kotlinx.coroutines.runBlocking
+import org.jsoup.nodes.Document
 import org.junit.jupiter.api.Test
 
 class BaseTest {
@@ -82,6 +85,27 @@ class BaseTest {
         val identity = REGISTRY.resolveUrl(receiptUrl).second
         assertFailure { parseWithLayouts(parseHtml("<html></html>"), identity, emptyList()) }
             .isInstanceOf<FormatChanged>()
+    }
+
+    /** A layout reading every page as [CLEAN] with the document type [typeCode]. */
+    private fun layoutOf(typeCode: String) = object : Layout {
+        override val name = "test/1"
+
+        override fun matches(document: Document) = true
+
+        override fun parse(document: Document, identity: UrlIdentity) =
+            CLEAN.copy(document = CLEAN.document.copy(typeCode = typeCode))
+    }
+
+    @Test
+    fun `a delivery note any layout reads is refused, not stored as a receipt`() {
+        val identity = REGISTRY.resolveUrl(receiptUrl).second
+        val page = parseHtml("<html></html>")
+        assertFailure { parseWithLayouts(page, identity, listOf(layoutOf(" 9.3 "))) }
+            .isInstanceOf<NotAPurchase>()
+            .hasMessage("not_a_purchase: document type  9.3 ")
+        val sale = parseWithLayouts(page, identity, listOf(layoutOf("11.1")))
+        assertThat(sale.document.typeCode).isEqualTo("11.1")
     }
 
     @Test

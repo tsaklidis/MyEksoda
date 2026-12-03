@@ -3,7 +3,7 @@ package io.eksoda.feature.scan.share
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.eksoda.core.data.repository.ReceiptRepository
+import io.eksoda.core.data.repository.ImportRepository
 import io.eksoda.feature.scan.ImportFeedback
 import io.eksoda.feature.scan.ReceiptLinks
 import io.eksoda.feature.scan.toFeedback
@@ -40,7 +40,7 @@ sealed interface ShareImportUiState {
  */
 @HiltViewModel
 class ShareImportViewModel @Inject constructor(
-    private val receipts: ReceiptRepository,
+    private val receipts: ImportRepository,
     private val files: SharedFileQrReader,
 ) : ViewModel() {
     private val _state = MutableStateFlow<ShareImportUiState>(ShareImportUiState.Idle)

@@ -33,7 +33,7 @@ class HomeViewModelTest {
     private val goals = FakeGoalsRepository()
     private val receipts = FakeReceiptRepository()
 
-    private fun viewModel() = HomeViewModel(analytics, goals, receipts)
+    private fun viewModel() = HomeViewModel(analytics, goals, receipts, receipts)
 
     private fun everythingLoads() {
         analytics.summary = Result.success(testSummary(spent = "42.00", needsReview = 3))
