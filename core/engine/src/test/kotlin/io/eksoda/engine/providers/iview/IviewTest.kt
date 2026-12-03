@@ -267,7 +267,8 @@ class IviewTest {
     @Test
     fun `sanitizing replaces the code, the buyer, the authentication code and the remarks`() {
         val code = "12345678901234567890"
-        val authCode = "0A1368E37E33D400732DF09E31DD14C4BB17D882"
+        // Made up, shaped like the page's 40-hex authentication code.
+        val authCode = "ABCDEF0123456789ABCDEF0123456789ABCDEF01"
         val raw = edited { document ->
             document.selectFirst("#customer_name")!!.text("Γιάννης Παπαδόπουλος")
             document.selectFirst("#authkey_code")!!.text(authCode)

@@ -165,6 +165,12 @@ private fun build(document: HtmlDocument, identity: UrlIdentity): CanonicalRecei
     if (soldQuantity.compareTo(summary.quantity) != 0) {
         throw FormatChanged("the item quantities do not add up to the printed total quantity")
     }
+    // The printout's own total must be its items' (a line read wrong, cut off, or a total that
+    // disagrees with them): the receipt is never stored with lines that do not make its total.
+    val itemsTotal = items.fold(BigDecimal("0")) { sum, line -> sum + line.gross }
+    if (itemsTotal.compareTo(summary.gross) != 0) {
+        throw InconsistentSource("the item amounts do not add up to the printed total")
+    }
     val footer = footer(summary.footer)
 
     return CanonicalReceipt(

@@ -123,6 +123,21 @@ class RapidSignTest {
     }
 
     @Test
+    fun `items that do not add up to the printed total are refused`() {
+        // One line read a cent off, and a total that disagrees with the lines.
+        for (changed in listOf(
+            replacing("ΕΙΔΗ 13% 1,94€ 13%", "ΕΙΔΗ 13% 1,95€ 13%"),
+            replacing("ΣΥΝΟΛΟ 26,76€", "ΣΥΝΟΛΟ 27,76€"),
+        )) {
+            assertFailure { parse(changed) }
+                .isInstanceOf<InconsistentSource>()
+                .hasMessage(
+                    "inconsistent_source: the item amounts do not add up to the printed total",
+                )
+        }
+    }
+
+    @Test
     fun `a delivery note is refused`() {
         assertFailure { parse(replacing("Απόδειξη λιανικής πώλησης", "Δελτίο Αποστολής")) }
             .isInstanceOf<NotAPurchase>()
@@ -222,20 +237,21 @@ class RapidSignTest {
 
     @Test
     fun `sanitizing replaces the access UUID, phone, authentication code and signature`() {
-        val realUuid = "95184768-ae47-4307-87c0-508d16cf8df2"
-        // The secrets as a real page prints them, in place of the fixture's fakes.
+        // Made-up values shaped like a real page's, in place of the fixture's fakes.
+        val pageUuid = "12345678-abcd-4ef0-9876-0123456789ab"
         val printed = mapOf(
             "ΤΚ: 10445, ΤΗΛ: 0000000000" to "ΤΚ: 10445, ΤΗΛ: 6912345678",
-            "Συμβολοσειρά : 0000000000000000" to "Συμβολοσειρά : 66F00C44BE317BF5",
-            "Υπογραφή : 0000000000000000" to "Υπογραφή : 8484C53CE2B0820A",
+            "Συμβολοσειρά : 0000000000000000" to "Συμβολοσειρά : 1A2B3C4D5E6F7A8B",
+            "Υπογραφή : 0000000000000000" to "Υπογραφή : 9C8D7E6F5A4B3C2D",
         )
         // The two values' second lines, in page order.
-        val continued = ArrayDeque(listOf("F5702BC370BC0D9FADD2F6F9", "D30356977FE05ADB28013C39"))
+        val continuations = listOf("ABCDEF0123456789ABCDEF01", "FEDCBA9876543210FEDCBA98")
+        val continued = ArrayDeque(continuations)
         val raw = edited { line ->
             printed[line] ?: if (line == "0".repeat(24)) continued.removeFirst() else line
-        }.replace(fakeUuid.uppercase(), realUuid.uppercase())
+        }.replace(fakeUuid.uppercase(), pageUuid.uppercase())
         val secrets = printed.values.map { it.substringAfterLast(' ') } +
-            listOf("F5702BC370BC0D9FADD2F6F9", "D30356977FE05ADB28013C39", realUuid.uppercase())
+            continuations + pageUuid.uppercase()
         for (value in secrets) assertThat(raw, name = value).contains(value)
 
         val result = RAPIDSIGN.sanitize(raw)

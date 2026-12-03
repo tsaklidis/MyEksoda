@@ -215,8 +215,8 @@ RapidSign (`invoices.rapidsign.gr`, MAT Advanced Technology): the QR link is
 `/invoices/preview/qr/<issuer VAT>/<document UUID>`, printed in capitals (`rapidsign/Urls.kt`);
 the UUID is the access token, not the UID. The page shows the till's printout as text
 (`div#RAWReceipt`, 32 columns, one `<br>` per line), read line by line (`linesOf`): issuer, document type (the line before the date), items with their amount and VAT
-rate (a quantity other than one on a second line), total, payments, total quantity (must equal
-the items'), MARK and UID. No net, VAT amounts or VAT breakdown are printed. The page's QR script
+rate (a quantity other than one on a second line), total (must equal the items' amounts, else
+`inconsistent_source`), payments, total quantity (must equal the items'), MARK and UID. No net, VAT amounts or VAT breakdown are printed. The page's QR script
 holds its own link, which must name the same issuer and UUID; the sanitizer keeps that script
 (`stripActiveContent`'s `keep`) with the UUID zeroed. A UUID RapidSign does not hold answers
 "synchronization pending" (`receipt_not_found`, retried).
