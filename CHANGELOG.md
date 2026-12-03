@@ -3,6 +3,35 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.16 - Receipts shared as a PDF or a picture
+
+Share a receipt's PDF or picture to Eksoda, and failed imports that tell you what to do next.
+Install it over 0.3.15 as usual: your data stays.
+
+### New
+
+- **Share a receipt as a PDF or a picture.** A shop's app that shares its e-receipt as a PDF or
+  an image (Lidl Plus, for one), a screenshot of a receipt, or several of them at once: Eksoda
+  is now in the share menu for them. It finds the receipt's QR code on your phone and asks to
+  import it, as it does for a shared link. Nothing is sent anywhere to read the file.
+- **Failed imports tell you what to do.** Each failed import in the imports list says why it
+  failed, when, and what helps: Retry when trying again can work, "Scan again" when this link
+  will not import (scan the receipt's own QR code), or nothing at all when the next app update
+  retries it by itself. Remove takes a failed import off the list; no receipt is deleted, and
+  you can scan its link again.
+
+### Fixed
+
+- **s1ecos receipts with a discount line.** An invoice with a discount (a Nespresso order, for
+  one) failed with "conflicting information"; it is now imported, the discount included.
+- **A delivery note is not a purchase.** The QR code of a delivery note ("Δελτίο Αποστολής",
+  which an e-shop may send beside the invoice) is now answered with a clear message: scan the
+  purchase's receipt or invoice instead. It used to fail as a changed receipt page.
+- **The receipt's code among several.** In a photo or a shared file with more than one QR code,
+  the receipt's link is picked, not a loyalty or app code printed above it.
+- **Scanning a link that cannot import again answers at once.** A link whose import failed for a
+  reason trying again cannot change is answered with that reason, without downloading it again.
+
 ## 0.3.15 - Expenses without a receipt
 
 Record what you paid without an e-receipt, and imports that keep a deleted receipt deleted.
