@@ -23,9 +23,9 @@ public enum class ErrorCode(
     PROVIDER_TIMEOUT("provider_timeout", RetryPolicy.TRANSIENT),
     PROVIDER_ERROR("provider_error", RetryPolicy.TRANSIENT),
     RECEIPT_NOT_FOUND("receipt_not_found", RetryPolicy.NOT_FOUND),
-    BLOCKED_DESTINATION("blocked_destination", RetryPolicy.NONE),
-    RESPONSE_TOO_LARGE("response_too_large", RetryPolicy.NONE),
-    UNEXPECTED_CONTENT_TYPE("unexpected_content_type", RetryPolicy.NONE),
+    BLOCKED_DESTINATION("blocked_destination", RetryPolicy.ON_REQUEST),
+    RESPONSE_TOO_LARGE("response_too_large", RetryPolicy.ON_REQUEST),
+    UNEXPECTED_CONTENT_TYPE("unexpected_content_type", RetryPolicy.ON_REQUEST),
     PROVIDER_FORMAT_CHANGED("provider_format_changed", RetryPolicy.NONE, retriedAfterUpdate = true),
     INCONSISTENT_SOURCE("inconsistent_source", RetryPolicy.NONE, retriedAfterUpdate = true),
     NOT_A_PURCHASE("not_a_purchase", RetryPolicy.NONE),
@@ -34,11 +34,44 @@ public enum class ErrorCode(
 
     override fun toString(): String = code
 
+    /**
+     * What the user can do about an import that failed with this code: Retry when its policy
+     * lets the user ask again, else wait for the app update that retries it, else nothing for
+     * this link (the document is not a purchase): only the receipt's own link imports.
+     */
+    public val remedy: Remedy
+        get() = when {
+            retry.userMayRetry -> Remedy.RETRY
+            retriedAfterUpdate -> Remedy.AFTER_UPDATE
+            else -> Remedy.SCAN_RIGHT_LINK
+        }
+
     public companion object {
         /** The code stored as [code], or null for one this version does not know. */
         public fun of(code: String?): ErrorCode? = entries.firstOrNull { it.code == code }
     }
 }
+
+/** What the user can do about a failed import ([ErrorCode.remedy], [remedyFor]). */
+public enum class Remedy {
+    /** Asking again may work: the user may retry. */
+    RETRY,
+
+    /** A page this version cannot read: it is retried by itself after an app update. */
+    AFTER_UPDATE,
+
+    /**
+     * The link is read correctly and will never import (a delivery note): asking again, or
+     * submitting it again, gives the same answer. Only another link (the receipt's own) helps.
+     */
+    SCAN_RIGHT_LINK,
+}
+
+/**
+ * The [Remedy] for a job that failed with [code]. A code this version does not know is an
+ * internal error ([userMayRetry]), retried.
+ */
+public fun remedyFor(code: String?): Remedy = ErrorCode.of(code)?.remedy ?: Remedy.RETRY
 
 public enum class RetryPolicy(public val code: String, public val userMayRetry: Boolean) {
     /** Network or provider trouble: retried. */
@@ -49,6 +82,14 @@ public enum class RetryPolicy(public val code: String, public val userMayRetry: 
 
     /** Retried once after an app update; the user may try again. */
     INTERNAL("internal", userMayRetry = true),
+
+    /**
+     * The provider's host answered with something other than its receipt page: an address
+     * Eksoda does not connect to (a filtering DNS resolver, a redirect elsewhere), another kind
+     * of response (a maintenance page) or one too large. Not retried by itself, since asking
+     * again at once likely gets the same answer, but it may differ later: the user may retry.
+     */
+    ON_REQUEST("on_request", userMayRetry = true),
 
     /**
      * Asking again reads the same page the same way: never retried by the user. A format change

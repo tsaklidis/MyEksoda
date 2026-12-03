@@ -20,8 +20,22 @@ internal object ReceiptLinks {
      * trimmed, so a shop's loyalty or app code printed before it is passed over. With no link,
      * the first code (it is then not a receipt), or null with no code at all.
      */
-    fun receiptCode(texts: List<String>): String? =
-        texts.firstOrNull(::isHttpsLink)?.trim() ?: texts.firstOrNull()
+    fun receiptCode(texts: List<String>): String? = receiptCode(texts) { it }
+
+    /**
+     * The same choice over codes read one source at a time (a reader, a page, a file), in order:
+     * [read] is called until a source gives an https link, which is returned at once. With no
+     * link, the first other code; a blank code counts as none. The one rule for every reader.
+     */
+    inline fun <T> receiptCode(sources: Iterable<T>, read: (T) -> String?): String? {
+        var other: String? = null
+        for (source in sources) {
+            val text = read(source)?.trim()?.takeIf(String::isNotEmpty) ?: continue
+            if (isHttpsLink(text)) return text
+            if (other == null) other = text
+        }
+        return other
+    }
 
     /** The first link in shared or pasted text ("Look at this https://…"). */
     fun extract(text: String): String? = LINK.find(text)?.value?.trimEnd('.', ',', ')', '"', '\'')

@@ -25,13 +25,16 @@ public data class ImportJob(
 
 /** What can be done about a failed import, by its error. */
 public enum class ImportRemedy {
-    /** Asking again may work (network, provider, not published yet, internal): Retry. */
+    /**
+     * Asking again may work (network, provider, not published yet, internal, the provider
+     * answering with no receipt page): Retry.
+     */
     RETRY,
 
     /** A page Eksoda cannot read yet: it is retried by itself after an app update. */
     AFTER_UPDATE,
 
-    /** Not a page Eksoda will read from this link (a delivery note, not a receipt page): scan the right one. */
+    /** The linked document will never import (a delivery note): scan the receipt's own link. */
     SCAN_RIGHT_LINK,
 }
 

@@ -23,10 +23,19 @@ class QrBitmapsTest {
         assertThat(QrBitmaps.sampleSize(1080, 6000)).isEqualTo(1)
         assertThat(QrBitmaps.sampleSize(1080, 2400)).isEqualTo(1)
         assertThat(QrBitmaps.sampleSize(6000, 1080)).isEqualTo(1)
+        assertThat(QrBitmaps.sampleSize(720, 11000)).isEqualTo(1)
         // Only when it is longer than the budget is it scaled, and then within it.
-        val sample = QrBitmaps.sampleSize(1440, 12000)
+        val sample = QrBitmaps.sampleSize(1080, 9000)
         assertThat(sample).isEqualTo(2)
-        assertThat((1440L / sample) * (12000L / sample)).isLessThanOrEqualTo(QrBitmaps.MAX_PIXELS)
+        assertThat((1080L / sample) * (9000L / sample)).isLessThanOrEqualTo(QrBitmaps.MAX_PIXELS)
+    }
+
+    @Test
+    fun `a wide phone's screenshot is read at half, as before`() {
+        // 1440 pixels wide: its code is large enough at 720, at a quarter of the memory.
+        assertThat(QrBitmaps.sampleSize(1440, 3200)).isEqualTo(2)
+        assertThat(QrBitmaps.sampleSize(1440, 12000)).isEqualTo(2)
+        assertThat(QrBitmaps.sampleSize(3200, 1440)).isEqualTo(2)
     }
 
     @Test
@@ -42,11 +51,20 @@ class QrBitmapsTest {
     }
 
     @Test
-    fun `the first two pages and the last are read, each once`() {
+    fun `the first two pages and the last are read first, each once`() {
         assertThat(QrBitmaps.pagesToRead(0)).isEqualTo(emptyList())
         assertThat(QrBitmaps.pagesToRead(1)).isEqualTo(listOf(0))
         assertThat(QrBitmaps.pagesToRead(2)).isEqualTo(listOf(0, 1))
         assertThat(QrBitmaps.pagesToRead(3)).isEqualTo(listOf(0, 1, 2))
-        assertThat(QrBitmaps.pagesToRead(40)).isEqualTo(listOf(0, 1, 39))
+    }
+
+    @Test
+    fun `the middle pages follow, within the page budget`() {
+        assertThat(QrBitmaps.pagesToRead(5)).isEqualTo(listOf(0, 1, 4, 2, 3))
+        assertThat(QrBitmaps.pagesToRead(8)).isEqualTo(listOf(0, 1, 7, 2, 3, 4, 5, 6))
+        // A long document: the budget, the first, the last, then the ones after the first.
+        val forty = QrBitmaps.pagesToRead(40)
+        assertThat(forty).isEqualTo(listOf(0, 1, 39, 2, 3, 4, 5, 6))
+        assertThat(forty.size).isEqualTo(QrBitmaps.MAX_PAGES)
     }
 }

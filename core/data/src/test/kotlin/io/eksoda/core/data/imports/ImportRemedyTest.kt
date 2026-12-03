@@ -6,30 +6,30 @@ import assertk.assertions.isNull
 import io.eksoda.core.data.imports.ImportService.Companion.remedyOf
 import io.eksoda.core.model.ImportRemedy
 import io.eksoda.engine.ErrorCode
+import io.eksoda.engine.Remedy
 import org.junit.Test
 
-/** The one rule for the imports list, Retry and a resubmitted link. */
+/**
+ * The one rule for the imports list, Retry and a resubmitted link: the engine's
+ * ([ErrorCode.remedy], tested there per code), for failed jobs only.
+ */
 class ImportRemedyTest {
     private fun failed(code: String?) = remedyOf(ImportService.STATUS_FAILED, code)
 
     @Test
-    fun `each error code has its remedy`() {
-        val expected = mapOf(
-            ErrorCode.PROVIDER_UNREACHABLE to ImportRemedy.RETRY,
-            ErrorCode.PROVIDER_TIMEOUT to ImportRemedy.RETRY,
-            ErrorCode.PROVIDER_ERROR to ImportRemedy.RETRY,
-            ErrorCode.RECEIPT_NOT_FOUND to ImportRemedy.RETRY,
-            ErrorCode.INTERNAL_ERROR to ImportRemedy.RETRY,
-            ErrorCode.PROVIDER_FORMAT_CHANGED to ImportRemedy.AFTER_UPDATE,
-            ErrorCode.INCONSISTENT_SOURCE to ImportRemedy.AFTER_UPDATE,
-            ErrorCode.NOT_A_PURCHASE to ImportRemedy.SCAN_RIGHT_LINK,
-            ErrorCode.UNEXPECTED_CONTENT_TYPE to ImportRemedy.SCAN_RIGHT_LINK,
-            ErrorCode.RESPONSE_TOO_LARGE to ImportRemedy.SCAN_RIGHT_LINK,
-            ErrorCode.BLOCKED_DESTINATION to ImportRemedy.SCAN_RIGHT_LINK,
-        )
-        for ((code, remedy) in expected) {
-            assertThat(failed(code.code), name = code.code).isEqualTo(remedy)
+    fun `a failed job has the engine's remedy for its code`() {
+        for (code in ErrorCode.entries) {
+            val expected = when (code.remedy) {
+                Remedy.RETRY -> ImportRemedy.RETRY
+                Remedy.AFTER_UPDATE -> ImportRemedy.AFTER_UPDATE
+                Remedy.SCAN_RIGHT_LINK -> ImportRemedy.SCAN_RIGHT_LINK
+            }
+            assertThat(failed(code.code), name = code.code).isEqualTo(expected)
         }
+        // The provider's answer, not the user's link: Retry, never "scan the right link".
+        assertThat(failed("unexpected_content_type")).isEqualTo(ImportRemedy.RETRY)
+        assertThat(failed("not_a_purchase")).isEqualTo(ImportRemedy.SCAN_RIGHT_LINK)
+        assertThat(failed("provider_format_changed")).isEqualTo(ImportRemedy.AFTER_UPDATE)
     }
 
     @Test

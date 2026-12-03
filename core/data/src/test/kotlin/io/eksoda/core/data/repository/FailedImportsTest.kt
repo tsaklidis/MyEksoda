@@ -19,6 +19,7 @@ import io.eksoda.core.model.ImportSubmission
 import io.eksoda.engine.FormatChanged
 import io.eksoda.engine.NotAPurchase
 import io.eksoda.engine.ProviderUnreachable
+import io.eksoda.engine.UnexpectedContentType
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -107,6 +108,23 @@ class FailedImportsTest {
         assertThat((submit(MYMARKET) as ImportSubmission.Queued).jobId).isEqualTo(jobId)
         assertThat(app.count("SELECT COUNT(*) FROM import_job")).isEqualTo(1)
         assertThat(app.jobs.get(jobId)?.status).isEqualTo("pending")
+    }
+
+    @Test
+    fun `a link the provider answered with no receipt page is fetched again`() = runTest {
+        // A maintenance page instead of the receipt: not retried by itself, but not the link's
+        // fault either. Retry is offered, and scanning the link again fetches it again.
+        app.fetcher.failure = UnexpectedContentType()
+        val jobId = queued(MYMARKET)
+        app.runWorker(jobId)
+        assertThat(app.jobs.get(jobId)?.status).isEqualTo("failed")
+        val listed = repository.getImportJobs(ImportStatus.FAILED).asSnapshot().single()
+        assertThat(listed.remedy).isEqualTo(ImportRemedy.RETRY)
+        app.fetcher.failure = null
+
+        assertThat((submit(MYMARKET) as ImportSubmission.Queued).jobId).isEqualTo(jobId)
+        app.runWorker(jobId)
+        assertThat(app.jobs.get(jobId)?.status).isEqualTo("completed")
     }
 
     @Test

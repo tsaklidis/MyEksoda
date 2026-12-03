@@ -66,24 +66,17 @@ class ShareImportViewModel @Inject constructor(
                 ?.let { ShareImportUiState.Confirm(it) }
                 ?: ShareImportUiState.NoLink
 
-            is SharedReceipt.File -> read(listOf(shared))
-
             is SharedReceipt.Files -> read(shared.files)
 
             SharedReceipt.Unreadable -> _state.value = ShareImportUiState.NoLink
         }
     }
 
-    private fun read(filesList: List<SharedReceipt.File>) {
+    /** The files in order until one holds a receipt link ([ReceiptLinks.receiptCode]). */
+    private fun read(shared: List<SharedReceipt.File>) {
         _state.value = ShareImportUiState.Reading
         reading = viewModelScope.launch {
-            val text = try {
-                decodeFirstCode(filesList)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
+            val text = ReceiptLinks.receiptCode(shared) { decode(it) }
             _state.value = when {
                 text == null -> ShareImportUiState.NoLink
                 ReceiptLinks.isHttpsLink(text) -> ShareImportUiState.Confirm(text)
@@ -92,14 +85,13 @@ class ShareImportViewModel @Inject constructor(
         }
     }
 
-    private suspend fun decodeFirstCode(filesList: List<SharedReceipt.File>): String? {
-        var firstNonLink: String? = null
-        for (file in filesList) {
-            val text = files.decode(file)?.trim() ?: continue
-            if (ReceiptLinks.isHttpsLink(text)) return text
-            if (firstNonLink == null) firstNonLink = text
-        }
-        return firstNonLink
+    /** A file that cannot be read is a file without a code, whatever reader is behind [files]. */
+    private suspend fun decode(file: SharedReceipt.File): String? = try {
+        files.decode(file)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     fun import() {

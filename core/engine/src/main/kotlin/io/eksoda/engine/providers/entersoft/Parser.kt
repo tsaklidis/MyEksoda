@@ -2,7 +2,6 @@ package io.eksoda.engine.providers.entersoft
 
 import io.eksoda.engine.FormatChanged
 import io.eksoda.engine.InconsistentSource
-import io.eksoda.engine.NotAPurchase
 import io.eksoda.engine.ReceiptNotFound
 import io.eksoda.engine.canonical.Address
 import io.eksoda.engine.canonical.Branch
@@ -18,7 +17,7 @@ import io.eksoda.engine.canonical.PriceBasis
 import io.eksoda.engine.canonical.Totals
 import io.eksoda.engine.canonical.VatEntry
 import io.eksoda.engine.mydata.Unit
-import io.eksoda.engine.mydata.isNotAPurchase
+import io.eksoda.engine.mydata.requirePurchase
 import io.eksoda.engine.providers.Layout
 import io.eksoda.engine.providers.UrlIdentity
 import io.eksoda.engine.providers.amount
@@ -307,8 +306,7 @@ private class Builder(private val document: HtmlDocument, private val url: UrlId
         val header = header()
         // The page is the linked receipt (its frame named it: framedBy); a delivery note is
         // refused before its amounts, which it may not print, are read.
-        val typeCode = documentType(header["title"]).first
-        if (isNotAPurchase(typeCode)) throw NotAPurchase("document type $typeCode")
+        requirePurchase(documentType(header["title"]).first)
         val freeRows = freeRows()
         val remarks = remarks(freeRows)
         val totalsRaw = labelMap(freeRows, TOTAL_LABELS).first

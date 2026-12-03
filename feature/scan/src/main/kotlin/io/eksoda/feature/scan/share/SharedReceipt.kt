@@ -11,9 +11,10 @@ sealed interface SharedReceipt {
 
     /**
      * A picture or a PDF of a receipt (a shop's app shares its e-receipt as a file), read for its
-     * QR code. [uri] stays readable while the app holds the share's grant.
+     * QR code. [uri] stays readable while the app holds the share's grant. Shared only within
+     * [Files], one file or more.
      */
-    data class File(val uri: Uri, val mimeType: String) : SharedReceipt
+    data class File(val uri: Uri, val mimeType: String)
 
     /** Pictures or PDFs shared with Eksoda, read in order for their QR code. */
     data class Files(val files: List<File>) : SharedReceipt

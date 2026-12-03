@@ -1,5 +1,6 @@
 package io.eksoda.engine.mydata
 
+import io.eksoda.engine.NotAPurchase
 import io.eksoda.engine.text.pyIsDigit
 import io.eksoda.engine.text.pyStrip
 import java.math.BigDecimal
@@ -66,6 +67,16 @@ public val NOT_A_PURCHASE_TYPES: Set<String> = setOf("9.3")
 /** Whether [typeCode] is a document type that records no purchase ([NOT_A_PURCHASE_TYPES]). */
 public fun isNotAPurchase(typeCode: String?): Boolean =
     typeCode.orEmpty().pyStrip() in NOT_A_PURCHASE_TYPES
+
+/**
+ * Refuses a document that records no purchase ([isNotAPurchase]) with [NotAPurchase]. A layout
+ * calls it once the page is known to be the linked document and before its amounts are read (a
+ * delivery note may print none); `parseWithLayouts` calls it again on every parsed receipt, so a
+ * layout that forgets cannot store one.
+ */
+public fun requirePurchase(typeCode: String?) {
+    if (isNotAPurchase(typeCode)) throw NotAPurchase("document type $typeCode")
+}
 
 /**
  * 8.2 VAT category → rate in percent (null: records without VAT, e.g. payroll). The order

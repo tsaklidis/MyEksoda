@@ -81,12 +81,15 @@ Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link alr
  ShareImportViewModel) is text with a link, a picture or PDF from another app's content provider
  (SharedReceipt.file: never file:// or Eksoda's own providers, even as `0@io.eksoda…`; the
  provider's type before the sender's; a link in shared text comes before a file shared beside
- it), or Unreadable (answered "no receipt link"). Files are read
- by SharedFileDecoder: pictures by QrImageDecoder, PDFs by PdfQrDecoder (PdfRenderer on white,
- the first two pages and the last; a PDF handed out as a pipe is never saved to read it), and
- the other reader when the type's finds nothing. Both read with BitmapQrReader and pick the
- receipt's code among several (ReceiptLinks.receiptCode: the https link over a loyalty code).
- Bitmap sizes: QrBitmaps, a photo's side within 2048, a long picture's pixels within 8 MP.)
+ it), or Unreadable (answered "no receipt link"). Files (SharedReceipt.Files, one or more) are
+ read by SharedFileDecoder: pictures by QrImageDecoder, PDFs by PdfQrDecoder (PdfRenderer on
+ white, one page at a time: the first two, the last, then those between, 8 at most; whether a
+ descriptor can be read is the renderer's call, and a pipe it cannot seek in is never saved
+ to read it), then the other reader unless the first found a link. One rule picks the
+ receipt's code everywhere, among a page's codes, a PDF's pages, the two readers and the
+ shared files (ReceiptLinks.receiptCode: the first https link, else the first other code).
+ Bitmap sizes: QrBitmaps, a photo's side within 2048, a long picture's narrow side within 1280
+ and its pixels within 8 MP.)
  → ReceiptRepository.importReceipt(url)               core:data/repository/ReceiptRepositoryImpl
  → ImportService.submit(rawUrl)                       core:data/imports/ImportService
      engine.resolve(url)  (Rejected(code) on InvalidUrl/Unsupported*: nothing stored)
@@ -110,10 +113,13 @@ Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link alr
  → ImportNotifier (opt-in, only when app not visible, never the URL)
 ImportStartup (app start): after-update retry of format_changed/inconsistent/internal
 failures once per versionCode; requeue pending jobs.
-A failed job's remedy (core:model `ImportRemedy`) is one rule, `ImportService.remedyOf`: Retry
-when its error's policy lets the user (core:engine `userMayRetry`: transient, not found,
-internal), else the after-update retry when the engine promises one
-(`ErrorCode.retriedAfterUpdate`, the list ImportStartup uses), else scanning the right link.
+A failed job's remedy (core:model `ImportRemedy`) is one rule, the engine's `ErrorCode.remedy`
+(`remedyFor(code)`, mapped by `ImportService.remedyOf`): Retry when its error's policy lets the
+user (`userMayRetry`: transient, not found, internal, and the provider answers no receipt page
+may change, `RetryPolicy.ON_REQUEST`: blocked destination, unexpected content type, response
+too large, which the worker does not retry by itself), else the after-update retry when the
+engine promises one (`ErrorCode.retriedAfterUpdate`, the list ImportStartup uses), else
+scanning the right link (a document that is no purchase).
 The imports list shows it (`ImportJob.remedy`: the hint, and Retry or "Scan again", which takes
 the list's place), ImportService.retry enforces it, and a resubmitted link whose failed job's
 remedy is not Retry is answered `Rejected(<its error>)` without fetching (scan and share show
@@ -130,10 +136,10 @@ retry policy: the worker's schedule and the user's Retry both read it) and `publ
 (never shown; UI maps `code` with `importErrorRes`). A document that records no purchase
 (`mydata` `NOT_A_PURCHASE_TYPES`: 9.3, a delivery note; from a printed title only the exact
 "Δελτίο Αποστολής", `vocabulary` `DOCUMENT_TYPE_LABELS`: an invoice that is also the delivery
-note is a sale) is refused as `not_a_purchase`. Each layout checks the type right after its
-identity checks and before reading amounts, which a delivery note may not carry (Impact,
-Epsilon/Parochos, Entersoft, AADE FHM); `parseWithLayouts` checks the parsed type again for any
-layout.
+note is a sale) is refused as `not_a_purchase` (`mydata.requirePurchase`). Each layout calls it
+right after its identity checks and before reading amounts, which a delivery note may not carry
+(Impact, Epsilon/Parochos, Entersoft, AADE FHM); `parseWithLayouts` calls it again on the
+parsed receipt, so a layout that forgets cannot store one.
 
 Providers: `engine/providers/{impact,s1ecos,entersoft,aadefhm,epsilon,parochos}/` each with
 `Urls.kt` (recognize), `Parser.kt` (layouts → `CanonicalReceipt`), `Sanitize.kt`; Impact also

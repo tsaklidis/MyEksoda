@@ -6,8 +6,10 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
@@ -22,6 +24,7 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.concurrent.thread
 
 /**
  * Receipts shared as files (a shop's app shares its e-receipt as a PDF or a long picture),
@@ -57,6 +60,32 @@ class SharedFileReadingTest {
     fun theCodeOnALaterPageIsRead() = runBlocking {
         val pdf = pdf(Page(595, 842, codeAt = null), Page(595, 842, codeAt = 0.1f))
         assertThat(pdfs.decode(pdf)).isEqualTo(QrSamples.LONG_LINK)
+    }
+
+    @Test
+    fun theCodeOnAMiddlePageIsRead() = runBlocking {
+        // Page 3 of 5: after the first two and the last, the pages between them are read.
+        val blank = Page(595, 842, codeAt = null)
+        val pdf = pdf(blank, blank, Page(595, 842, codeAt = 0.5f), blank, blank)
+        assertThat(pdfs.decode(pdf)).isEqualTo(QrSamples.LONG_LINK)
+    }
+
+    @Test
+    fun aPdfThroughAPipeIsLeftToTheOtherReader() = runBlocking {
+        // A descriptor the renderer cannot seek in: it says so, and the share falls back to the
+        // photo reader rather than ending without an answer.
+        val source = pdf(Page(595, 842, codeAt = 0.5f))
+        val (read, write) = ParcelFileDescriptor.createPipe()
+        val writer = thread {
+            // The reader may close its end first: a broken pipe here is expected.
+            runCatching {
+                ParcelFileDescriptor.AutoCloseOutputStream(write).use { out ->
+                    context.contentResolver.openInputStream(source)!!.use { it.copyTo(out) }
+                }
+            }
+        }
+        assertFailure { read.use { pdfs.decode(it) } }
+        writer.join()
     }
 
     @Test

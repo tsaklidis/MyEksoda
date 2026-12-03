@@ -2,7 +2,6 @@ package io.eksoda.engine.providers.aadefhm
 
 import io.eksoda.engine.FormatChanged
 import io.eksoda.engine.InconsistentSource
-import io.eksoda.engine.NotAPurchase
 import io.eksoda.engine.ReceiptNotFound
 import io.eksoda.engine.canonical.Address
 import io.eksoda.engine.canonical.Branch
@@ -17,7 +16,7 @@ import io.eksoda.engine.canonical.Payment
 import io.eksoda.engine.canonical.Totals
 import io.eksoda.engine.canonical.VatEntry
 import io.eksoda.engine.mydata.PaymentMethod
-import io.eksoda.engine.mydata.isNotAPurchase
+import io.eksoda.engine.mydata.requirePurchase
 import io.eksoda.engine.providers.Layout
 import io.eksoda.engine.providers.UrlIdentity
 import io.eksoda.engine.providers.amount
@@ -163,8 +162,7 @@ private fun build(document: HtmlDocument, identity: UrlIdentity): CanonicalRecei
         }
     }
     // The record is the linked receipt; a delivery note is refused before its amounts are read.
-    val typeCode = documentType(values["type_label"]).first
-    if (isNotAPurchase(typeCode)) throw NotAPurchase("document type $typeCode")
+    requirePurchase(documentType(values["type_label"]).first)
 
     val gross =
         num(required(values, "gross", "total"), "total")

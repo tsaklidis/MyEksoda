@@ -3,7 +3,6 @@ package io.eksoda.engine.providers.epsilon
 import io.eksoda.engine.FormatChanged
 import io.eksoda.engine.InconsistentSource
 import io.eksoda.engine.InvalidUrl
-import io.eksoda.engine.NotAPurchase
 import io.eksoda.engine.ReceiptNotFound
 import io.eksoda.engine.canonical.Address
 import io.eksoda.engine.canonical.Branch
@@ -19,10 +18,10 @@ import io.eksoda.engine.canonical.Totals
 import io.eksoda.engine.mydata.documentKind
 import io.eksoda.engine.mydata.isAbsent
 import io.eksoda.engine.mydata.isKnownVatCategory
-import io.eksoda.engine.mydata.isNotAPurchase
 import io.eksoda.engine.mydata.measurementUnit
 import io.eksoda.engine.mydata.normalizeCode
 import io.eksoda.engine.mydata.paymentMethod
+import io.eksoda.engine.mydata.requirePurchase
 import io.eksoda.engine.mydata.vatRate
 import io.eksoda.engine.providers.Layout
 import io.eksoda.engine.providers.UrlIdentity
@@ -200,8 +199,7 @@ private class Builder(
             ?: throw FormatChanged("missing required field invoiceHeader")
         // The XML is the linked document (checkLink); a delivery note is refused before its
         // amounts, which it may not carry, are read.
-        val typeCode = header.value("invoiceType")
-        if (isNotAPurchase(typeCode)) throw NotAPurchase("document type $typeCode")
+        requirePurchase(header.value("invoiceType"))
         val summary = invoice.child("invoiceSummary")
             ?: throw FormatChanged("missing required field invoiceSummary")
         val issuer = invoice.child("issuer")

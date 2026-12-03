@@ -179,7 +179,25 @@ class SharedReceiptTest {
     }
 
     @Test
-    fun `a code found by the first reader is not read again`() = runTest {
+    fun `a link found by the first reader is not read again`() = runTest {
+        val calls = mutableListOf<String>()
+        val decoder = SharedFileDecoder(
+            pictures = {
+                calls += "picture"
+                LINK
+            },
+            pdfs = {
+                calls += "pdf"
+                OTHER_LINK
+            },
+        )
+        assertThat(decoder.decode(SharedReceipt.File(shared, "image/png"))).isEqualTo(LINK)
+        assertThat(calls).containsExactly("picture")
+    }
+
+    @Test
+    fun `a link from the other reader wins over another code from the first`() = runTest {
+        // A PDF shared as a picture: the photo reader sees only the shop's loyalty code.
         val calls = mutableListOf<String>()
         val decoder = SharedFileDecoder(
             pictures = {
@@ -191,12 +209,20 @@ class SharedReceiptTest {
                 LINK
             },
         )
-        assertThat(decoder.decode(SharedReceipt.File(shared, "image/png"))).isEqualTo("LIDLPLUS:1")
-        assertThat(calls).containsExactly("picture")
+        assertThat(decoder.decode(SharedReceipt.File(shared, "image/png"))).isEqualTo(LINK)
+        assertThat(calls).containsExactly("picture", "pdf")
+        // With no link from either, the first reader's code is kept: it is not a receipt.
+        val noLink = SharedFileDecoder(pictures = { "LIDLPLUS:1" }, pdfs = { "WIFI:S:shop;;" })
+        assertThat(noLink.decode(SharedReceipt.File(shared, "image/png"))).isEqualTo("LIDLPLUS:1")
+        val laterCode = SharedFileDecoder(pictures = { null }, pdfs = { "LIDLPLUS:1" })
+        assertThat(
+            laterCode.decode(SharedReceipt.File(shared, "image/png")),
+        ).isEqualTo("LIDLPLUS:1")
     }
 
     private companion object {
         const val OWN_PACKAGE = "io.eksoda"
         const val LINK = "https://receipts.example.gr/v/1"
+        const val OTHER_LINK = "https://receipts.example.gr/v/2"
     }
 }

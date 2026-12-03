@@ -15,9 +15,9 @@ class ReceiptExceptionTest {
         ProviderUnreachable() to RetryPolicy.TRANSIENT,
         ProviderTimeout() to RetryPolicy.TRANSIENT,
         ProviderHttpError() to RetryPolicy.TRANSIENT,
-        BlockedDestination() to RetryPolicy.NONE,
-        ResponseTooLarge() to RetryPolicy.NONE,
-        UnexpectedContentType() to RetryPolicy.NONE,
+        BlockedDestination() to RetryPolicy.ON_REQUEST,
+        ResponseTooLarge() to RetryPolicy.ON_REQUEST,
+        UnexpectedContentType() to RetryPolicy.ON_REQUEST,
         ReceiptNotFound() to RetryPolicy.NOT_FOUND,
         FormatChanged() to RetryPolicy.NONE,
         InconsistentSource() to RetryPolicy.NONE,
@@ -63,6 +63,9 @@ class ReceiptExceptionTest {
                 ErrorCode.PROVIDER_UNREACHABLE,
                 ErrorCode.PROVIDER_TIMEOUT,
                 ErrorCode.PROVIDER_ERROR,
+                ErrorCode.BLOCKED_DESTINATION,
+                ErrorCode.RESPONSE_TOO_LARGE,
+                ErrorCode.UNEXPECTED_CONTENT_TYPE,
                 ErrorCode.RECEIPT_NOT_FOUND,
                 ErrorCode.INTERNAL_ERROR,
             ),
@@ -72,5 +75,35 @@ class ReceiptExceptionTest {
         assertThat(userMayRetry("a_newer_code")).isTrue()
         assertThat(userMayRetry(null)).isTrue()
         assertThat(ErrorCode.of("not_a_purchase")).isEqualTo(ErrorCode.NOT_A_PURCHASE)
+    }
+
+    @Test
+    fun `each error code has its remedy`() {
+        val expected = mapOf(
+            ErrorCode.PROVIDER_UNREACHABLE to Remedy.RETRY,
+            ErrorCode.PROVIDER_TIMEOUT to Remedy.RETRY,
+            ErrorCode.PROVIDER_ERROR to Remedy.RETRY,
+            ErrorCode.RECEIPT_NOT_FOUND to Remedy.RETRY,
+            ErrorCode.INTERNAL_ERROR to Remedy.RETRY,
+            // The provider's answer may differ later: not the user's link.
+            ErrorCode.BLOCKED_DESTINATION to Remedy.RETRY,
+            ErrorCode.RESPONSE_TOO_LARGE to Remedy.RETRY,
+            ErrorCode.UNEXPECTED_CONTENT_TYPE to Remedy.RETRY,
+            ErrorCode.PROVIDER_FORMAT_CHANGED to Remedy.AFTER_UPDATE,
+            ErrorCode.INCONSISTENT_SOURCE to Remedy.AFTER_UPDATE,
+            ErrorCode.NOT_A_PURCHASE to Remedy.SCAN_RIGHT_LINK,
+            // Refused before anything is stored; a job never fails with these.
+            ErrorCode.INVALID_URL to Remedy.SCAN_RIGHT_LINK,
+            ErrorCode.UNSUPPORTED_PROVIDER to Remedy.SCAN_RIGHT_LINK,
+            ErrorCode.UNSUPPORTED_URL_FORMAT to Remedy.SCAN_RIGHT_LINK,
+        )
+        assertThat(expected.keys).isEqualTo(ErrorCode.entries.toSet())
+        for ((code, remedy) in expected) {
+            assertThat(code.remedy, name = code.code).isEqualTo(remedy)
+            assertThat(remedyFor(code.code), name = code.code).isEqualTo(remedy)
+            assertThat(remedy == Remedy.RETRY, name = code.code).isEqualTo(userMayRetry(code.code))
+        }
+        assertThat(remedyFor("a_newer_code")).isEqualTo(Remedy.RETRY)
+        assertThat(remedyFor(null)).isEqualTo(Remedy.RETRY)
     }
 }

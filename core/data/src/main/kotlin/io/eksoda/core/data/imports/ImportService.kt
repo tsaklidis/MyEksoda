@@ -6,9 +6,9 @@ import io.eksoda.core.database.entity.ImportJobEntity
 import io.eksoda.core.model.ImportRemedy
 import io.eksoda.core.model.ImportSubmission
 import io.eksoda.engine.Engine
-import io.eksoda.engine.ErrorCode
+import io.eksoda.engine.Remedy
+import io.eksoda.engine.remedyFor
 import io.eksoda.engine.url.parseSubmittedUrl
-import io.eksoda.engine.userMayRetry
 import java.time.Clock
 import java.util.UUID
 import javax.inject.Inject
@@ -68,9 +68,9 @@ class ImportService @Inject constructor(
 
                 importedReceipt != null -> ImportSubmission.AlreadyImported(importedReceipt)
 
-                // Failed with an error asking again cannot change (the same rule as Retry): the
-                // answer is that error, at once, and nothing is fetched. Removing the import lets
-                // the link be tried anew.
+                // Failed with an error asking again cannot change (the same rule as Retry: the page
+                // was read, and this version reads it the same way): the answer is that error, at
+                // once, and nothing is fetched. Removing the import lets the link be tried anew.
                 remedyOf(existing.status, existing.lastErrorCode).let {
                     it != null && it != ImportRemedy.RETRY
                 } -> ImportSubmission.Rejected(checkNotNull(existing.lastErrorCode))
@@ -126,17 +126,19 @@ class ImportService @Inject constructor(
 
         /**
          * What the user can do about a job with [status] and its last [errorCode]: the one rule
-         * for the imports list, Retry and a resubmitted link. Null when it has not failed.
-         * Retry when the error's policy lets the user ([userMayRetry]: a code this version does
-         * not know counts as internal), else the retry after an app update when the engine
-         * promises one ([ErrorCode.retriedAfterUpdate], as [ImportStartup] does), else scanning
-         * the right link.
+         * for the imports list, Retry and a resubmitted link. Null when it has not failed. The
+         * rule is the engine's ([remedyFor]: a code this version does not know is retried as an
+         * internal error; the retry after an app update is the one [ImportStartup] makes).
          */
-        fun remedyOf(status: String, errorCode: String?): ImportRemedy? = when {
-            status != STATUS_FAILED -> null
-            userMayRetry(errorCode) -> ImportRemedy.RETRY
-            ErrorCode.of(errorCode)?.retriedAfterUpdate == true -> ImportRemedy.AFTER_UPDATE
-            else -> ImportRemedy.SCAN_RIGHT_LINK
-        }
+        fun remedyOf(status: String, errorCode: String?): ImportRemedy? =
+            if (status != STATUS_FAILED) {
+                null
+            } else {
+                when (remedyFor(errorCode)) {
+                    Remedy.RETRY -> ImportRemedy.RETRY
+                    Remedy.AFTER_UPDATE -> ImportRemedy.AFTER_UPDATE
+                    Remedy.SCAN_RIGHT_LINK -> ImportRemedy.SCAN_RIGHT_LINK
+                }
+            }
     }
 }

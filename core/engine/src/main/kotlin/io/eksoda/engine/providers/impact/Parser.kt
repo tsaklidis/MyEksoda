@@ -3,7 +3,6 @@ package io.eksoda.engine.providers.impact
 import io.eksoda.engine.FormatChanged
 import io.eksoda.engine.InconsistentSource
 import io.eksoda.engine.InvalidUrl
-import io.eksoda.engine.NotAPurchase
 import io.eksoda.engine.ReceiptNotFound
 import io.eksoda.engine.canonical.Address
 import io.eksoda.engine.canonical.Branch
@@ -21,9 +20,9 @@ import io.eksoda.engine.mydata.NEGATIVE_VALUES_LINE_TYPE
 import io.eksoda.engine.mydata.documentKind
 import io.eksoda.engine.mydata.isAbsent
 import io.eksoda.engine.mydata.isKnownVatCategory
-import io.eksoda.engine.mydata.isNotAPurchase
 import io.eksoda.engine.mydata.measurementUnit
 import io.eksoda.engine.mydata.normalizeCode
+import io.eksoda.engine.mydata.requirePurchase
 import io.eksoda.engine.mydata.vatRate
 import io.eksoda.engine.providers.Layout
 import io.eksoda.engine.providers.UrlIdentity
@@ -212,8 +211,7 @@ private class Builder(
         val identity = identity()
         // The page is the linked document; a delivery note prints no amounts in its commercial
         // view (observed 2026-12-01), so it is refused before they are read.
-        val typeCode = t.header["type_code"]
-        if (isNotAPurchase(typeCode)) throw NotAPurchase("document type $typeCode")
+        requirePurchase(t.header["type_code"])
         val document = document()
         val lines = lines()
         return CanonicalReceipt(
