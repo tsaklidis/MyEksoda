@@ -3,6 +3,7 @@ package io.eksoda.engine.fetch
 import io.eksoda.engine.BlockedDestination
 import io.eksoda.engine.FormatChanged
 import io.eksoda.engine.ProviderHttpError
+import io.eksoda.engine.ProviderRefused
 import io.eksoda.engine.ProviderTimeout
 import io.eksoda.engine.ProviderUnreachable
 import io.eksoda.engine.ReceiptNotFound
@@ -54,6 +55,9 @@ private const val CHUNK_SIZE = 64 * 1024
 private const val MIN_INTERVAL_MILLIS = 1_000L
 private const val STATUS_OK = 200
 private const val STATUS_NOT_FOUND = 404
+
+/** A refusal (unauthorized, forbidden, unavailable for legal reasons): a block, not a new page. */
+private val REFUSAL_STATUSES = setOf(401, 403, 451)
 private const val STATUS_TIMEOUT = 408
 private const val STATUS_TOO_MANY = 429
 private const val STATUS_SERVER_ERROR = 500
@@ -231,6 +235,8 @@ public class SafeFetcher internal constructor(
         if (status != STATUS_OK && status !in accept) {
             when {
                 status == STATUS_NOT_FOUND -> throw ReceiptNotFound("HTTP 404")
+
+                status in REFUSAL_STATUSES -> throw ProviderRefused("HTTP $status")
 
                 status == STATUS_TIMEOUT || status == STATUS_TOO_MANY ||
                     status >= STATUS_SERVER_ERROR ->

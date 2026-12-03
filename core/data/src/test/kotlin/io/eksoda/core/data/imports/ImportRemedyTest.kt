@@ -28,6 +28,7 @@ class ImportRemedyTest {
         }
         // The provider's answer, not the user's link: Retry, never "scan the right link".
         assertThat(failed("unexpected_content_type")).isEqualTo(ImportRemedy.RETRY)
+        assertThat(failed("provider_refused")).isEqualTo(ImportRemedy.RETRY)
         assertThat(failed("not_a_purchase")).isEqualTo(ImportRemedy.SCAN_RIGHT_LINK)
         assertThat(failed("provider_format_changed")).isEqualTo(ImportRemedy.AFTER_UPDATE)
     }
