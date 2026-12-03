@@ -62,7 +62,17 @@ class CriticalJourneysTest {
         // Every provider has at least one sample, so a new one is checked here too.
         val providers = fixtures.map { it.substringBefore('/') }.toSet()
         assertThat(providers)
-            .isEqualTo(setOf("aade_fhm", "entersoft", "epsilon", "impact", "parochos", "s1ecos"))
+            .isEqualTo(
+                setOf(
+                    "aade_fhm",
+                    "entersoft",
+                    "epsilon",
+                    "impact",
+                    "parochos",
+                    "rapidsign",
+                    "s1ecos",
+                ),
+            )
 
         val mismatches = fixtures.flatMap { fixture ->
             withApp { app -> importAndCompare(app, fixture) }
