@@ -32,7 +32,8 @@
     <string name="share_body">Eksoda will download it from %1$s.</string>
     <string name="share_import">Import</string>
     <string name="share_no_link_title">No receipt link</string>
-    <string name="share_no_link_body">What you shared doesn\'t contain a receipt link.</string>
+    <string name="share_no_link_body">What you shared doesn\'t contain a receipt link or a receipt\'s QR code.</string>
+    <string name="share_reading">Looking for the receipt\'s QR code…</string>
     <string name="ok">OK</string>
 
     <string name="imports_title">Imports</string>
@@ -47,6 +48,15 @@
     <string name="imports_receipt_deleted">Receipt was deleted</string>
     <string name="imports_retry">Retry</string>
     <string name="imports_retry_failed">The import couldn\'t be restarted.</string>
+    <string name="imports_failed_at">Failed: %1$s</string>
+    <string name="imports_hint_retry">Tap Retry to try again.</string>
+    <string name="imports_hint_after_update">Eksoda will try it again by itself after the next app update.</string>
+    <string name="imports_hint_wrong_link">Check that you scanned the receipt\'s own QR code, then try again.</string>
+    <string name="imports_scan_again">Scan again</string>
+    <string name="imports_remove">Remove</string>
+    <string name="imports_remove_title">Remove this import?</string>
+    <string name="imports_remove_body">Its link is deleted from this phone. No receipt is deleted, and you can scan it again.</string>
+    <string name="imports_remove_failed">The import couldn\'t be removed.</string>
     <string name="imports_empty_hint">Receipts you scan, paste or share show up here while they import.</string>
     <string name="scan_camera_settings">Open settings</string>
 </resources>

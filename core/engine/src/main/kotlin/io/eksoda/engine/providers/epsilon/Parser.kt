@@ -21,6 +21,7 @@ import io.eksoda.engine.mydata.isKnownVatCategory
 import io.eksoda.engine.mydata.measurementUnit
 import io.eksoda.engine.mydata.normalizeCode
 import io.eksoda.engine.mydata.paymentMethod
+import io.eksoda.engine.mydata.requirePurchase
 import io.eksoda.engine.mydata.vatRate
 import io.eksoda.engine.providers.Layout
 import io.eksoda.engine.providers.UrlIdentity
@@ -196,6 +197,9 @@ private class Builder(
             .forEach { unknown["invoice.$it"] = "" }
         val header = invoice.child("invoiceHeader")
             ?: throw FormatChanged("missing required field invoiceHeader")
+        // The XML is the linked document (checkLink); a delivery note is refused before its
+        // amounts, which it may not carry, are read.
+        requirePurchase(header.value("invoiceType"))
         val summary = invoice.child("invoiceSummary")
             ?: throw FormatChanged("missing required field invoiceSummary")
         val issuer = invoice.child("issuer")

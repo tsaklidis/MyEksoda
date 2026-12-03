@@ -16,6 +16,7 @@ import io.eksoda.engine.canonical.Payment
 import io.eksoda.engine.canonical.Totals
 import io.eksoda.engine.canonical.VatEntry
 import io.eksoda.engine.mydata.PaymentMethod
+import io.eksoda.engine.mydata.requirePurchase
 import io.eksoda.engine.providers.Layout
 import io.eksoda.engine.providers.UrlIdentity
 import io.eksoda.engine.providers.amount
@@ -160,6 +161,8 @@ private fun build(document: HtmlDocument, identity: UrlIdentity): CanonicalRecei
             throw InconsistentSource("the page echoes another receipt number than the link")
         }
     }
+    // The record is the linked receipt; a delivery note is refused before its amounts are read.
+    requirePurchase(documentType(values["type_label"]).first)
 
     val gross =
         num(required(values, "gross", "total"), "total")

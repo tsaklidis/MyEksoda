@@ -161,11 +161,13 @@ private fun MainNavHost(launch: AppLaunch?, onLaunchHandled: () -> Unit) {
                 composable<ScanDestination> {
                     ScanRoute(
                         onClose = { navController.navigateUp() },
-                        onShowImports = { navController.replaceScanWith(ImportsDestination) },
+                        onShowImports = {
+                            navController.replace<ScanDestination>(ImportsDestination)
+                        },
                         onViewReceipt = openReceipt,
                         // No receipt to scan: the form takes the scanner's place.
                         onAddManual = {
-                            navController.replaceScanWith(ManualExpenseDestination())
+                            navController.replace<ScanDestination>(ManualExpenseDestination())
                         },
                     )
                 }
@@ -176,6 +178,10 @@ private fun MainNavHost(launch: AppLaunch?, onLaunchHandled: () -> Unit) {
                     ImportListRoute(
                         onBack = { navController.navigateUp() },
                         onReceiptClick = openReceipt,
+                        // A failed link is fixed by scanning or pasting the right one, through
+                        // the usual submit. The scanner takes this screen's place, as the list
+                        // takes the scanner's: going back and forth never stacks them.
+                        onScan = { navController.replace<ImportsDestination>(ScanDestination) },
                     )
                 }
             }
@@ -190,7 +196,7 @@ private fun MainNavHost(launch: AppLaunch?, onLaunchHandled: () -> Unit) {
     }
     if (launch is AppLaunch.Share) {
         ShareImportDialog(
-            sharedText = launch.text,
+            shared = launch.shared,
             onDismiss = onLaunchHandled,
             onViewReceipt = { receiptId ->
                 onLaunchHandled()
@@ -206,10 +212,13 @@ private fun AnimatedContentScope.WithNavAnimation(content: @Composable () -> Uni
     CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this, content = content)
 }
 
-/** "Done" on the scan screen opens the imports list in its place. */
-private fun NavHostController.replaceScanWith(destination: Any) {
+/**
+ * Opens [destination] in place of the screen [T] ("Done" on the scanner opens the imports list,
+ * "Scan again" there opens the scanner): going back and forth never stacks them.
+ */
+private inline fun <reified T : Any> NavHostController.replace(destination: Any) {
     navigate(destination) {
-        popUpTo<ScanDestination> { inclusive = true }
+        popUpTo<T> { inclusive = true }
     }
 }
 

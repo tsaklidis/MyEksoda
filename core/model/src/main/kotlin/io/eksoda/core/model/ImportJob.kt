@@ -19,7 +19,24 @@ public data class ImportJob(
     /** The receipt's merchant and total, once imported. */
     val merchantName: String?,
     val total: Money?,
+    /** What the user can do about a failed job; null for one that has not failed. */
+    val remedy: ImportRemedy? = null,
 )
+
+/** What can be done about a failed import, by its error. */
+public enum class ImportRemedy {
+    /**
+     * Asking again may work (network, provider, not published yet, internal, the provider
+     * answering with no receipt page): Retry.
+     */
+    RETRY,
+
+    /** A page Eksoda cannot read yet: it is retried by itself after an app update. */
+    AFTER_UPDATE,
+
+    /** The linked document will never import (a delivery note): scan the receipt's own link. */
+    SCAN_RIGHT_LINK,
+}
 
 public enum class ImportStatus(public val code: String) {
     PENDING("pending"),
@@ -44,6 +61,10 @@ public sealed interface ImportSubmission {
     /** The link is already waiting to be imported. */
     public data class AlreadyPending(val jobId: String) : ImportSubmission
 
-    /** Not a receipt link Eksoda can read; [code] is the engine's error code (invalid_url, …). */
+    /**
+     * Not a receipt link Eksoda can read; [code] is the engine's error code (invalid_url, …).
+     * Also a link whose import already failed with an error asking again cannot change
+     * (not_a_purchase, provider_format_changed, …): nothing is fetched again.
+     */
     public data class Rejected(val code: String) : ImportSubmission
 }

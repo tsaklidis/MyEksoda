@@ -17,6 +17,7 @@ import io.eksoda.engine.canonical.PriceBasis
 import io.eksoda.engine.canonical.Totals
 import io.eksoda.engine.canonical.VatEntry
 import io.eksoda.engine.mydata.Unit
+import io.eksoda.engine.mydata.requirePurchase
 import io.eksoda.engine.providers.Layout
 import io.eksoda.engine.providers.UrlIdentity
 import io.eksoda.engine.providers.amount
@@ -303,6 +304,9 @@ private class Builder(private val document: HtmlDocument, private val url: UrlId
 
     fun build(): CanonicalReceipt {
         val header = header()
+        // The page is the linked receipt (its frame named it: framedBy); a delivery note is
+        // refused before its amounts, which it may not print, are read.
+        requirePurchase(documentType(header["title"]).first)
         val freeRows = freeRows()
         val remarks = remarks(freeRows)
         val totalsRaw = labelMap(freeRows, TOTAL_LABELS).first

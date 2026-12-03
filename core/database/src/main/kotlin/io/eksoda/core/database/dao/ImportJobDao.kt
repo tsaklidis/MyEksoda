@@ -105,6 +105,14 @@ interface ImportJobDao {
     )
     suspend fun requeueFailed(id: String, now: Long, byUser: Boolean): Int
 
+    /**
+     * Dismisses a failed job, and with it the link it stored. Only a failed one: a pending job is
+     * still importing, and a completed one is the record of its receipt (deleting a receipt is
+     * [markReceiptDeleted]). Import jobs are not synced, so nothing else is written.
+     */
+    @Query("DELETE FROM import_job WHERE id = :id AND status = 'failed'")
+    suspend fun deleteFailed(id: String): Int
+
     /** `claim`: count the attempt of a pending job. */
     @Query(
         """UPDATE import_job SET attempt_count = attempt_count + 1, updated_at = :now

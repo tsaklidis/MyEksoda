@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.eksoda.core.data.repository.ReceiptRepository
+import io.eksoda.core.data.repository.ImportRepository
 import io.eksoda.core.model.ImportJob
 import io.eksoda.core.model.ImportStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,10 +31,15 @@ sealed interface ImportListEvent {
     data class FilterChanged(val filter: ImportFilter) : ImportListEvent
 
     data class Retry(val jobId: String) : ImportListEvent
+
+    /** Remove a failed import (the screen has asked the user to confirm). */
+    data class Dismiss(val jobId: String) : ImportListEvent
 }
 
 sealed interface ImportListEffect {
     data object RetryFailed : ImportListEffect
+
+    data object DismissFailed : ImportListEffect
 }
 
 /**
@@ -43,7 +48,7 @@ sealed interface ImportListEffect {
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class ImportListViewModel @Inject constructor(private val receipts: ReceiptRepository) :
+class ImportListViewModel @Inject constructor(private val receipts: ImportRepository) :
     ViewModel() {
     private val _filter = MutableStateFlow(ImportFilter.ALL)
     val filter: StateFlow<ImportFilter> = _filter.asStateFlow()
@@ -62,6 +67,12 @@ class ImportListViewModel @Inject constructor(private val receipts: ReceiptRepos
             is ImportListEvent.Retry -> viewModelScope.launch {
                 if (receipts.retryImport(event.jobId).isFailure) {
                     _effects.send(ImportListEffect.RetryFailed)
+                }
+            }
+
+            is ImportListEvent.Dismiss -> viewModelScope.launch {
+                if (receipts.dismissImport(event.jobId).isFailure) {
+                    _effects.send(ImportListEffect.DismissFailed)
                 }
             }
         }

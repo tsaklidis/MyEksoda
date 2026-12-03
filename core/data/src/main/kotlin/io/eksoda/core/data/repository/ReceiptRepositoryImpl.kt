@@ -64,7 +64,8 @@ class ReceiptRepositoryImpl @Inject constructor(
     private val network: NetworkMonitor,
     private val clock: Clock,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
-) : ReceiptRepository {
+) : ReceiptRepository,
+    ImportRepository {
 
     override fun getReceipts(filter: ReceiptFilter): Flow<PagingData<HistoryEntry>> {
         val query = ReceiptQuery.list(filter)
@@ -112,7 +113,11 @@ class ReceiptRepositoryImpl @Inject constructor(
     override val pendingImportCount: Flow<Int> = jobs.observePendingCount()
 
     override suspend fun retryImport(id: String): Result<Unit> = runCatching {
-        check(importService.retry(id)) { "only a failed import can be retried" }
+        check(importService.retry(id)) { "only a failed import its error allows can be retried" }
+    }
+
+    override suspend fun dismissImport(id: String): Result<Unit> = runCatching {
+        check(importService.dismiss(id)) { "only a failed import can be dismissed" }
     }
 
     /**
@@ -339,6 +344,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             ?.let(Instant::ofEpochMilli),
         merchantName = merchantName,
         total = totalMinor?.let { money(it, currency ?: DEFAULT_CURRENCY) },
+        remedy = ImportService.remedyOf(status, lastErrorCode),
     )
 
     private companion object {

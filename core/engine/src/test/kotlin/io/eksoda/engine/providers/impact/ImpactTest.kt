@@ -273,4 +273,20 @@ class ImpactTest {
         assertThat(parseHtml(result.html, eshopIdentity).totals.gross.toPlainString())
             .isEqualTo("59.92")
     }
+
+    private fun titled(title: String) =
+        "<html><head><title>$title</title></head><body></body></html>"
+
+    @Test
+    fun `sanitizing replaces the buyer's VAT number in the page title`() {
+        // An invoice to a buyer is titled {issuer}_{buyer}_{date}_{series}_{number}.
+        val result = sanitizeHtml(titled("EL094062259_EL123456789_2026-11-09_ΕΛΕ1_895148"))
+        assertThat(
+            result.html,
+        ).contains("<title>EL094062259_EL000000000_2026-11-09_ΕΛΕ1_895148</title>")
+        assertThat(result.replaced).isEqualTo(mapOf("counterparty" to 1))
+        assertThat(sanitizeHtml(result.html).replaced).isEmpty()
+        // A receipt without a buyer is titled from the issuer and the date: nothing to replace.
+        assertThat(sanitizeHtml(titled("EL094062259_2026-11-09_ΕΛΕ1_895148")).replaced).isEmpty()
+    }
 }

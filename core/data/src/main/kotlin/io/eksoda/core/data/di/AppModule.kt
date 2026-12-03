@@ -22,6 +22,7 @@ import io.eksoda.core.data.repository.GoalsRepository
 import io.eksoda.core.data.repository.GoalsRepositoryImpl
 import io.eksoda.core.data.repository.HouseholdRepository
 import io.eksoda.core.data.repository.HouseholdRepositoryImpl
+import io.eksoda.core.data.repository.ImportRepository
 import io.eksoda.core.data.repository.ProductRepository
 import io.eksoda.core.data.repository.ProductRepositoryImpl
 import io.eksoda.core.data.repository.ReceiptFilterStore
@@ -110,4 +111,12 @@ interface RepositoryModule {
 
     @Binds
     fun bindGoalsRepository(implementation: GoalsRepositoryImpl): GoalsRepository
+}
+
+/** Receipt links and their import jobs: the same singleton as [ReceiptRepository]. */
+@Module
+@InstallIn(SingletonComponent::class)
+interface ImportRepositoryModule {
+    @Binds
+    fun bindImportRepository(implementation: ReceiptRepositoryImpl): ImportRepository
 }

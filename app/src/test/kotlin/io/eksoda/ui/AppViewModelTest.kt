@@ -9,6 +9,7 @@ import io.eksoda.core.model.Household
 import io.eksoda.core.testing.FakeHouseholdRepository
 import io.eksoda.core.testing.MainDispatcherRule
 import io.eksoda.core.testing.testHousehold
+import io.eksoda.feature.scan.share.SharedReceipt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
@@ -56,9 +57,9 @@ class AppViewModelTest {
     fun `a shared link or a notification is kept until it is handled`() = runTest {
         val viewModel = viewModel(FakeHouseholdRepository(testHousehold()))
         assertThat(viewModel.launch.value).isNull()
-        viewModel.onLaunch(AppLaunch.Share("look https://receipts.example.gr/v/1"))
-        assertThat(viewModel.launch.value)
-            .isEqualTo(AppLaunch.Share("look https://receipts.example.gr/v/1"))
+        val shared = SharedReceipt.Text("look https://receipts.example.gr/v/1")
+        viewModel.onLaunch(AppLaunch.Share(shared))
+        assertThat(viewModel.launch.value).isEqualTo(AppLaunch.Share(shared))
         viewModel.onLaunch(AppLaunch.OpenReceipt("receipt-1"))
         assertThat(viewModel.launch.value).isEqualTo(AppLaunch.OpenReceipt("receipt-1"))
         viewModel.onLaunchHandled()

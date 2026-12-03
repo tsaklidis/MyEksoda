@@ -16,11 +16,13 @@ import io.eksoda.engine.canonical.Payment
 import io.eksoda.engine.canonical.PriceBasis
 import io.eksoda.engine.canonical.Totals
 import io.eksoda.engine.canonical.VatEntry
+import io.eksoda.engine.mydata.NEGATIVE_VALUES_LINE_TYPE
 import io.eksoda.engine.mydata.documentKind
 import io.eksoda.engine.mydata.isAbsent
 import io.eksoda.engine.mydata.isKnownVatCategory
 import io.eksoda.engine.mydata.measurementUnit
 import io.eksoda.engine.mydata.normalizeCode
+import io.eksoda.engine.mydata.requirePurchase
 import io.eksoda.engine.mydata.vatRate
 import io.eksoda.engine.providers.Layout
 import io.eksoda.engine.providers.UrlIdentity
@@ -207,6 +209,9 @@ private class Builder(
     // --- build ----------------------------------------------------------------------------------
     fun build(): CanonicalReceipt {
         val identity = identity()
+        // The page is the linked document; a delivery note prints no amounts in its commercial
+        // view (observed 2026-12-01), so it is refused before they are read.
+        requirePurchase(t.header["type_code"])
         val document = document()
         val lines = lines()
         return CanonicalReceipt(
@@ -359,8 +364,10 @@ private class Builder(
 
     fun line(index: Int, c: Map<String, String>, t: Map<String, String>): Line {
         val where = "line $index"
-        val net = requiredNum(t, "net", "$where net")
-        val vat = requiredNum(t, "vat", "$where VAT")
+        val negative = normalizeCode(t["line_type_code"]) == NEGATIVE_VALUES_LINE_TYPE
+        fun taxAmount(key: String): BigDecimal? = num(t[key], where)?.let { signed(it, negative) }
+        val net = signed(requiredNum(t, "net", "$where net"), negative)
+        val vat = signed(requiredNum(t, "vat", "$where VAT"), negative)
         val gross = requiredNum(c, "Total", "$where total")
         agree(num(c["NetTotal"] ?: c[Labels.LINE_NET_TOTAL_ELISE], where), net, "$where net")
         agree(num(c["VATTotal"], where), vat, "$where VAT")
@@ -413,12 +420,12 @@ private class Builder(
             vatCategoryCode = category,
             vatRate = rate,
             vat = vat,
-            withheld = num(t["withheld"], where),
-            fees = num(t["fees"], where),
-            otherTaxes = num(t["other_taxes"], where),
-            stampDuty = num(t["stamp_duty"], where),
-            digitalFee = num(t["digital_fee"], where),
-            deductions = num(t["deductions"], where),
+            withheld = taxAmount("withheld"),
+            fees = taxAmount("fees"),
+            otherTaxes = taxAmount("other_taxes"),
+            stampDuty = taxAmount("stamp_duty"),
+            digitalFee = taxAmount("digital_fee"),
+            deductions = taxAmount("deductions"),
             merchantProductCode = code ?: c["Code"]?.ifEmpty { null },
             lineTypeCode = normalizeCode(t["line_type_code"]),
             annotationCode = normalizeCode(t["detail_type"]),
@@ -426,6 +433,15 @@ private class Builder(
             raw = raw,
         )
     }
+
+    /**
+     * A tax-view amount of a line: on a [negative] line (type [NEGATIVE_VALUES_LINE_TYPE], a
+     * discount) the tax view prints it without its minus sign, which the commercial view prints
+     * (s1ecos, observed 2026-12-01: "4,42" in the tax view, "-4,42" in the commercial one). An
+     * amount printed with its sign is read as printed. Quantities are never signed.
+     */
+    private fun signed(value: BigDecimal, negative: Boolean): BigDecimal =
+        if (negative && value.signum() > 0) value.negate() else value
 
     /**
      * The line's VAT rate: the tax view's category decides it, and the commercial column must

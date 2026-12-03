@@ -1,5 +1,6 @@
 package io.eksoda.engine.mydata
 
+import io.eksoda.engine.NotAPurchase
 import io.eksoda.engine.text.pyIsDigit
 import io.eksoda.engine.text.pyStrip
 import java.math.BigDecimal
@@ -57,6 +58,27 @@ public val CREDIT_NOTE_TYPES: Set<String> = setOf("5.1", "5.2", "11.4")
 public val SALE_TYPES: Set<String> = DOCUMENT_TYPES.keys - CREDIT_NOTE_TYPES
 
 /**
+ * 8.1 types that record no purchase: 9.3 Delivery Note ("Δελτίο Αποστολής") moves goods at no
+ * value; the sale has an invoice or a receipt of its own (an s1ecos e-shop order, observed
+ * 2026-12-01: the delivery note of 100 capsules at 0.00 and the sales invoice of 45.00).
+ */
+public val NOT_A_PURCHASE_TYPES: Set<String> = setOf("9.3")
+
+/** Whether [typeCode] is a document type that records no purchase ([NOT_A_PURCHASE_TYPES]). */
+public fun isNotAPurchase(typeCode: String?): Boolean =
+    typeCode.orEmpty().pyStrip() in NOT_A_PURCHASE_TYPES
+
+/**
+ * Refuses a document that records no purchase ([isNotAPurchase]) with [NotAPurchase]. A layout
+ * calls it once the page is known to be the linked document and before its amounts are read (a
+ * delivery note may print none); `parseWithLayouts` calls it again on every parsed receipt, so a
+ * layout that forgets cannot store one.
+ */
+public fun requirePurchase(typeCode: String?) {
+    if (isNotAPurchase(typeCode)) throw NotAPurchase("document type $typeCode")
+}
+
+/**
  * 8.2 VAT category → rate in percent (null: records without VAT, e.g. payroll). The order
  * matters: `vatCategoryForRate` depends on it.
  */
@@ -92,8 +114,15 @@ public val PAYMENT_METHODS: Map<String, PaymentMethod> = mapOf(
     "8" to PaymentMethod.BANK, // direct payments IRIS
 )
 
-// Line type (8.16) and remark (8.15) codes are only stored as printed (Line.lineTypeCode,
-// Line.annotationCode); nothing interprets them.
+// Line type (8.16) and remark (8.15) codes are stored as printed (Line.lineTypeCode,
+// Line.annotationCode). Only the line type below is interpreted.
+
+/**
+ * Line type 7, "negative sign of values": the line's amounts are negative (a discount line), but
+ * myDATA records them without their sign. A page's tax view prints them so (an s1ecos discount
+ * line, observed 2026-12-01).
+ */
+public const val NEGATIVE_VALUES_LINE_TYPE: String = "7"
 
 /**
  * Trims a code; blank means absent. Integer codes lose leading zeros ("07" → "7").

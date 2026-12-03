@@ -58,10 +58,8 @@ class ImportStartup @Inject constructor(
 
     private companion object {
         val LAST_VERSION_KEY = longPreferencesKey("last_started_version_code")
-        val AFTER_UPDATE_CODES = listOf(
-            ErrorCode.PROVIDER_FORMAT_CHANGED.code,
-            ErrorCode.INCONSISTENT_SOURCE.code,
-            ErrorCode.INTERNAL_ERROR.code,
-        )
+
+        /** The engine's list: the imports screen promises this retry for the same codes. */
+        val AFTER_UPDATE_CODES = ErrorCode.entries.filter { it.retriedAfterUpdate }.map { it.code }
     }
 }

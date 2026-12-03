@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.eksoda.core.data.repository.AnalyticsRepository
 import io.eksoda.core.data.repository.GoalsRepository
+import io.eksoda.core.data.repository.ImportRepository
 import io.eksoda.core.data.repository.ReceiptRepository
 import io.eksoda.core.model.CategorySpending
 import io.eksoda.core.model.HistoryEntry
@@ -68,6 +69,7 @@ class HomeViewModel @Inject constructor(
     private val analytics: AnalyticsRepository,
     private val goals: GoalsRepository,
     receipts: ReceiptRepository,
+    imports: ImportRepository,
 ) : ViewModel() {
     private val retries = MutableStateFlow(0)
 
@@ -75,7 +77,7 @@ class HomeViewModel @Inject constructor(
 
     val uiState: StateFlow<HomeUiState> = combine(
         figures.map<Figures, Figures?> { it }.onStart { emit(null) },
-        receipts.pendingImportCount,
+        imports.pendingImportCount,
         receipts.getRecentReceipts(RECENT_COUNT),
     ) { figures, importing, recent ->
         HomeUiState(

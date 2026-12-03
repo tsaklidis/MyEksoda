@@ -76,7 +76,20 @@ a drawable and its arm in `core:ui` `MerchantLogos.kt` (the `when` will not comp
 ```
 Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link already sent this
  session, a photo or paste always sends it, a link whose submit failed unexpectedly is forgotten
- so any of the three retries it; photos are read through PhotoQrReader, zxing-cpp's QrImageDecoder)
+ so any of the three retries it; photos are read through PhotoQrReader, zxing-cpp's QrImageDecoder.
+ A share (MainActivity → SharedReceipt.fromShare → AppLaunch.Share → ShareImportDialog/
+ ShareImportViewModel) is text with a link, a picture or PDF from another app's content provider
+ (SharedReceipt.file: never file:// or Eksoda's own providers, even as `0@io.eksoda…`; the
+ provider's type before the sender's; a link in shared text comes before a file shared beside
+ it), or Unreadable (answered "no receipt link"). Files (SharedReceipt.Files, one or more) are
+ read by SharedFileDecoder: pictures by QrImageDecoder, PDFs by PdfQrDecoder (PdfRenderer on
+ white, one page at a time: the first two, the last, then those between, 8 at most; whether a
+ descriptor can be read is the renderer's call, and a pipe it cannot seek in is never saved
+ to read it), then the other reader unless the first found a link. One rule picks the
+ receipt's code everywhere, among a page's codes, a PDF's pages, the two readers and the
+ shared files (ReceiptLinks.receiptCode: the first https link, else the first other code).
+ Bitmap sizes: QrBitmaps, a photo's side within 2048, a long picture's narrow side within 1280
+ and its pixels within 8 MP.)
  → ReceiptRepository.importReceipt(url)               core:data/repository/ReceiptRepositoryImpl
  → ImportService.submit(rawUrl)                       core:data/imports/ImportService
      engine.resolve(url)  (Rejected(code) on InvalidUrl/Unsupported*: nothing stored)
@@ -100,12 +113,33 @@ Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link alr
  → ImportNotifier (opt-in, only when app not visible, never the URL)
 ImportStartup (app start): after-update retry of format_changed/inconsistent/internal
 failures once per versionCode; requeue pending jobs.
+A failed job's remedy (core:model `ImportRemedy`) is one rule, the engine's `ErrorCode.remedy`
+(`remedyFor(code)`, mapped by `ImportService.remedyOf`): Retry when its error's policy lets the
+user (`userMayRetry`: transient, not found, internal, and the provider answers no receipt page
+may change, `RetryPolicy.ON_REQUEST`: blocked destination, unexpected content type, response
+too large, which the worker does not retry by itself), else the after-update retry when the
+engine promises one (`ErrorCode.retriedAfterUpdate`, the list ImportStartup uses), else
+scanning the right link (a document that is no purchase).
+The imports list shows it (`ImportJob.remedy`: the hint, and Retry or "Scan again", which takes
+the list's place), ImportService.retry enforces it, and a resubmitted link whose failed job's
+remedy is not Retry is answered `Rejected(<its error>)` without fetching (scan and share show
+the error). Remove (after a confirmation) deletes only a failed job and its stored link
+(ImportService.dismiss, `ImportJobDao.deleteFailed`; import jobs are not synced, no tombstone);
+the link can then be tried anew. Screens reach imports through `ImportRepository` (submit, list,
+pending count, retry, remove), bound to `ReceiptRepositoryImpl` like `ReceiptRepository`.
 ```
 
 Engine entry point: `core/engine/.../engine/Engine.kt`: `resolve(rawUrl): ResolvedLink`,
 `suspend read(link): ParsedReceipt(receipt: CanonicalReceipt, issues)`. Errors are the
-sealed `ReceiptException` (`ReceiptException.kt`) with `code`, retry policy and
-`publicMessage` (never shown; UI maps `code` with `importErrorRes`).
+sealed `ReceiptException` (`ReceiptException.kt`) with `code` (`ErrorCode`, which carries the
+retry policy: the worker's schedule and the user's Retry both read it) and `publicMessage`
+(never shown; UI maps `code` with `importErrorRes`). A document that records no purchase
+(`mydata` `NOT_A_PURCHASE_TYPES`: 9.3, a delivery note; from a printed title only the exact
+"Δελτίο Αποστολής", `vocabulary` `DOCUMENT_TYPE_LABELS`: an invoice that is also the delivery
+note is a sale) is refused as `not_a_purchase` (`mydata.requirePurchase`). Each layout calls it
+right after its identity checks and before reading amounts, which a delivery note may not carry
+(Impact, Epsilon/Parochos, Entersoft, AADE FHM); `parseWithLayouts` calls it again on the
+parsed receipt, so a layout that forgets cannot store one.
 
 Providers: `engine/providers/{impact,s1ecos,entersoft,aadefhm,epsilon,parochos}/` each with
 `Urls.kt` (recognize), `Parser.kt` (layouts → `CanonicalReceipt`), `Sanitize.kt`; Impact also
@@ -154,6 +188,15 @@ parser version, read by Impact's layout (`impact/Parser.kt` `Site`: code, versio
 rule; `parsePage`) and Impact's sanitizer. Its QR link is `/v/<prefix><VAT>-<number>-<40-hex
 authentication code>-<GUID>` (`s1ecos/Urls.kt`); the page prints the `/p/` form, which must have
 the same issuer and access GUID (`printsLink`). Neither 40-hex id is the myDATA UID.
+A line of myDATA type 7 ("negative sign of values", `NEGATIVE_VALUES_LINE_TYPE`: a discount
+line) prints its amounts unsigned in the tax view and signed in the commercial one; the parser
+negates a positive tax-view amount of such a line (`signed`; one printed with its sign is read as
+printed) before the views are compared. A page that names a buyer also has the buyer's VAT number
+in its `<title>` (`{issuer}_{buyer}_{date}_{series}_{number}`), which the sanitizer fakes. A
+delivery note's other party ("Λοιπές συσχετιζόμενες οντοτήτες") is kept only when it is the
+carrier the commercial view names (`div.Transporter`, the same VAT number), else faked like the
+buyer; the order details' order number and reference code (`section-distributordetails`, never
+read) are faked wherever the page repeats them, the receipt element's id included.
 Entersoft (`e-invoicing.gr`) has two link forms (`entersoft/Urls.kt` `EntersoftLink`): the
 current `/edocuments/ViewInvoice/<ofenm>/<uuid>_<token>` (`DocumentLink`) and, printed until
 2025, `/edocuments/ViewInvoice?ct=…&id=<40 hex>&s=…&h=<token>` (`LegacyLink`; its id is the
@@ -320,7 +363,8 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   `@Provides` per DAO),
   `di/CoreModule.kt` (`Clock`, `@IoDispatcher`, `@DefaultDispatcher`). Parsing and analytics
   on Default, database and network on IO.
-- Repositories: Receipt, ReceiptOptions, ReceiptFilterStore (the receipt list's last filters
+- Repositories: Receipt, Import (receipt links and their jobs, the same `ReceiptRepositoryImpl`),
+  ReceiptOptions, ReceiptFilterStore (the receipt list's last filters
   in DataStore, ids only, names re-read from the database), Household, Product, Review (queue,
   link, create, reclassify), Catalog (categories, merchant rename and default category;
   refusals are `CatalogException`), Analytics (summary, by category with buckets, by merchant,
