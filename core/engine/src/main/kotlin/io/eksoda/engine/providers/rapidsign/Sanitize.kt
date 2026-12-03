@@ -1,5 +1,6 @@
 package io.eksoda.engine.providers.rapidsign
 
+import io.eksoda.engine.providers.NO_BREAK_SPACE
 import io.eksoda.engine.providers.Provider
 import io.eksoda.engine.providers.SanitizeResult
 import io.eksoda.engine.providers.Secrets

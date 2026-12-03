@@ -72,6 +72,8 @@ public val PAYMENT_LABELS: Map<String, PaymentMethod> = index(
     "WEB BANKING" to PaymentMethod.BANK,
     "IRIS" to PaymentMethod.BANK,
     "ΚΑΤΑΘΕΣΗ" to PaymentMethod.BANK,
+    // myDATA 1, a domestic payment account (iView / Oxygen).
+    "Τραπεζική κατάθεση σε λογαριασμό εσωτερικού" to PaymentMethod.BANK,
     "ΕΠΙ ΠΙΣΤΩΣΕΙ" to PaymentMethod.OTHER,
     "ΕΠΙΤΑΓΗ" to PaymentMethod.OTHER,
 )
