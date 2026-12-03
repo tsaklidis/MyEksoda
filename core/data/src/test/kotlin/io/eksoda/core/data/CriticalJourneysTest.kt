@@ -70,6 +70,7 @@ class CriticalJourneysTest {
                     "impact",
                     "iview",
                     "parochos",
+                    "primer",
                     "rapidsign",
                     "s1ecos",
                 ),
@@ -86,6 +87,7 @@ class CriticalJourneysTest {
         when {
             fixture.startsWith("entersoft/") -> app.fetcher.serveEntersoft(fixture)
             Fixtures.isXml(fixture) -> app.fetcher.serveXml(fixture)
+            Fixtures.isJson(fixture) -> app.fetcher.serveJson(fixture)
             else -> app.fetcher.serve(fixture)
         }
         val jobId = app.import(fixture)
