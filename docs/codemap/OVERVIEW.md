@@ -11,7 +11,7 @@ line range. Keep this file current when a change adds a module, a pipeline step 
 
 Your receipts never leave the phone: no account, no analytics, no crash reporting.
 The only network traffic is HTTPS GETs to the receipt providers (Impact, s1ecos, Entersoft,
-AADE, Epsilon Digital, Parochos, RapidSign), and, only when the user turns household sync on, encrypted sessions with
+AADE, Epsilon Digital, Parochos, RapidSign, iView), and, only when the user turns household sync on, encrypted sessions with
 the household's phones on the local network (private addresses, never the internet).
 Data is in a SQLCipher database; Android cloud backup is off (`allowBackup=false`,
 `dataExtractionRules`); the user's own encrypted export is the only backup.
@@ -141,10 +141,11 @@ right after its identity checks and before reading amounts, which a delivery not
 (Impact, Epsilon/Parochos, Entersoft, AADE FHM); `parseWithLayouts` calls it again on the
 parsed receipt, so a layout that forgets cannot store one.
 
-Providers: `engine/providers/{impact,s1ecos,entersoft,aadefhm,epsilon,parochos,rapidsign}/` each with
+Providers: `engine/providers/{impact,s1ecos,entersoft,aadefhm,epsilon,parochos,rapidsign,iview}/` each with
 `Urls.kt` (recognize), `Parser.kt` (layouts → `CanonicalReceipt`), `Sanitize.kt`; Impact also
 `Labels.kt`, `Views.kt`. Shared: `Base.kt` (`Provider`, `Layout`, `UrlIdentity`,
-`maskUrl`), `Registry.kt` (`REGISTRY`), `Html.kt` (`textOf`, Jsoup), `Sanitizing.kt`.
+`maskUrl`), `Registry.kt` (`REGISTRY`), `Html.kt` (`textOf`, `linesOf`: text split at `<br>`,
+Jsoup), `Sanitizing.kt`.
 The registry finds a provider by exact host (`Provider.hosts`), then by `Provider.hostPattern`
 (only Epsilon has one). One host, one provider: a listed host matching another provider's
 pattern fails at startup, and a host two patterns match is refused. A provider with a pattern
@@ -212,13 +213,24 @@ with the line's VAT rate added. A merchant found printing prices before VAT is a
 RapidSign (`invoices.rapidsign.gr`, MAT Advanced Technology): the QR link is
 `/invoices/preview/qr/<issuer VAT>/<document UUID>`, printed in capitals (`rapidsign/Urls.kt`);
 the UUID is the access token, not the UID. The page shows the till's printout as text
-(`div#RAWReceipt`, 32 columns, one `<br>` per line), read line by line (`rapidsign/Parser.kt`
-`printedLines`): issuer, document type (the line before the date), items with their amount and VAT
+(`div#RAWReceipt`, 32 columns, one `<br>` per line), read line by line (`linesOf`): issuer, document type (the line before the date), items with their amount and VAT
 rate (a quantity other than one on a second line), total, payments, total quantity (must equal
 the items'), MARK and UID. No net, VAT amounts or VAT breakdown are printed. The page's QR script
 holds its own link, which must name the same issuer and UUID; the sanitizer keeps that script
 (`stripActiveContent`'s `keep`) with the UUID zeroed. A UUID RapidSign does not hold answers
 "synchronization pending" (`receipt_not_found`, retried).
+iView (`www.iview.gr`, Oxygen Pelatologio; the bare `iview.gr` redirects to it): the link is
+`/<20-digit document code>`, the access token, not the UID (`iview/Urls.kt`). The page has a
+summary card (`#company_afm`, `#uid_code`, `#mark_code`, two `p#price_value`) and the printable
+document (`#printable_html_pdf`), which is read (`iview/Parser.kt`): the provider block (MARK,
+UID), the header cell of labeled lines (type, series, number, date, payment method), the issuer's
+cell, the lines table by its column labels (unit price and values before VAT: `PriceBasis.NET`),
+the totals and the VAT breakdown. The card must agree on issuer, UID, MARK, total and amount
+payable (`crossChecked`). Amounts have a decimal point; the date has no time of day
+(`DATE_ONLY`). The printed link must carry the link's code. The buyer's cell, the delivery
+details (`#transfer_data`), the remarks and the customer balance are never read; the sanitizer
+fakes them, the code everywhere it appears, the QR image and the CSRF token. An unknown code
+answers "Δεν βρέθηκε παραστατικό" (`receipt_not_found`).
 Fixtures: `testdata/fixtures/<provider>/` (sample page + expected JSON), edited with the parser.
 `EpsilonTest` compares its fixture with the golden JSON and, on a difference, writes the
 actual output to `core/engine/build/golden/` for review.

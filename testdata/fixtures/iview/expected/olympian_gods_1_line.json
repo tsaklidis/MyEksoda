@@ -1,0 +1,125 @@
+{
+  "branch": {
+    "address": {
+      "city": null,
+      "country": null,
+      "number": null,
+      "postal_code": "19007",
+      "street": "ΑΓΙΟΥ ΠΑΝΤΕΛΕΗΜΩΝΟΣ 3 ΜΑΡΑΘΩΝΑΣ"
+    },
+    "number": null
+  },
+  "coverage": {
+    "cross_checked": true,
+    "issue_time": "date_only",
+    "line_items": true,
+    "line_tax_amounts": false,
+    "mydata_registered": true,
+    "official_codes": false
+  },
+  "culture": "en",
+  "document": {
+    "currency": "EUR",
+    "formatted_number": "E-72506",
+    "issued_at": "2026-08-14T00:00:00+03:00",
+    "issued_date": "2026-08-14",
+    "kind": "sale",
+    "number": "72506",
+    "series": "E",
+    "type_code": "11.1",
+    "type_label": "ΑΠΟΔΕΙΞΗ ΛΙΑΝΙΚΗΣ ΠΩΛΗΣΗΣ"
+  },
+  "identity": {
+    "cancellation_mark": null,
+    "mark": "400014857582648",
+    "source_key": null,
+    "transmission_failure": false,
+    "uid": "7A5698C8E6987AA86D5705BD8552FF16640D0639"
+  },
+  "issuer": {
+    "activity": "ΛΙΑΝΙΚΟ ΕΜΠΟΡΙΟ ΕΙΔΩΝ ΥΓΙΕΙΝΗΣ ΔΙΑΤΡΟΦΗΣ",
+    "address": null,
+    "country_code": "GR",
+    "gemi_number": null,
+    "legal_name": "ΤΡΙΑΙΝΑ ΙΔΙΩΤΙΚΗ ΚΕΦΑΛΑΙΟΥΧΙΚΗ ΕΤΑΙΡΕΙΑ - OLYMPIAN GODS",
+    "tax_office": "ΚΕΦΟΔΕ",
+    "vat_number": "800501969"
+  },
+  "lines": [
+    {
+      "annotation_code": null,
+      "barcode": null,
+      "deductions": null,
+      "description": "1-05-014-02 - 100% Isolate Gold Standard 930g (Optimum Nutrition) Vanilla",
+      "digital_fee": null,
+      "discount": null,
+      "fees": null,
+      "gross": "59.90",
+      "gross_before_discount": null,
+      "line_number": 1,
+      "line_type_code": null,
+      "merchant_product_code": null,
+      "net": "48.31",
+      "other_taxes": null,
+      "quantity": "1.00",
+      "raw": {
+        "discount": "0 €",
+        "gross": "59.90",
+        "net": "48.31",
+        "quantity": "1.00",
+        "unit": "TEM",
+        "unit_price": "48.31",
+        "value_before_discount": "48.31",
+        "vat_rate": "24.00"
+      },
+      "stamp_duty": null,
+      "unit": "piece",
+      "unit_code": null,
+      "unit_label": "TEM",
+      "unit_price": "48.31",
+      "unit_price_basis": "net",
+      "vat": null,
+      "vat_category_code": "1",
+      "vat_exemption_code": null,
+      "vat_rate": "24.00",
+      "withheld": null
+    }
+  ],
+  "notices": [],
+  "parser_version": "iview/1",
+  "payments": [
+    {
+      "amount": "59.90",
+      "derived": false,
+      "method": "bank",
+      "method_code": null,
+      "method_label": "Τραπεζική κατάθεση σε λογαριασμό εσωτερικού",
+      "tip": "0"
+    }
+  ],
+  "provider_code": "iview",
+  "provider_payload": {},
+  "source_url": "https://www.iview.gr/00000000000000000000",
+  "totals": {
+    "deductions": null,
+    "digital_fee": null,
+    "discount": null,
+    "fees": null,
+    "gross": "59.90",
+    "gross_before_discount": null,
+    "net": "48.31",
+    "other_taxes": null,
+    "stamp_duty": null,
+    "vat": "11.59",
+    "withheld": null
+  },
+  "unknown_fields": {},
+  "vat_breakdown": [
+    {
+      "category_code": "1",
+      "net": "48.31",
+      "rate": "24.00",
+      "vat": "11.59"
+    }
+  ]
+}

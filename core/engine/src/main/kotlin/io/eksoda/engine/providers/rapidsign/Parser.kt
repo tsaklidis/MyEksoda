@@ -18,12 +18,12 @@ import io.eksoda.engine.canonical.Totals
 import io.eksoda.engine.mydata.requirePurchase
 import io.eksoda.engine.providers.Layout
 import io.eksoda.engine.providers.UrlIdentity
+import io.eksoda.engine.providers.linesOf
 import io.eksoda.engine.providers.parseWithLayouts
 import io.eksoda.engine.providers.textOf
 import io.eksoda.engine.text.Culture
 import io.eksoda.engine.text.DateFormatError
 import io.eksoda.engine.text.DateOrder
-import io.eksoda.engine.text.collapseWhitespace
 import io.eksoda.engine.text.normalizeText
 import io.eksoda.engine.text.parseDecimal
 import io.eksoda.engine.text.parseLocalDatetime
@@ -33,10 +33,6 @@ import io.eksoda.engine.vocabulary.paymentMethod
 import io.eksoda.engine.vocabulary.vatCategoryForRate
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import org.jsoup.nodes.Element
-import org.jsoup.nodes.TextNode
-import org.jsoup.select.NodeTraversor
-import org.jsoup.select.NodeVisitor
 import java.math.BigDecimal
 import java.time.ZoneId
 import kotlin.text.RegexOption.IGNORE_CASE
@@ -59,9 +55,6 @@ private val SOURCE_TZ: ZoneId = ZoneId.of("Europe/Athens")
 
 /** The printed receipt. */
 internal const val RECEIPT: String = "#RAWReceipt"
-
-/** The page pads its columns with no-break spaces. */
-internal val NO_BREAK_SPACE: Char = Char(0xA0)
 
 /** RapidSign's answer for a document it does not hold (yet): "its synchronization is pending". */
 private val PENDING = normalizeText("εκκρεμεί ο συγχρονισμός του παραστατικού")
@@ -122,32 +115,13 @@ public fun parseHtml(html: String, identity: UrlIdentity): CanonicalReceipt {
     return parseWithLayouts(document, identity, LAYOUTS)
 }
 
-/**
- * The printed lines of [receipt], whitespace collapsed, blank lines left out. Text nodes are
- * joined up to each <br>.
- */
-internal fun printedLines(receipt: Element): List<String> {
-    val lines = mutableListOf(StringBuilder())
-    NodeTraversor.traverse(
-        NodeVisitor { node, _ ->
-            when {
-                node is TextNode -> lines.last().append(node.wholeText)
-                node is Element && node.normalName() == "br" -> lines += StringBuilder()
-            }
-        },
-        receipt,
-    )
-    return lines.map { collapseWhitespace(it.toString().replace(NO_BREAK_SPACE, ' ')) }
-        .filter { it.isNotEmpty() }
-}
-
 private fun num(text: String): BigDecimal = parseDecimal(text, CULTURE)
 
 private fun build(document: HtmlDocument, identity: UrlIdentity): CanonicalReceipt {
     // The canonical URL was produced by recognize(), so it always splits.
     val link = checkNotNull(linkOf(identity.canonicalUrl))
     requirePrintedLink(document, link)
-    val lines = printedLines(checkNotNull(document.selectFirst(RECEIPT)))
+    val lines = linesOf(checkNotNull(document.selectFirst(RECEIPT)))
 
     val issuedIndex = lines.indexOfFirst { ISSUED_LINE.matches(it) }
     if (issuedIndex < 2) throw FormatChanged("no issuer and document type before the date")

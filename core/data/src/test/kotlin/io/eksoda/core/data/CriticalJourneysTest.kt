@@ -68,6 +68,7 @@ class CriticalJourneysTest {
                     "entersoft",
                     "epsilon",
                     "impact",
+                    "iview",
                     "parochos",
                     "rapidsign",
                     "s1ecos",
