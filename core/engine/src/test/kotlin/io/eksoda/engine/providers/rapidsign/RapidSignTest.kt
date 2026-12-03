@@ -146,6 +146,12 @@ class RapidSignTest {
     }
 
     @Test
+    fun `a phone line of its own is not part of the address`() {
+        val receipt = parse(replacing("Δ.Ο.Υ.: ΚΕΦΟΔΕ ΑΤΤΙΚΗΣ", "ΤΗΛ: 6900000000"))
+        assertThat(receipt.branch?.address?.street).isEqualTo("Δ ΣΕΧΟΥ")
+    }
+
+    @Test
     fun `optional fields may be missing`() {
         val receipt = parse(
             edited { line ->

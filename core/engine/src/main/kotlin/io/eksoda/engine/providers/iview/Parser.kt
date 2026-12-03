@@ -286,16 +286,18 @@ private fun issuer(printable: Element, unknown: MutableMap<String, String>): Iss
                 lines.any { labeled(it)?.first?.let(::keyOf) == VAT_LABEL }
         } ?: throw FormatChanged("missing required field issuer VAT")
     val lines = linesOf(cell)
-    val firstLabeled = lines.indexOfFirst { labeled(it) != null }
-    val (values, others) = labelMap(lines.mapNotNull(::labeled), ISSUER_FIELDS)
+    // The first line is the name, even when it has a colon ("X: Y IKE").
+    val rest = lines.drop(1)
+    val firstLabeled = rest.indexOfFirst { labeled(it) != null }.takeIf { it >= 0 } ?: rest.size
+    val (values, others) = labelMap(rest.mapNotNull(::labeled), ISSUER_FIELDS)
     others.forEach { (label, value) -> unknown["issuer.$label"] = value }
-    val address = lines.drop(firstLabeled).firstOrNull { labeled(it) == null }
+    val address = rest.drop(firstLabeled).firstOrNull { labeled(it) == null }
     return Issuer(
         party = Party(
             countryCode = "GR",
             vatNumber = required(values, "vat", "issuer VAT"),
             legalName = lines.first(),
-            activity = lines.subList(1, firstLabeled).joinToString(" ").ifEmpty { null },
+            activity = rest.subList(0, firstLabeled).joinToString(" ").ifEmpty { null },
             taxOffice = values["tax_office"]?.ifEmpty { null },
         ),
         address = address?.let(::address),

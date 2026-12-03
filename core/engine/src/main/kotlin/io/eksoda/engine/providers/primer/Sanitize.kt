@@ -35,7 +35,10 @@ private fun zeroHex(value: String): String = HEX_DIGIT.replace(value, "0")
 
 private fun fake(value: String): String = fakeLike(value)
 
-/** A place in the answer that holds personal data: its path ("*": every array item). */
+/**
+ * A place in the answer that holds personal data: its path ("*": every array item). A path to an
+ * object or array fakes every value under it.
+ */
 private class Spot(
     val path: List<String>,
     val category: String,
@@ -51,7 +54,9 @@ private val SPOTS: List<Spot> = buildList {
     }
     add(Spot(listOf("originalJson", "deviceId"), "device", ::fake))
     add(Spot(listOf("originalJson", "username"), "device", ::fake))
-    add(Spot(listOf("data", "counterpart", "name"), "buyer", ::fake))
+    // The buyer: a name, and for an invoice a VAT number and an address.
+    add(Spot(listOf("data", "counterpart"), "buyer", ::fake))
+    add(Spot(listOf("originalJson", "invoice", "*", "counterpart"), "buyer", ::fake))
     add(Spot(listOf("data", "invoiceHeader", "notes"), "notes", ::fake))
     for (key in listOf(
         "representativeName",
@@ -125,12 +130,19 @@ private fun JsonElement.fake(
     }
 }
 
-/** A value faked by [spot], unless it is blank, already fake, or one to [keep]. */
+/**
+ * A value faked by [spot], unless it is blank, already fake, or one to [keep]; in an object or
+ * array, every value under it.
+ */
 private fun JsonElement.fakeValue(
     spot: Spot,
     secrets: Secrets,
     keep: (String) -> Boolean,
 ): JsonElement {
+    if (this is JsonObject) {
+        return JsonObject(mapValues { (_, value) -> value.fakeValue(spot, secrets, keep) })
+    }
+    if (this is JsonArray) return JsonArray(map { it.fakeValue(spot, secrets, keep) })
     val value = (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
         ?.takeUnless { it.isBlank() || keep(it) }
     val fake = value?.let(spot.fake)
@@ -139,12 +151,19 @@ private fun JsonElement.fakeValue(
     return JsonPrimitive(fake)
 }
 
+/**
+ * The HTTP status the API may answer an unknown UID with; its JSON answer (status "400", "δεν
+ * βρέθηκε") is read by [parseJson] like any other.
+ */
+private val NOT_FOUND_STATUSES = setOf(400)
+
 /** Asks Primer's API for the receipt: a JSON POST of its UID, to the API host only. */
 public suspend fun fetchDocument(identity: UrlIdentity, fetcher: Fetcher): FetchedDocument =
     fetcher.postJson(
         url = parseSubmittedUrl("https://$API_HOST$API_PATH"),
         json = buildJsonObject { put("identifier", checkNotNull(identity.uid)) }.toString(),
         allowedHosts = setOf(API_HOST),
+        acceptStatuses = NOT_FOUND_STATUSES,
     )
 
 /** Primer (primer.gr), read from its receipt API (mydata-backend.primer.gr). */

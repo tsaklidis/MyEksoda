@@ -2,6 +2,8 @@ package io.eksoda.engine.providers
 
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import org.jsoup.nodes.TextNode
+import org.jsoup.select.NodeTraversor
 
 // Shared machinery for turning saved receipt pages into personal-data-free pages for bug
 // reports.
@@ -111,6 +113,13 @@ internal const val MYDATA_QR_TOKEN_REDACTED = "REDACTED"
  */
 internal fun Secrets.redactMydataQr() {
     replacePattern(MYDATA_QR_TOKEN, { MYDATA_QR_TOKEN_REDACTED }, "mydata_qr_token")
+}
+
+/** The text nodes under [root], in document order (a sanitizer that fakes part of a node). */
+internal fun textNodes(root: Element): List<TextNode> {
+    val nodes = mutableListOf<TextNode>()
+    NodeTraversor.traverse({ node, _ -> if (node is TextNode) nodes += node }, root)
+    return nodes
 }
 
 /**

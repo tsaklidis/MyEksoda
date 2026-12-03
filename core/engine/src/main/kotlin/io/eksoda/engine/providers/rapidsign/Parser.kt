@@ -71,7 +71,10 @@ private const val RATE = """\d{1,2}(?:,\d{1,2})?"""
 private val VAT_LINE = pyRegex("""^Α\.Φ\.Μ\.\s*:\s*(\d{9})$""")
 private val TAX_OFFICE_LINE = pyRegex("""^Δ\.Ο\.Υ\.\s*:\s*(.+)$""")
 private val POSTAL_LINE = pyRegex("""^ΤΚ\s*:\s*(\d{5})(?:\D.*)?$""")
-private val HEADER_LINES = listOf(VAT_LINE, TAX_OFFICE_LINE, POSTAL_LINE)
+
+/** A phone line of its own: not part of the address (a small shop's may be the owner's). */
+private val PHONE_LINE = pyRegex("""^ΤΗΛ\s*:.*$""")
+private val HEADER_LINES = listOf(VAT_LINE, TAX_OFFICE_LINE, POSTAL_LINE, PHONE_LINE)
 
 // The document type is the line before the date.
 private val ISSUED_LINE = pyRegex("""^ΗΜΕΡ\.\s*ΩΡΑ\s+(.+)$""")

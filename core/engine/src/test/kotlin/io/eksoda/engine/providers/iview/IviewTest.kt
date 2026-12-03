@@ -160,6 +160,19 @@ class IviewTest {
     }
 
     @Test
+    fun `an issuer whose name has a colon is read`() {
+        val receipt = parse(
+            edited { document ->
+                document.cell("ΔΟΥ:").selectFirst("span")!!.text("ΤΡΙΑΙΝΑ: OLYMPIAN GODS")
+            },
+        )
+        assertThat(receipt.issuer.legalName).isEqualTo("ΤΡΙΑΙΝΑ: OLYMPIAN GODS")
+        assertThat(receipt.issuer.activity)
+            .isEqualTo("ΛΙΑΝΙΚΟ ΕΜΠΟΡΙΟ ΕΙΔΩΝ ΥΓΙΕΙΝΗΣ ΔΙΑΤΡΟΦΗΣ")
+        assertThat(receipt.unknownFields).isEmpty()
+    }
+
+    @Test
     fun `optional fields may be missing`() {
         val receipt = parse(
             edited { document ->

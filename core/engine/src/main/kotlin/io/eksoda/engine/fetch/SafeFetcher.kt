@@ -143,8 +143,9 @@ public class SafeFetcher internal constructor(
         url: ParsedUrl,
         json: String,
         allowedHosts: Set<String>,
+        acceptStatuses: Set<Int>,
         contentTypes: Set<String>,
-    ): FetchedDocument = send(url, allowedHosts, emptySet(), contentTypes, json)
+    ): FetchedDocument = send(url, allowedHosts, acceptStatuses, contentTypes, json)
 
     /** A GET, or a POST of [json] when it is set. */
     private suspend fun send(

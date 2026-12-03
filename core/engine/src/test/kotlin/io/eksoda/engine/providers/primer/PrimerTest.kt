@@ -125,9 +125,12 @@ class PrimerTest {
                 url: ParsedUrl,
                 json: String,
                 allowedHosts: Set<String>,
+                acceptStatuses: Set<Int>,
                 contentTypes: Set<String>,
             ): FetchedDocument {
                 assertThat(contentTypes).isEqualTo(JSON_TYPES)
+                // An unknown UID may answer HTTP 400: its JSON answer is read, not refused.
+                assertThat(acceptStatuses).isEqualTo(setOf(400))
                 request = Triple(url, json, allowedHosts)
                 return FetchedDocument(answer.toByteArray())
             }
@@ -294,6 +297,29 @@ class PrimerTest {
                 "issuer_contact" to 1,
             ),
         )
+        assertThat(parse(result.html).totals.gross.toPlainString()).isEqualTo("32.4")
+    }
+
+    @Test
+    fun `sanitizing replaces every value of the buyer, in the view and the submitted document`() {
+        val buyer = JsonObject(
+            mapOf(
+                "vatNumber" to text("123456789"),
+                "address" to JsonObject(
+                    mapOf("street" to text("Ερμού"), "postalCode" to text("10563")),
+                ),
+            ),
+        )
+        val raw = Json.parseToJsonElement(answer)
+            .with(listOf("data", "counterpart", "vatNumber"), text("123456789"))
+            .with(listOf("originalJson", "invoice", "0", "counterpart"), buyer)
+            .toString()
+        val secrets = listOf("123456789", "Ερμού", "10563")
+        for (value in secrets) assertThat(raw, name = value).contains(value)
+
+        val result = PRIMER.sanitize(raw)
+        for (value in secrets) assertThat(result.html, name = value).doesNotContain(value)
+        assertThat(result.replaced).isEqualTo(mapOf("buyer" to 3))
         assertThat(parse(result.html).totals.gross.toPlainString()).isEqualTo("32.4")
     }
 

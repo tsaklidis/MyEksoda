@@ -242,8 +242,10 @@ credential (fixtures zero it). The viewer is a script; the receipt is read from 
 myDATA's gross composition, as for Epsilon), and `originalJson`, the document as submitted,
 which must have the same UID, MARK, number and total (`crossChecked`; read without it when
 absent). Amounts are JSON numbers read from their text. A UID Primer does not hold answers
-status "400", "δεν βρέθηκε" (`receipt_not_found`). The sanitizer works by JSON path
-(`sanitizeJson`): the UID and authentication code zeroed, the buyer, notes, device, user and
+status "400", "δεν βρέθηκε" (`receipt_not_found`; an HTTP 400 answer is read, not refused:
+`postJson`'s `acceptStatuses`). The sanitizer works by JSON path
+(`sanitizeJson`; a path to an object fakes every value under it): the UID and authentication
+code zeroed, the buyer (`counterpart`, in the view and the submitted document), notes, device, user and
 the issuer's representative and contacts faked (a sole trader's, which are the business's own
 name and VAT, stay). Its fixtures are `.json` (`FixturesTest`, `DriftTest`: each value blanked
 or garbled, each key and item removed; core:data `FixtureFetcher.serveJson`).

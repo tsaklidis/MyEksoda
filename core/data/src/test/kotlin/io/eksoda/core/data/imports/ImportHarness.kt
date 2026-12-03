@@ -169,6 +169,7 @@ internal class FixtureFetcher : Fetcher {
         url: ParsedUrl,
         json: String,
         allowedHosts: Set<String>,
+        acceptStatuses: Set<Int>,
         contentTypes: Set<String>,
     ): FetchedDocument {
         hold?.invoke()

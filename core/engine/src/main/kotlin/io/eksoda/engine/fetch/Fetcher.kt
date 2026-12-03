@@ -64,12 +64,14 @@ public interface Fetcher {
 
     /**
      * Posts [json], a JSON body, and reads the answer like [get]: for a source whose page a
-     * script draws from a JSON API (Primer). A fetcher that only serves pages refuses it.
+     * script draws from a JSON API (Primer), statuses in [acceptStatuses] returned for the
+     * provider to read its answer. A fetcher that only serves pages refuses it.
      */
     public suspend fun postJson(
         url: ParsedUrl,
         json: String,
         allowedHosts: Set<String>,
+        acceptStatuses: Set<Int> = emptySet(),
         contentTypes: Set<String> = JSON_TYPES,
     ): FetchedDocument = throw UnsupportedOperationException("this fetcher does not post")
 }

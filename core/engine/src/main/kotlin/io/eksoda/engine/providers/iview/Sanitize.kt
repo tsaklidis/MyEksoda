@@ -9,6 +9,7 @@ import io.eksoda.engine.providers.linesOf
 import io.eksoda.engine.providers.parseHtml
 import io.eksoda.engine.providers.redactMydataQr
 import io.eksoda.engine.providers.stripActiveContent
+import io.eksoda.engine.providers.textNodes
 import io.eksoda.engine.providers.textOf
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.TextNode
@@ -115,8 +116,6 @@ private fun fake(node: TextNode, range: IntRange, secrets: Secrets, category: St
     node.text(text.replaceRange(range, fake))
     secrets.record(original.trim(), category)
 }
-
-private fun textNodes(root: Element): List<TextNode> = root.select("*").flatMap { it.textNodes() }
 
 /** iView (Oxygen Pelatologio) receipt page (www.iview.gr). */
 public val IVIEW: Provider = Provider(

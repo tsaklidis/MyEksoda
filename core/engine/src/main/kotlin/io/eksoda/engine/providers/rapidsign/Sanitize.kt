@@ -8,9 +8,9 @@ import io.eksoda.engine.providers.finish
 import io.eksoda.engine.providers.parseHtml
 import io.eksoda.engine.providers.redactMydataQr
 import io.eksoda.engine.providers.stripActiveContent
+import io.eksoda.engine.providers.textNodes
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.TextNode
-import org.jsoup.select.NodeTraversor
 
 // Removes personal data from a saved RapidSign receipt page.
 //
@@ -77,12 +77,6 @@ private fun fake(node: TextNode, range: IntRange, secrets: Secrets, category: St
     if (original == fake) return
     node.text(text.replaceRange(range, fake))
     secrets.record(original.trim(), category)
-}
-
-private fun textNodes(root: Element): List<TextNode> {
-    val nodes = mutableListOf<TextNode>()
-    NodeTraversor.traverse({ node, _ -> if (node is TextNode) nodes += node }, root)
-    return nodes
 }
 
 /** RapidSign (MAT Advanced Technology) receipt preview page (invoices.rapidsign.gr). */
