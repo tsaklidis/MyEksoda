@@ -202,7 +202,7 @@ private val ImportFilter.label: Int
         ImportFilter.DONE -> R.string.imports_filter_done
     }
 
-/** What a failed import's row offers. */
+/** What a failed import's row offers; Retry is also "Try now" on one waiting after an error. */
 private class FailedActions(
     val onRetry: () -> Unit,
     val onScan: () -> Unit,
@@ -240,7 +240,7 @@ private fun ImportRow(job: ImportJob, actions: FailedActions, onOpen: (String) -
             if (job.status == ImportStatus.FAILED) {
                 FailedDetail(job, actions)
             } else {
-                ImportDetail(job, deleted)
+                ImportDetail(job, deleted, onTryNow = actions.onRetry)
             }
         },
         trailingContent = {
@@ -312,25 +312,31 @@ private val ImportRemedy.hintRes: Int
         ImportRemedy.SCAN_RIGHT_LINK -> R.string.imports_hint_wrong_link
     }
 
+/**
+ * A pending or completed import. One waiting for its next attempt after an error says when and
+ * why, and offers to try now instead of waiting.
+ */
 @Composable
-private fun ImportDetail(job: ImportJob, deleted: Boolean) {
+private fun ImportDetail(job: ImportJob, deleted: Boolean, onTryNow: () -> Unit) {
     val error = job.errorCode?.let { stringResource(importErrorRes(it)) }
     val retryAt = job.nextAttemptAt
+    val waiting = job.status == ImportStatus.PENDING && retryAt != null && error != null
     val text = when {
         deleted -> stringResource(R.string.imports_receipt_deleted)
-
         job.status == ImportStatus.COMPLETED -> job.sourceHost
-
-        retryAt != null && error != null ->
-            stringResource(R.string.imports_retrying, clockTime(retryAt), error)
-
+        waiting -> stringResource(R.string.imports_retrying, clockTime(retryAt), error)
         else -> stringResource(R.string.imports_importing)
     }
-    Text(
-        text = text,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodySmall,
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = text,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (waiting) {
+            TextButton(onClick = onTryNow) { Text(stringResource(R.string.imports_try_now)) }
+        }
+    }
 }
 
 @Composable

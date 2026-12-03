@@ -47,6 +47,7 @@
     <string name="imports_retrying">Retrying at %1$s: %2$s</string>
     <string name="imports_receipt_deleted">Receipt was deleted</string>
     <string name="imports_retry">Retry</string>
+    <string name="imports_try_now">Try now</string>
     <string name="imports_retry_failed">The import couldn\'t be restarted.</string>
     <string name="imports_failed_at">Failed: %1$s</string>
     <string name="imports_hint_retry">Tap Retry to try again.</string>

@@ -47,6 +47,7 @@
     <string name="imports_retrying">Νέα προσπάθεια στις %1$s: %2$s</string>
     <string name="imports_receipt_deleted">Η απόδειξη διαγράφηκε</string>
     <string name="imports_retry">Επανάληψη</string>
+    <string name="imports_try_now">Δοκιμή τώρα</string>
     <string name="imports_retry_failed">Δεν ήταν δυνατή η επανεκκίνηση της εισαγωγής.</string>
     <string name="imports_failed_at">Απέτυχε: %1$s</string>
     <string name="imports_hint_retry">Πατήστε «Επανάληψη» για να δοκιμάσετε ξανά.</string>
