@@ -97,6 +97,8 @@ class FixturesTest {
 
     private companion object {
         const val META = ".meta.json"
-        val PAGE_EXTENSIONS = listOf("html", "xml")
+
+        /** A page, a myDATA XML document, or an API answer (Primer). */
+        val PAGE_EXTENSIONS = listOf("html", "xml", "json")
     }
 }

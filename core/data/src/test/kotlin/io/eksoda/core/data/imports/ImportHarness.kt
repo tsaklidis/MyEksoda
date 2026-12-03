@@ -69,6 +69,12 @@ internal object Fixtures {
     /** Whether [name] is read from its XML (Epsilon Digital's platform) or from its page. */
     fun isXml(name: String): Boolean = root.resolve("$name.xml").exists()
 
+    /** The API answer of a source read from a JSON API (Primer). */
+    fun json(name: String): ByteArray = root.resolve("$name.json").readBytes()
+
+    /** Whether [name] is an API answer (Primer). */
+    fun isJson(name: String): Boolean = root.resolve("$name.json").exists()
+
     /** Every receipt fixture with an expected output, by "<provider>/<name>". */
     fun withExpected(): List<String> = root.listFiles().orEmpty()
         .flatMap { provider ->
@@ -99,6 +105,9 @@ internal class FixtureFetcher : Fetcher {
 
     /** Detailed XML documents by host (Epsilon Digital's platform). */
     private val xmlDocuments = mutableMapOf<String, ByteArray>()
+
+    /** The answer to a JSON POST (Primer's API), to the provider's own API host. */
+    private var jsonAnswer: ByteArray? = null
     var failure: Exception? = null
     var hold: (suspend () -> Unit)? = null
 
@@ -115,6 +124,11 @@ internal class FixtureFetcher : Fetcher {
     fun serveXml(fixture: String) {
         val host = URI(Fixtures.canonicalUrl(fixture)).host
         xmlDocuments[host] = Fixtures.xml(fixture)
+    }
+
+    /** A Primer receipt: its API answer to the JSON POST of its UID. */
+    fun serveJson(fixture: String) {
+        jsonAnswer = Fixtures.json(fixture)
     }
 
     /**
@@ -149,6 +163,18 @@ internal class FixtureFetcher : Fetcher {
             ?: xmlDocuments[url.host]?.takeIf { url.path.startsWith(XML_DOCUMENT_PATH) }
             ?: error("no fixture for ${url.host}${url.path}")
         return FetchedDocument(page)
+    }
+
+    override suspend fun postJson(
+        url: ParsedUrl,
+        json: String,
+        allowedHosts: Set<String>,
+        contentTypes: Set<String>,
+    ): FetchedDocument {
+        hold?.invoke()
+        failure?.let { throw it }
+        check(url.host in allowedHosts) { "a request outside the provider's hosts" }
+        return FetchedDocument(jsonAnswer ?: error("no answer for ${url.host}${url.path}"))
     }
 
     private companion object {

@@ -19,8 +19,10 @@ import okhttp3.Call
 import okhttp3.CookieJar
 import okhttp3.Dns
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -44,6 +46,7 @@ import javax.net.ssl.SSLException
 // 5. Body capped *after* decompression; only text/html accepted (or the types the provider
 //    asks for, e.g. myDATA XML).
 // 6. Fixed request headers: no cookies, credentials or client headers; no proxies, no cache.
+//    A GET, or for a source whose page is drawn from a JSON API, a POST of a JSON body.
 // 7. Politeness: one request at a time per host, at least 1 s apart.
 
 private const val HTTPS_PORT = 443
@@ -54,6 +57,7 @@ private const val STATUS_NOT_FOUND = 404
 private const val STATUS_TIMEOUT = 408
 private const val STATUS_TOO_MANY = 429
 private const val STATUS_SERVER_ERROR = 500
+private val JSON_BODY = "application/json; charset=utf-8".toMediaType()
 
 /** The `Dns` rule: resolve, require every answer to be public, prefer IPv4 (resolver order kept). */
 internal class PublicDns(private val system: Dns = Dns.SYSTEM) : Dns {
@@ -133,6 +137,22 @@ public class SafeFetcher internal constructor(
         allowedHosts: Set<String>,
         acceptStatuses: Set<Int>,
         contentTypes: Set<String>,
+    ): FetchedDocument = send(url, allowedHosts, acceptStatuses, contentTypes, json = null)
+
+    override suspend fun postJson(
+        url: ParsedUrl,
+        json: String,
+        allowedHosts: Set<String>,
+        contentTypes: Set<String>,
+    ): FetchedDocument = send(url, allowedHosts, emptySet(), contentTypes, json)
+
+    /** A GET, or a POST of [json] when it is set. */
+    private suspend fun send(
+        url: ParsedUrl,
+        allowedHosts: Set<String>,
+        acceptStatuses: Set<Int>,
+        contentTypes: Set<String>,
+        json: String?,
     ): FetchedDocument {
         checkTarget(url, allowedHosts)
         val slot = acquire(url.host)
@@ -141,7 +161,7 @@ public class SafeFetcher internal constructor(
                 val waitMillis = MIN_INTERVAL_MILLIS - elapsedMillis(slot.lastRequest, clock())
                 if (waitMillis > 0) delay(waitMillis)
                 try {
-                    withContext(ioDispatcher) { execute(url, acceptStatuses, contentTypes) }
+                    withContext(ioDispatcher) { execute(url, acceptStatuses, contentTypes, json) }
                 } finally {
                     slot.lastRequest = clock()
                 }
@@ -174,15 +194,20 @@ public class SafeFetcher internal constructor(
         }
     }
 
-    private fun execute(url: ParsedUrl, accept: Set<Int>, types: Set<String>): FetchedDocument {
+    private fun execute(
+        url: ParsedUrl,
+        accept: Set<Int>,
+        types: Set<String>,
+        json: String?,
+    ): FetchedDocument {
         // OkHttp adds Accept-Encoding: gzip itself and decompresses, so the size cap below
-        // counts decompressed bytes.
+        // counts decompressed bytes. A POST's Content-Type comes from its body.
         val request = Request.Builder()
             .url(url.geturl())
             .header("User-Agent", USER_AGENT)
             .header("Accept", types.joinToString(", "))
             .header("Accept-Language", "el-GR,el;q=0.9")
-            .get()
+            .apply { if (json == null) get() else post(json.toRequestBody(JSON_BODY)) }
             .build()
         val call: Call = client.newCall(request)
         return try {

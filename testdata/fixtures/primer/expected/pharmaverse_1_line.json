@@ -1,0 +1,109 @@
+{
+  "branch": {
+    "address": {
+      "city": "ΑΘΗΝΑ",
+      "country": null,
+      "number": null,
+      "postal_code": "11526",
+      "street": "ΠΑΠΑΔΑ 41"
+    },
+    "number": null
+  },
+  "coverage": {
+    "cross_checked": true,
+    "issue_time": "exact",
+    "line_items": true,
+    "line_tax_amounts": true,
+    "mydata_registered": true,
+    "official_codes": true
+  },
+  "culture": "en",
+  "document": {
+    "currency": "EUR",
+    "formatted_number": "10364",
+    "issued_at": "2026-07-26T21:24:00+03:00",
+    "issued_date": "2026-07-26",
+    "kind": "sale",
+    "number": "10364",
+    "series": null,
+    "type_code": "11.1",
+    "type_label": null
+  },
+  "identity": {
+    "cancellation_mark": null,
+    "mark": "400014587006392",
+    "source_key": null,
+    "transmission_failure": false,
+    "uid": "0000000000000000000000000000000000000000"
+  },
+  "issuer": {
+    "activity": "ΥΠΗΡΕΣΙΕΣ ΛΙΑΝΙΚΗΣ ΠΩΛΗΣΗΣ ΚΑΛΛΥΝΤΙΚΩΝ ΚΑΙ ΕΙΔΩΝ ΚΑΛΛΩΠΙΣΜΟΥ",
+    "address": null,
+    "country_code": "GR",
+    "gemi_number": "193280901000",
+    "legal_name": "PHARMAVERSE Ο Ε",
+    "tax_office": "ΚΕΦΟΔΕ ΑΤΤΙΚΗΣ",
+    "vat_number": "803260708"
+  },
+  "lines": [
+    {
+      "annotation_code": null,
+      "barcode": null,
+      "deductions": null,
+      "description": "Natural Doctor Complete D3, K2 & Magnesium Βιταμίνη για το Ανοσοποιητικό 60 φυτικές κάψουλες",
+      "digital_fee": null,
+      "discount": null,
+      "fees": null,
+      "gross": "32.40",
+      "gross_before_discount": null,
+      "line_number": 1,
+      "line_type_code": null,
+      "merchant_product_code": null,
+      "net": "26.13",
+      "other_taxes": null,
+      "quantity": "1",
+      "raw": {},
+      "stamp_duty": null,
+      "unit": "piece",
+      "unit_code": "1",
+      "unit_label": null,
+      "unit_price": null,
+      "unit_price_basis": "unknown",
+      "vat": "6.27",
+      "vat_category_code": "1",
+      "vat_exemption_code": null,
+      "vat_rate": "24",
+      "withheld": null
+    }
+  ],
+  "notices": [],
+  "parser_version": "primer/1",
+  "payments": [
+    {
+      "amount": "32.4",
+      "derived": false,
+      "method": "bank",
+      "method_code": "1",
+      "method_label": null,
+      "tip": "0"
+    }
+  ],
+  "provider_code": "primer",
+  "provider_payload": {},
+  "source_url": "https://primer.gr/mydatasearch/0000000000000000000000000000000000000000",
+  "totals": {
+    "deductions": "0",
+    "digital_fee": null,
+    "discount": null,
+    "fees": "0",
+    "gross": "32.4",
+    "gross_before_discount": null,
+    "net": "26.13",
+    "other_taxes": "0",
+    "stamp_duty": "0",
+    "vat": "6.27",
+    "withheld": "0"
+  },
+  "unknown_fields": {},
+  "vat_breakdown": []
+}
