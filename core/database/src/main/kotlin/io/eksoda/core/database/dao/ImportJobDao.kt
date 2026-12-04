@@ -116,16 +116,28 @@ interface ImportJobDao {
     suspend fun requeueFailed(id: String, now: Long, byUser: Boolean): Int
 
     /**
+     * The user asked again for a job waiting after an error ("Try now", or its link scanned or
+     * shared again): the import is asked for [now], whether or not it is already due, so a
+     * receipt deleted before this request no longer keeps it from importing (the worker's
+     * deletion check reads this). Recorded apart from [tryNow], which runs once per wait.
+     */
+    @Query(
+        """UPDATE import_job SET requested_at = :now, updated_at = :now
+           WHERE id = :id AND status = 'pending' AND last_error_code IS NOT NULL""",
+    )
+    suspend fun requestAgain(id: String, now: Long): Int
+
+    /**
      * The user asks a job waiting for its next attempt after an error (pending, with an error) to
-     * try now: it is due at once and asked for now, and the attempt it is about to make does not
-     * use up its schedule (the claim counts it again, so a failure waits as long as the last one).
-     * A job still on its first attempt, or no longer pending, is left alone, and so is one already
-     * due (asked to try now before, or its attempt is running): its attempt was given back once,
-     * and asking again must not give back another.
+     * try now: it is due at once, and the attempt it is about to make does not use up its
+     * schedule (the claim counts it again, so a failure waits as long as the last one). A job
+     * still on its first attempt, or no longer pending, is left alone, and so is one already due
+     * (asked to try now before, or its attempt is running): its attempt was given back once, and
+     * asking again must not give back another. The request time is [requestAgain]'s.
      */
     @Query(
         """UPDATE import_job SET next_attempt_at = :now,
-           attempt_count = MAX(attempt_count - 1, 0), requested_at = :now, updated_at = :now
+           attempt_count = MAX(attempt_count - 1, 0), updated_at = :now
            WHERE id = :id AND status = 'pending' AND last_error_code IS NOT NULL
            AND next_attempt_at > :now""",
     )

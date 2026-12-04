@@ -103,7 +103,8 @@ Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link alr
      (one transaction: all of it or none). A receipt deleted after the job's requested_at
      (a scan, share, paste or Retry; not the after-update retry), by any of its unique keys in
      a tombstone, local or synced, is not written: the job completes as receipt_deleted
-     (Persister.deletedSince)
+     (Persister.deletedSince; requested_at is read again in the write transaction, so a
+     "Try now" or rescan made while the attempt ran counts)
      failure → recordFailure: retry schedule [60s,5m,30m,2h,6h,24h] ±10% as NEW delayed
      work (never Result.retry() for the schedule), or fail; a run that cannot even write its
      failure returns Result.retry() (the job is still pending; the claim's attempt count ends it)
@@ -114,7 +115,9 @@ Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link alr
      ImportJobDao.tryNow makes it due now without counting the coming attempt against the
      schedule; ImportScheduler.runNow REPLACEs its delayed run with an expedited one. One
      already due (tried now before, or its attempt running) is left as it is: its run is kept
-     (enqueue, KEEP), so a second tap neither cancels it nor gives back a second attempt
+     (enqueue, KEEP), so a second tap neither cancels it nor gives back a second attempt.
+     Asking again always records the request (ImportJobDao.requestAgain sets requested_at),
+     apart from the once-per-wait tryNow
  → Persister.persist (one transaction)                core:data/imports/Persister
      resolveMerchant → resolveStore → findExisting (duplicate) → receipt row →
      items (classify, match via mappings + code-reuse guard, createProductAndMapping with

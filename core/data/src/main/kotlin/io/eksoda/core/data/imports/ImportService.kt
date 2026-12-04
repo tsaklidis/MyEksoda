@@ -74,6 +74,7 @@ class ImportService @Inject constructor(
                 // keeps its queued or running run.
                 existing.waitingAfterError -> {
                     jobs.relink(existing.id, identity.canonicalUrl, identity.urlFingerprint, now)
+                    jobs.requestAgain(existing.id, now)
                     triedNow = jobs.tryNow(existing.id, now) == 1
                     ImportSubmission.Queued(existing.id)
                 }
@@ -109,9 +110,12 @@ class ImportService @Inject constructor(
             when {
                 job == null -> null
 
-                // Already due (tried now before, or its attempt is running): its run is kept.
-                job.waitingAfterError ->
+                // Asked for now in any case; already due (tried now before, or its attempt is
+                // running), its run is kept.
+                job.waitingAfterError -> {
+                    jobs.requestAgain(jobId, now)
                     if (jobs.tryNow(jobId, now) == 1) RetryKind.NOW else RetryKind.AGAIN
+                }
 
                 remedyOf(job.status, job.lastErrorCode) == ImportRemedy.RETRY ->
                     RetryKind.AGAIN.takeIf { jobs.requeueFailed(jobId, now, byUser = true) == 1 }

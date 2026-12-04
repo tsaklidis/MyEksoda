@@ -9,6 +9,7 @@ import io.eksoda.core.data.imports.ImportHarness.Companion.NOW
 import io.eksoda.core.model.ImportCounts
 import io.eksoda.core.model.ImportSubmission
 import io.eksoda.engine.InternalError
+import io.eksoda.engine.ReceiptNotFound
 import io.eksoda.engine.sync.SyncSchema
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -45,11 +46,15 @@ class ImportAfterDeletionTest {
 
     /**
      * MYMARKET imported from its link, and a second job for the same receipt (another link form),
-     * asked for at [requestedAt] and left [status]: the receipt, deleted, and the second job.
+     * asked for at [requestedAt] and left [status] with [lastErrorCode], next due at
+     * [nextAttemptAt]: the receipt, deleted, and the second job.
      */
     private suspend fun deletedWithAnotherJob(
         requestedAt: Long? = NOW - MINUTE,
         status: String = "pending",
+        // An error the user may retry.
+        lastErrorCode: String? = if (status == "failed") InternalError().code.code else null,
+        nextAttemptAt: Long? = null,
     ): String {
         val first = checkNotNull(app.jobs.get(app.import(MYMARKET)))
         val other = first.copy(
@@ -60,8 +65,8 @@ class ImportAfterDeletionTest {
             attemptCount = 0,
             receiptId = null,
             finishedAt = null,
-            // An error the user may retry.
-            lastErrorCode = if (status == "failed") InternalError().code.code else null,
+            lastErrorCode = lastErrorCode,
+            nextAttemptAt = nextAttemptAt,
             updatedAt = NOW - MINUTE,
             requestedAt = requestedAt,
         )
@@ -150,6 +155,58 @@ class ImportAfterDeletionTest {
         val other = deletedWithAnotherJob(status = "failed")
         assertThat(app.repository.retryImport(other).isSuccess).isEqualTo(true)
         assertThat(app.jobs.get(other)?.requestedAt).isEqualTo(NOW)
+        app.runWorker(other)
+        assertImported(other)
+    }
+
+    /** A job waiting after an error whose next attempt is already due (tried now, or running). */
+    private suspend fun deletedWithAnotherJobDue() = deletedWithAnotherJob(
+        lastErrorCode = ReceiptNotFound().code.code,
+        nextAttemptAt = NOW - MINUTE,
+    )
+
+    @Test
+    fun `a waiting import already due, retried after the deletion, imports it again`() = runTest {
+        val other = deletedWithAnotherJobDue()
+        val before = checkNotNull(app.jobs.get(other))
+
+        assertThat(app.repository.retryImport(other).isSuccess).isEqualTo(true)
+        val asked = checkNotNull(app.jobs.get(other))
+        // Asked for now, though already due: no attempt given back, its run kept.
+        assertThat(asked.requestedAt).isEqualTo(NOW)
+        assertThat(listOf(asked.attemptCount, asked.nextAttemptAt))
+            .isEqualTo(listOf(before.attemptCount, before.nextAttemptAt))
+        app.runWorker(other)
+        assertImported(other)
+    }
+
+    @Test
+    fun `a waiting import already due, scanned again after the deletion, imports it again`() =
+        runTest {
+            val other = deletedWithAnotherJobDue()
+            // The link scanned is the waiting job's own (the first job, done, is gone).
+            val identity = checkNotNull(
+                app.text("SELECT url_identity FROM import_job WHERE id <> ?", other),
+            )
+            val db = app.database.openHelper.writableDatabase
+            db.execSQL("DELETE FROM import_job WHERE id <> ?", arrayOf(other))
+            db.execSQL("UPDATE import_job SET url_identity = ?", arrayOf(identity))
+
+            val again = app.service.submit(Fixtures.url(MYMARKET))
+            assertThat((again as ImportSubmission.Queued).jobId).isEqualTo(other)
+            assertThat(app.jobs.get(other)?.requestedAt).isEqualTo(NOW)
+            app.runWorker(other)
+            assertImported(other)
+        }
+
+    @Test
+    fun `asked again while its attempt runs, the attempt goes by the new request`() = runTest {
+        val other = deletedWithAnotherJobDue()
+        // Try now while the attempt fetches, after its claim read the old request time.
+        app.fetcher.hold = {
+            app.fetcher.hold = null
+            assertThat(app.repository.retryImport(other).isSuccess).isEqualTo(true)
+        }
         app.runWorker(other)
         assertImported(other)
     }
