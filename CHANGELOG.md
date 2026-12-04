@@ -3,6 +3,22 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.21 - iView receipts without a series
+
+Install it over 0.3.20 as usual: your data stays.
+
+### Fixed
+
+- **iView receipts without a series.** Receipts from www.iview.gr that print only a number,
+  with no series (such as some e-shop receipts paid through Skroutz), no longer fail with
+  "The company changed its receipt page". Scan any that failed before again: nothing was saved
+  for them.
+
+### Improved
+
+- **Shorter privacy note.** The data and privacy note in Settings is shorter and says that
+  Eksoda does not send or keep usage statistics or any other information.
+
 ## 0.3.20 - Safer update checks
 
 Install it over 0.3.19 as usual: your data stays.
