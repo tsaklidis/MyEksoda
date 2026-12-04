@@ -14,6 +14,9 @@ The only network traffic is HTTPS GETs to the receipt providers (Impact, s1ecos,
 AADE, Epsilon Digital, Parochos, RapidSign, iView; and Primer, asked with a JSON POST of the
 receipt's UID to its API host), and, only when the user turns household sync on, encrypted sessions with
 the household's phones on the local network (private addresses, never the internet).
+The one other request is the update check: a GET to `api.github.com` for the latest release,
+only when the user taps the version in Settings (core:engine `update/ReleaseCheck.kt` through
+`SafeFetcher`; the links it offers are this repository's only; the Settings data hint says so).
 Data is in a SQLCipher database; Android cloud backup is off (`allowBackup=false`,
 `dataExtractionRules`); the user's own encrypted export is the only backup.
 
@@ -269,7 +272,8 @@ Fixtures: `testdata/fixtures/<provider>/` (sample page + expected JSON), edited 
 `EpsilonTest` compares its fixture with the golden JSON and, on a difference, writes the
 actual output to `core/engine/build/golden/` for review.
 
-Fetcher: `engine/fetch/SafeFetcher.kt`, the only OkHttp client in the app: https/443 to
+Fetcher: `engine/fetch/SafeFetcher.kt`, the only OkHttp client in the app (one instance,
+shared by the `Engine` and the update check's `update/ReleaseChecker`): https/443 to
 allowlisted hosts, a `Dns` that rejects non-public addresses (`PublicAddress.kt`), no
 redirects/cookies/cache/proxy, timeouts 5/15/30 s, 2 MiB after decompression, `text/html`
 only (a provider may ask for other types: `XML_TYPES`, `JSON_TYPES`), one request per host at
@@ -430,7 +434,10 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   refusals are `CatalogException`), Analytics (summary, by category with buckets, by merchant,
   top products, monthly trend, Home pace, over `AnalyticsDao`; `changes()` re-emits on table
   changes), Settings (preferences shown in Settings), Backup (export, open, restore; errors are
-  `BackupException(BackupError)`). Each has an `*Impl`. `sync/MerchantVatRepair` (every
+  `BackupException(BackupError)`), Update (the update check in Settings: core:engine
+  `ReleaseChecker` with the installed version, the release APK offered only to a
+  non-debuggable build; errors are `UpdateCheckException(UpdateCheckError)`). Each has an
+  `*Impl`. `sync/MerchantVatRepair` (every
   start, and after every sync merge in `SyncMerger` and every backup restore, in a transaction
   of its own so a failed repair never undoes them; one query when there is nothing to do)
   moves receipts the first Entersoft parser (`entersoft/1`, before 0.3.10) saved under a Greek

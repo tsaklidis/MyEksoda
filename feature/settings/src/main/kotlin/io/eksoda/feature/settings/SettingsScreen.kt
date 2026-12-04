@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -58,7 +59,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,28 +73,23 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.eksoda.core.data.repository.UpdateCheckError
 import io.eksoda.core.designsystem.component.SectionCard
 import io.eksoda.core.designsystem.theme.EksodaTheme
 import io.eksoda.core.designsystem.theme.tabular
+import io.eksoda.core.model.AppUpdate
 import io.eksoda.core.model.Household
 import io.eksoda.core.model.Money
+import io.eksoda.core.ui.component.DelayedProgressIndicator
 import io.eksoda.core.ui.component.IncomeDialog
 import io.eksoda.core.ui.text.AppLanguage
 import io.eksoda.core.ui.text.appLocale
 import io.eksoda.core.ui.text.dayTimeLabel
 import io.eksoda.core.ui.text.formatMoney
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.math.BigDecimal
-import java.net.HttpURLConnection
-import java.net.URL
 import io.eksoda.core.ui.R as UiR
 
 /** Settings, reached from the household button on Home. */
-// The release lookup is a one-off network request owned by this route.
-@Suppress("InjectDispatcher")
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,
@@ -119,17 +114,10 @@ fun SettingsRoute(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> viewModel.onEvent(SettingsEvent.ImportFileChosen(uri)) }
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    var updateDialog by remember { mutableStateOf<AvailableUpdate?>(null) }
-    var checkingUpdate by remember { mutableStateOf(false) }
-    val updateAvailableTitle = stringResource(R.string.settings_update_available)
-    val updateAvailableText =
-        stringResource(R.string.settings_update_text, updateDialog?.version.orEmpty())
-    val downloadLabel = stringResource(R.string.settings_update_download)
-    val dismissLabel = stringResource(R.string.settings_cancel)
-    val uriHandler = LocalUriHandler.current
-    val upToDateMessage = stringResource(R.string.settings_update_current)
-    val updateFailedMessage = stringResource(R.string.settings_update_failed)
+    val upToDate = stringResource(R.string.settings_update_current)
+    val updateOffline = stringResource(R.string.settings_update_failed)
+    val updateBusy = stringResource(R.string.settings_update_busy)
+    val updateUnreadable = stringResource(R.string.settings_update_unreadable)
     val incomeFailed = stringResource(UiR.string.income_save_failed)
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -141,6 +129,16 @@ fun SettingsRoute(
                     runCatching { createBackup.launch(effect.fileName) }
 
                 SettingsEffect.ChooseImportFile -> runCatching { openBackup.launch(arrayOf("*/*")) }
+
+                SettingsEffect.UpToDate -> snackbarHostState.showSnackbar(upToDate)
+
+                is SettingsEffect.UpdateCheckFailed -> snackbarHostState.showSnackbar(
+                    when (effect.error) {
+                        UpdateCheckError.OFFLINE -> updateOffline
+                        UpdateCheckError.BUSY -> updateBusy
+                        UpdateCheckError.UNREADABLE -> updateUnreadable
+                    },
+                )
             }
         }
     }
@@ -163,58 +161,7 @@ fun SettingsRoute(
         onSyncClick = onSyncClick,
         onEvent = viewModel::onEvent,
         snackbarHostState = snackbarHostState,
-        onVersionClick = {
-            if (!checkingUpdate) {
-                checkingUpdate = true
-                scope.launch {
-                    val result =
-                        withContext(Dispatchers.IO) {
-                            checkForUpdate(version = appVersion(context))
-                        }
-                    checkingUpdate = false
-                    result.fold(
-                        onSuccess = { update ->
-                            if (update == null) {
-                                snackbarHostState.showSnackbar(upToDateMessage)
-                            } else {
-                                updateDialog = update
-                            }
-                        },
-                        onFailure = {
-                            snackbarHostState.showSnackbar(updateFailedMessage)
-                        },
-                    )
-                }
-            }
-        },
     )
-    updateDialog?.let { update ->
-        AlertDialog(
-            onDismissRequest = { updateDialog = null },
-            title = { Text(updateAvailableTitle) },
-            text = { Text(updateAvailableText) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        updateDialog = null
-                        runCatching { uriHandler.openUri(update.downloadUrl) }
-                            .onFailure {
-                                scope.launch {
-                                    snackbarHostState.showSnackbar(updateFailedMessage)
-                                }
-                            }
-                    },
-                ) {
-                    Text(downloadLabel)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { updateDialog = null }) {
-                    Text(dismissLabel)
-                }
-            },
-        )
-    }
 }
 
 /** `.eksoda` files have no registered type; octet-stream keeps the name as given. */
@@ -229,51 +176,56 @@ private fun appVersion(context: Context): String = runCatching {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName
 }.getOrNull().orEmpty()
 
-private data class AvailableUpdate(val version: String, val downloadUrl: String)
-
-private const val RELEASE_CONNECT_TIMEOUT_MILLIS = 10_000
-private const val RELEASE_READ_TIMEOUT_MILLIS = 10_000
-
-private fun checkForUpdate(version: String): Result<AvailableUpdate?> = runCatching {
-    val connection = URL(RELEASE_API_URL).openConnection() as HttpURLConnection
-    try {
-        connection.connectTimeout = RELEASE_CONNECT_TIMEOUT_MILLIS
-        connection.readTimeout = RELEASE_READ_TIMEOUT_MILLIS
-        connection.setRequestProperty("Accept", "application/vnd.github+json")
-        connection.setRequestProperty("User-Agent", "Eksoda-Android")
-        check(connection.responseCode == HttpURLConnection.HTTP_OK) { "Release check failed" }
-        val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-        val latestVersion = release.optString("tag_name").removePrefix("v")
-        if (latestVersion.isBlank() ||
-            compareVersions(latestVersion, version) <= 0
-        ) {
-            return@runCatching null
+/**
+ * Opens a link with whatever app handles it. When none can (no browser or no mail app), the
+ * address as shown is copied instead and a short message says so.
+ */
+@Composable
+private fun rememberLinkOpener(): (uri: String, shown: String) -> Unit {
+    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    val copied = stringResource(R.string.settings_link_copied)
+    return remember(uriHandler, context, copied) {
+        { uri, shown ->
+            runCatching { uriHandler.openUri(uri) }.onFailure {
+                context.getSystemService(ClipboardManager::class.java)
+                    ?.setPrimaryClip(ClipData.newPlainText(shown, shown))
+                Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+            }
         }
-        val assets = release.optJSONArray("assets")
-        val apkUrl = (0 until (assets?.length() ?: 0))
-            .map { assets!!.getJSONObject(it) }
-            .firstOrNull { it.optString("name").endsWith(".apk", ignoreCase = true) }
-            ?.optString("browser_download_url")
-            ?.takeIf(String::isNotBlank)
-        AvailableUpdate(latestVersion, apkUrl ?: release.getString("html_url"))
-    } finally {
-        connection.disconnect()
     }
 }
 
-private fun compareVersions(left: String, right: String): Int {
-    val leftParts = left.split(Regex("[.+-]"))
-    val rightParts = right.removePrefix("v").split(Regex("[.+-]"))
-    for (index in 0 until maxOf(leftParts.size, rightParts.size)) {
-        val a = leftParts.getOrNull(index)?.toLongOrNull() ?: 0L
-        val b = rightParts.getOrNull(index)?.toLongOrNull() ?: 0L
-        if (a != b) return a.compareTo(b)
-    }
-    return 0
+/**
+ * The newer release the update check found: its APK to download, or its release page (no APK,
+ * or a debug build the APK does not update).
+ */
+@Composable
+private fun UpdateDialog(update: AppUpdate, onDismiss: () -> Unit) {
+    val open = rememberLinkOpener()
+    val text =
+        if (update.isApk) R.string.settings_update_text else R.string.settings_update_text_page
+    val action =
+        if (update.isApk) R.string.settings_update_download else R.string.settings_update_open_page
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_update_available)) },
+        text = { Text(stringResource(text, update.version)) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onDismiss()
+                    open(update.url, update.url)
+                },
+            ) {
+                Text(stringResource(action))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
+        },
+    )
 }
-
-private const val RELEASE_API_URL =
-    "https://api.github.com/repos/tsaklidis/MyEksoda/releases/latest"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -290,10 +242,12 @@ fun SettingsScreen(
     onSyncClick: () -> Unit,
     onEvent: (SettingsEvent) -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    onVersionClick: () -> Unit = {},
 ) {
     val colors = EksodaTheme.colors
     BackupDialogs(dialog = state.backup, onEvent = onEvent)
+    state.update.available?.let { update ->
+        UpdateDialog(update, onDismiss = { onEvent(SettingsEvent.UpdateDialogDismissed) })
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -375,11 +329,14 @@ fun SettingsScreen(
                 )
             }
             SectionCard(title = stringResource(R.string.settings_about)) {
+                // A tap asks GitHub for the latest release (said in the data hint above).
                 ValueRow(
                     stringResource(R.string.settings_version),
                     version,
                     number = true,
-                    onClick = onVersionClick,
+                    onClick = { onEvent(SettingsEvent.CheckForUpdate) },
+                    onClickLabel = stringResource(R.string.settings_update_check),
+                    busy = state.update.checking,
                 )
                 HorizontalDivider(color = colors.line)
                 Credits()
@@ -495,16 +452,7 @@ private fun RowIcon(icon: ImageVector) {
 @Composable
 private fun Credits() {
     val colors = EksodaTheme.colors
-    val uriHandler = LocalUriHandler.current
-    val context = LocalContext.current
-    val copied = stringResource(R.string.settings_link_copied)
-    val open = { uri: String, shown: String ->
-        runCatching { uriHandler.openUri(uri) }.onFailure {
-            context.getSystemService(ClipboardManager::class.java)
-                ?.setPrimaryClip(ClipData.newPlainText(shown, shown))
-            Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
-        }
-    }
+    val open = rememberLinkOpener()
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -622,20 +570,35 @@ private fun LinkRow(
     }
 }
 
-/** A label and its value; with [onClick], the row opens an editor and ends with a chevron. */
+/**
+ * A label and its value; with [onClick], the row opens something and ends with a chevron. While
+ * [busy], a progress indicator stands in for the chevron and taps are off.
+ */
 @Composable
 private fun ValueRow(
     label: String,
     value: String,
     number: Boolean = false,
     onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+    busy: Boolean = false,
 ) {
     val colors = EksodaTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        enabled = !busy,
+                        onClickLabel = onClickLabel,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -646,7 +609,9 @@ private fun ValueRow(
             style = MaterialTheme.typography.bodyMedium.let { if (number) it.tabular() else it },
             color = if (onClick != null) colors.compare else colors.ink2,
         )
-        if (onClick != null) {
+        if (busy) {
+            DelayedProgressIndicator(modifier = Modifier.padding(4.dp).size(16.dp))
+        } else if (onClick != null) {
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,

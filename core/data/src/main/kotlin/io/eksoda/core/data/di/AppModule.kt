@@ -35,8 +35,12 @@ import io.eksoda.core.data.repository.ReviewRepository
 import io.eksoda.core.data.repository.ReviewRepositoryImpl
 import io.eksoda.core.data.repository.SettingsRepository
 import io.eksoda.core.data.repository.SettingsRepositoryImpl
+import io.eksoda.core.data.repository.UpdateRepository
+import io.eksoda.core.data.repository.UpdateRepositoryImpl
 import io.eksoda.engine.Engine
+import io.eksoda.engine.fetch.Fetcher
 import io.eksoda.engine.fetch.SafeFetcher
+import io.eksoda.engine.update.ReleaseChecker
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -53,7 +57,16 @@ annotation class ApplicationScope
 object AppModule {
     @Provides
     @Singleton
-    fun provideEngine(): Engine = Engine(SafeFetcher())
+    fun provideFetcher(): Fetcher = SafeFetcher()
+
+    @Provides
+    @Singleton
+    fun provideEngine(fetcher: Fetcher): Engine = Engine(fetcher)
+
+    /** The update check in Settings: the same fetcher and its rules, asking GitHub only. */
+    @Provides
+    @Singleton
+    fun provideReleaseChecker(fetcher: Fetcher): ReleaseChecker = ReleaseChecker(fetcher)
 
     @Provides
     @Singleton
@@ -111,6 +124,14 @@ interface RepositoryModule {
 
     @Binds
     fun bindGoalsRepository(implementation: GoalsRepositoryImpl): GoalsRepository
+}
+
+/** The update check in Settings (GitHub's latest release, only on the user's tap). */
+@Module
+@InstallIn(SingletonComponent::class)
+interface UpdateRepositoryModule {
+    @Binds
+    fun bindUpdateRepository(implementation: UpdateRepositoryImpl): UpdateRepository
 }
 
 /** Receipt links and their import jobs: the same singleton as [ReceiptRepository]. */

@@ -15,6 +15,7 @@ import io.eksoda.core.testing.FakeBackupRepository
 import io.eksoda.core.testing.FakeHouseholdRepository
 import io.eksoda.core.testing.FakeSettingsRepository
 import io.eksoda.core.testing.FakeSyncRepository
+import io.eksoda.core.testing.FakeUpdateRepository
 import io.eksoda.core.testing.MainDispatcherRule
 import io.eksoda.core.testing.keepCollecting
 import io.eksoda.core.testing.testBackupSummary
@@ -42,8 +43,9 @@ class SettingsViewModelTest {
     private val settings = FakeSettingsRepository()
     private val backups = FakeBackupRepository()
     private val sync = FakeSyncRepository()
+    private val updates = FakeUpdateRepository()
     private val clock = Clock.fixed(Instant.parse("2026-11-20T10:00:00Z"), ZoneOffset.UTC)
-    private val viewModel = SettingsViewModel(households, settings, backups, sync, clock)
+    private val viewModel = SettingsViewModel(households, settings, backups, sync, updates, clock)
     private val dialog get() = viewModel.uiState.value.backup
     private val file = Uri.parse("content://documents/backup")
 

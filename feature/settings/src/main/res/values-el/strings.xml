@@ -30,6 +30,11 @@
     <string name="settings_update_download">Λήψη</string>
     <string name="settings_update_current">Έχετε την πιο πρόσφατη έκδοση.</string>
     <string name="settings_update_failed">Δεν ήταν δυνατός ο έλεγχος ενημερώσεων. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.</string>
+    <string name="settings_update_check">Έλεγχος για ενημερώσεις</string>
+    <string name="settings_update_text_page">Η έκδοση %1$s είναι διαθέσιμη. Θέλετε να ανοίξετε τη σελίδα της;</string>
+    <string name="settings_update_open_page">Άνοιγμα σελίδας</string>
+    <string name="settings_update_busy">Το GitHub δεν απαντά αυτή τη στιγμή στον έλεγχο ενημερώσεων. Δοκιμάστε ξανά αργότερα.</string>
+    <string name="settings_update_unreadable">Δεν ήταν δυνατή η ανάγνωση των στοιχείων της νέας έκδοσης. Δοκιμάστε ξανά αργότερα.</string>
     <string name="settings_made_by">Δημιουργός</string>
     <string name="settings_link_copied">Δεν βρέθηκε εφαρμογή για να ανοίξει. Η διεύθυνση αντιγράφηκε.</string>
     <string name="settings_github">GitHub</string>

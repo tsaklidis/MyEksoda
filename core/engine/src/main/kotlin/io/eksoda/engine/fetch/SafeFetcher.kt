@@ -37,7 +37,8 @@ import javax.net.ssl.SSLException
 
 // SSRF-safe HTTPS fetcher for receipt pages, on OkHttp.
 //
-// Only reachable through a registered provider. Rules:
+// Only reachable through a registered provider, and the update check (update/ReleaseCheck.kt,
+// GitHub's API only). Rules:
 //
 // 1. https, port 443, host exactly in the provider's allowlist.
 // 2. Every DNS answer must be a public (globally routable) address. OkHttp then connects to an

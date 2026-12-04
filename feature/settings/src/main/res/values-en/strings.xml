@@ -30,6 +30,11 @@
     <string name="settings_update_download">Download</string>
     <string name="settings_update_current">You have the latest version.</string>
     <string name="settings_update_failed">Could not check for updates. Check your internet connection and try again.</string>
+    <string name="settings_update_check">Check for updates</string>
+    <string name="settings_update_text_page">Version %1$s is available. Open its release page?</string>
+    <string name="settings_update_open_page">Open page</string>
+    <string name="settings_update_busy">GitHub is not answering update checks right now. Try again later.</string>
+    <string name="settings_update_unreadable">Could not read the latest release information. Try again later.</string>
     <string name="settings_made_by">Made by</string>
     <string name="settings_link_copied">No app could open it. The address was copied.</string>
     <string name="settings_github">GitHub</string>

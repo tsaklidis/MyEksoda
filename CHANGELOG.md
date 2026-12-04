@@ -3,13 +3,21 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.20 - Safer update checks
+
+Install it over 0.3.19 as usual: your data stays.
+
+### Improved
+
+- **Clearer update checks.** Settings shows progress and explains connection, server, and unreadable-release errors. The check runs only when you tap the version and uses the app's safe HTTPS fetch rules. GitHub receives the release request and your IP address; no expense data is sent. Links are restricted to this repository, and debug builds open the release page instead of an APK that would install as a second app.
+
 ## 0.3.19 - Check for updates in Settings
 
 Install it over 0.3.18 as usual: your data stays.
 
 ### New
 
-- **Check for updates.** Tap the version in Settings to see whether a newer release is available. If there is one, open its APK download or the release page.
+- **Check for updates.** Tap the version in Settings to see whether a newer release is available. If there is one, open its APK download or the release page. Only that tap contacts GitHub for release information; no app or expense data is sent.
 
 ## 0.3.18 - Imports that no longer look stuck
 
