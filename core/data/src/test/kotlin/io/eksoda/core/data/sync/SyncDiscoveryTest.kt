@@ -1,6 +1,7 @@
 package io.eksoda.core.data.sync
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.net.ConnectivityManager
 import android.net.LinkAddress
 import android.net.LinkProperties
@@ -37,6 +38,18 @@ class SyncDiscoveryTest {
     private val nsd get() = shadowOf(context.getSystemService(NsdManager::class.java))
     private val connectivity
         get() = shadowOf(context.getSystemService(ConnectivityManager::class.java))
+
+    @Test
+    fun `discovery safely does nothing when Android has no network or NSD services`() = runTest {
+        val unavailable = SyncDiscovery(NoServicesContext(context))
+        assertThat(collect(unavailable.localAddress())).isEqualTo(listOf(null))
+        assertThat(collect(unavailable.peers("tag-1", "phone-a"))).isEqualTo(listOf(emptyMap()))
+        unavailable.announce(41234, "phone-a", "tag-1")
+    }
+
+    private class NoServicesContext(base: Context) : ContextWrapper(base) {
+        override fun <T : Any> getSystemService(serviceClass: Class<T>): T? = null
+    }
 
     /** What [flow] emits, collected in the background as it comes. */
     private fun <T> TestScope.collect(flow: Flow<T>): List<T> {
