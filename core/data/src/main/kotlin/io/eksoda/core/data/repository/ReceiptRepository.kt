@@ -2,6 +2,7 @@ package io.eksoda.core.data.repository
 
 import androidx.paging.PagingData
 import io.eksoda.core.model.HistoryEntry
+import io.eksoda.core.model.ImportCounts
 import io.eksoda.core.model.ImportJob
 import io.eksoda.core.model.ImportStatus
 import io.eksoda.core.model.ImportSubmission
@@ -23,10 +24,14 @@ interface ImportRepository {
      */
     fun getImportJobs(status: ImportStatus?): Flow<PagingData<ImportJob>>
 
-    /** How many imports are still running. */
-    val pendingImportCount: Flow<Int>
+    /** How many imports are still pending: not failed yet, and waiting to try again. */
+    val pendingImportCounts: Flow<ImportCounts>
 
-    /** Retries a failed import its error lets the user retry ([ImportJob.remedy] is Retry). */
+    /**
+     * Retries a failed import its error lets the user retry ([ImportJob.remedy] is Retry), or
+     * has one waiting for its next attempt after an error ([ImportJob.nextAttemptAt] and
+     * [ImportJob.errorCode] set) try now. Fails for any other.
+     */
     suspend fun retryImport(id: String): Result<Unit>
 
     /**

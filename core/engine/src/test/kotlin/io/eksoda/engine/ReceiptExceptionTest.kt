@@ -15,6 +15,7 @@ class ReceiptExceptionTest {
         ProviderUnreachable() to RetryPolicy.TRANSIENT,
         ProviderTimeout() to RetryPolicy.TRANSIENT,
         ProviderHttpError() to RetryPolicy.TRANSIENT,
+        ProviderRefused() to RetryPolicy.ON_REQUEST,
         BlockedDestination() to RetryPolicy.ON_REQUEST,
         ResponseTooLarge() to RetryPolicy.ON_REQUEST,
         UnexpectedContentType() to RetryPolicy.ON_REQUEST,
@@ -63,6 +64,7 @@ class ReceiptExceptionTest {
                 ErrorCode.PROVIDER_UNREACHABLE,
                 ErrorCode.PROVIDER_TIMEOUT,
                 ErrorCode.PROVIDER_ERROR,
+                ErrorCode.PROVIDER_REFUSED,
                 ErrorCode.BLOCKED_DESTINATION,
                 ErrorCode.RESPONSE_TOO_LARGE,
                 ErrorCode.UNEXPECTED_CONTENT_TYPE,
@@ -86,6 +88,7 @@ class ReceiptExceptionTest {
             ErrorCode.RECEIPT_NOT_FOUND to Remedy.RETRY,
             ErrorCode.INTERNAL_ERROR to Remedy.RETRY,
             // The provider's answer may differ later: not the user's link.
+            ErrorCode.PROVIDER_REFUSED to Remedy.RETRY,
             ErrorCode.BLOCKED_DESTINATION to Remedy.RETRY,
             ErrorCode.RESPONSE_TOO_LARGE to Remedy.RETRY,
             ErrorCode.UNEXPECTED_CONTENT_TYPE to Remedy.RETRY,

@@ -18,6 +18,7 @@ import io.eksoda.core.model.ImportStatus
 import io.eksoda.core.model.ImportSubmission
 import io.eksoda.engine.FormatChanged
 import io.eksoda.engine.NotAPurchase
+import io.eksoda.engine.ProviderRefused
 import io.eksoda.engine.ProviderUnreachable
 import io.eksoda.engine.UnexpectedContentType
 import kotlinx.coroutines.test.runTest
@@ -101,6 +102,24 @@ class FailedImportsTest {
     }
 
     @Test
+    fun `a failed job that changes as it is retried is left as it is`() = runTest {
+        val jobId = failedRetryable(MYMARKET)
+        val failed = checkNotNull(app.jobs.get(jobId))
+        val runs = app.workManager.getWorkInfosForUniqueWork("import-$jobId").get().map { it.id }
+        // Another write gets there first: the requeue's conditional update changes no row.
+        app.database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER hold_failed BEFORE UPDATE ON import_job WHEN OLD.status = 'failed' " +
+                "BEGIN SELECT RAISE(IGNORE); END",
+        )
+
+        assertThat(repository.retryImport(jobId).isFailure).isTrue()
+        assertThat(app.jobs.get(jobId)).isEqualTo(failed)
+        // Nothing was queued for it.
+        assertThat(app.workManager.getWorkInfosForUniqueWork("import-$jobId").get().map { it.id })
+            .isEqualTo(runs)
+    }
+
+    @Test
     fun `a retryable failed link scanned again starts its job over`() = runTest {
         val jobId = failedRetryable(MYMARKET)
         assertThat(app.jobs.get(jobId)?.status).isEqualTo("failed")
@@ -123,6 +142,24 @@ class FailedImportsTest {
         app.fetcher.failure = null
 
         assertThat((submit(MYMARKET) as ImportSubmission.Queued).jobId).isEqualTo(jobId)
+        app.runWorker(jobId)
+        assertThat(app.jobs.get(jobId)?.status).isEqualTo("completed")
+    }
+
+    @Test
+    fun `a link the provider refused fails at once and imports on Retry`() = runTest {
+        // A firewall or bot check answering 403: not a changed page, so not left to an update.
+        app.fetcher.failure = ProviderRefused("HTTP 403")
+        val jobId = queued(KOGIMOU)
+        app.runWorker(jobId)
+        val failed = checkNotNull(app.jobs.get(jobId))
+        assertThat(failed.status).isEqualTo("failed")
+        assertThat(failed.lastErrorCode).isEqualTo("provider_refused")
+        val listed = repository.getImportJobs(ImportStatus.FAILED).asSnapshot().single()
+        assertThat(listed.remedy).isEqualTo(ImportRemedy.RETRY)
+        app.fetcher.failure = null
+
+        repository.retryImport(jobId).getOrThrow()
         app.runWorker(jobId)
         assertThat(app.jobs.get(jobId)?.status).isEqualTo("completed")
     }

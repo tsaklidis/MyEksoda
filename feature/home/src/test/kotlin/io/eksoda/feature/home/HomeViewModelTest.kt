@@ -6,6 +6,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
+import io.eksoda.core.model.ImportCounts
 import io.eksoda.core.testing.FakeAnalyticsRepository
 import io.eksoda.core.testing.FakeGoalsRepository
 import io.eksoda.core.testing.FakeReceiptRepository
@@ -67,7 +68,7 @@ class HomeViewModelTest {
     fun `home shows this month so far, what needs attention and the latest receipts`() = runTest {
         everythingLoads()
         goals.monthBudgets = Result.success(testMonthBudgets(over = 2, within = 1))
-        receipts.pending.value = 1
+        receipts.pending.value = ImportCounts(importing = 1, waiting = 2)
         receipts.receipts.value = (1..5).map { testReceipt("r$it") }
         val viewModel = viewModel()
         keepCollecting(viewModel.uiState)
@@ -79,6 +80,8 @@ class HomeViewModelTest {
         assertThat(state.summary?.current?.spending?.toPlainString()).isEqualTo("42.00")
         assertThat(state.needsReview).isEqualTo(3)
         assertThat(state.importing).isEqualTo(1)
+        // Waiting to try again after an error is told apart from importing.
+        assertThat(state.waiting).isEqualTo(2)
         assertThat(state.budgetsOver).isEqualTo(2)
         assertThat(state.recent.map { it.id }).containsExactly("r1", "r2", "r3")
         // The month is the 1st to today.

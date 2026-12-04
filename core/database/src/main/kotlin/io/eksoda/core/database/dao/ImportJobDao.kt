@@ -28,6 +28,9 @@ data class ImportJobRow(
     val currency: String?,
 )
 
+/** The pending jobs: not failed yet, and waiting for their next attempt after an error. */
+data class PendingCounts(val importing: Int, val waiting: Int)
+
 /**
  * Import jobs (`imports.py`, `pipeline.py`). State changes are conditional updates on the
  * current status, so a second worker or a stale screen cannot overwrite a newer state; callers
@@ -67,9 +70,16 @@ interface ImportJobDao {
     )
     fun pagingRows(status: String?, known: List<String>): PagingSource<Int, ImportJobRow>
 
-    /** The jobs still importing (Home's counter). */
-    @Query("SELECT COUNT(*) FROM import_job WHERE status = 'pending'")
-    fun observePendingCount(): Flow<Int>
+    /**
+     * The pending jobs (Home's counters), in one query so the two numbers always agree: those
+     * that have not failed yet, and those waiting for their next attempt after an error.
+     */
+    @Query(
+        """SELECT COALESCE(SUM(last_error_code IS NULL), 0) AS importing,
+           COALESCE(SUM(last_error_code IS NOT NULL), 0) AS waiting
+           FROM import_job WHERE status = 'pending'""",
+    )
+    fun observePendingCounts(): Flow<PendingCounts>
 
     @Query("SELECT * FROM import_job WHERE status = 'pending'")
     suspend fun pending(): List<ImportJobEntity>
@@ -104,6 +114,46 @@ interface ImportJobDao {
            WHERE id = :id AND status = 'failed'""",
     )
     suspend fun requeueFailed(id: String, now: Long, byUser: Boolean): Int
+
+    /**
+     * The user asked again for a job waiting after an error ("Try now", or its link scanned or
+     * shared again): the import is asked for [now], whether or not it is already due, so a
+     * receipt deleted before this request no longer keeps it from importing (the worker's
+     * deletion check reads this). Recorded apart from [tryNow], which runs once per wait.
+     */
+    @Query(
+        """UPDATE import_job SET requested_at = :now, updated_at = :now
+           WHERE id = :id AND status = 'pending' AND last_error_code IS NOT NULL""",
+    )
+    suspend fun requestAgain(id: String, now: Long): Int
+
+    /**
+     * The user asks a job waiting for its next attempt after an error (pending, with an error) to
+     * try now: it is due at once, and the attempt it is about to make does not use up its
+     * schedule (the claim counts it again, so a failure waits as long as the last one). A job
+     * still on its first attempt, or no longer pending, is left alone, and so is one already due
+     * (asked to try now before, or its attempt is running): its attempt was given back once, and
+     * asking again must not give back another. The request time is [requestAgain]'s.
+     */
+    @Query(
+        """UPDATE import_job SET next_attempt_at = :now,
+           attempt_count = MAX(attempt_count - 1, 0), updated_at = :now
+           WHERE id = :id AND status = 'pending' AND last_error_code IS NOT NULL
+           AND next_attempt_at > :now""",
+    )
+    suspend fun tryNow(id: String, now: Long): Int
+
+    /**
+     * A job waiting after an error whose link was scanned or shared again keeps the newly
+     * submitted link (the same receipt, perhaps in another form), as a failed one does
+     * ([requeueResubmitted]): its next attempt fetches that one.
+     */
+    @Query(
+        """UPDATE import_job SET submitted_url = :submittedUrl, url_fingerprint = :urlFingerprint,
+           updated_at = :now
+           WHERE id = :id AND status = 'pending' AND last_error_code IS NOT NULL""",
+    )
+    suspend fun relink(id: String, submittedUrl: String, urlFingerprint: String, now: Long): Int
 
     /**
      * Dismisses a failed job, and with it the link it stored. Only a failed one: a pending job is

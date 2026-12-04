@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -36,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -63,6 +65,7 @@ import io.eksoda.core.ui.text.dayLabel
 import io.eksoda.core.ui.text.dayTimeLabel
 import io.eksoda.core.ui.text.importErrorRes
 import io.eksoda.feature.scan.R
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -202,7 +205,7 @@ private val ImportFilter.label: Int
         ImportFilter.DONE -> R.string.imports_filter_done
     }
 
-/** What a failed import's row offers. */
+/** What a failed import's row offers; Retry is also "Try now" on one waiting after an error. */
 private class FailedActions(
     val onRetry: () -> Unit,
     val onScan: () -> Unit,
@@ -234,13 +237,13 @@ private fun ImportRow(job: ImportJob, actions: FailedActions, onOpen: (String) -
         } else {
             Modifier
         },
-        leadingContent = { StatusIcon(job.status, deleted) },
+        leadingContent = { StatusIcon(job, deleted) },
         headlineContent = { Text(job.merchantName ?: job.sourceHost, maxLines = 1) },
         supportingContent = {
             if (job.status == ImportStatus.FAILED) {
                 FailedDetail(job, actions)
             } else {
-                ImportDetail(job, deleted)
+                ImportDetail(job, deleted, onTryNow = actions.onRetry)
             }
         },
         trailingContent = {
@@ -312,34 +315,99 @@ private val ImportRemedy.hintRes: Int
         ImportRemedy.SCAN_RIGHT_LINK -> R.string.imports_hint_wrong_link
     }
 
+/**
+ * A pending or completed import. One waiting for its next attempt after an error
+ * ([ImportJob.waiting]) says when and why, explains a receipt not published yet, and offers to
+ * try now instead of waiting.
+ */
 @Composable
-private fun ImportDetail(job: ImportJob, deleted: Boolean) {
-    val error = job.errorCode?.let { stringResource(importErrorRes(it)) }
-    val retryAt = job.nextAttemptAt
+private fun ImportDetail(job: ImportJob, deleted: Boolean, onTryNow: () -> Unit) {
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val text = when {
         deleted -> stringResource(R.string.imports_receipt_deleted)
 
         job.status == ImportStatus.COMPLETED -> job.sourceHost
 
-        retryAt != null && error != null ->
-            stringResource(R.string.imports_retrying, clockTime(retryAt), error)
+        job.waiting ->
+            retryLabel(job.nextAttemptAt, stringResource(importErrorRes(job.errorCode)))
 
         else -> stringResource(R.string.imports_importing)
     }
-    Text(
-        text = text,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodySmall,
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(text = text, color = secondary, style = MaterialTheme.typography.bodySmall)
+        if (job.waiting) {
+            // Most often a receipt the provider has not published yet: not stuck, just early.
+            if (job.errorCode == NOT_PUBLISHED_YET) {
+                Text(
+                    text = stringResource(R.string.imports_hint_not_published),
+                    color = secondary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            TextButton(onClick = onTryNow) { Text(stringResource(R.string.imports_try_now)) }
+        }
+    }
+}
+
+/** The engine's code for a receipt the provider does not have yet. */
+private const val NOT_PUBLISHED_YET = "receipt_not_found"
+
+/**
+ * The time now, read again at the start of every minute while shown, so a waiting row's label
+ * moves on by itself: "at 14:20" becomes "soon" once it passes, "tomorrow" becomes today after
+ * midnight, even when nothing in the database changes (an offline phone).
+ */
+@Composable
+private fun minuteClock(): Instant {
+    val now by produceState(Instant.now()) {
+        while (true) {
+            delay(millisToNextMinute(value))
+            value = Instant.now()
+        }
+    }
+    return now
+}
+
+/** "Retrying tomorrow at 09:12: The receipt isn't published yet." ([retryTime]). */
+@Composable
+private fun retryLabel(at: Instant?, error: String): String {
+    val locale = appLocale()
+    val clock = dateFormatter("HH:mm", locale)
+    val now = minuteClock()
+    val time = at?.let { retryTime(it, now, ZoneId.systemDefault()) } ?: RetryTime.Soon
+    return when (time) {
+        RetryTime.Soon -> stringResource(R.string.imports_retrying_soon, error)
+
+        is RetryTime.Today ->
+            stringResource(R.string.imports_retrying, time.time.format(clock), error)
+
+        is RetryTime.Tomorrow ->
+            stringResource(R.string.imports_retrying_tomorrow, time.time.format(clock), error)
+
+        is RetryTime.OnDay -> stringResource(
+            R.string.imports_retrying_on,
+            time.date.format(dateFormatter("d MMM", locale)),
+            time.time.format(clock),
+            error,
+        )
+    }
 }
 
 @Composable
-private fun StatusIcon(status: ImportStatus, deleted: Boolean) {
+private fun StatusIcon(job: ImportJob, deleted: Boolean) {
+    val status = job.status
     when {
         deleted -> Icon(
             Icons.Default.Delete,
             contentDescription = stringResource(R.string.imports_receipt_deleted),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        // Not the hourglass of one being imported: it waits for a set time.
+        job.waiting -> Icon(
+            Icons.Default.Update,
+            contentDescription = stringResource(R.string.imports_waiting),
+            tint = EksodaTheme.colors.compare,
         )
 
         status == ImportStatus.PENDING -> Icon(

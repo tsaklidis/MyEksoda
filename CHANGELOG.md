@@ -3,6 +3,30 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.18 - Imports that no longer look stuck
+
+An import that has to wait now says so, and you can try it again at once. Install it over
+0.3.17 as usual: your data stays.
+
+### New
+
+- **Try now.** A receipt the provider has not published yet (common with AADE right after the
+  purchase), or one whose site was down, waits for its next try, up to a day later. Its row in
+  the imports list now has a "Try now" button, and scanning or sharing its link again does the
+  same. Trying now does not push the next automatic try further away.
+- **Waiting is not importing.** An import waiting to try again has its own icon, says when it
+  tries again with the day ("Retrying tomorrow at 09:12", not just "09:12"), and, for a receipt
+  not published yet, explains that a receipt can appear a few hours after the purchase and
+  that Eksoda keeps checking by itself. Home shows these apart: "1 receipt waiting to try
+  again" instead of counting them as importing.
+
+### Fixed
+
+- **Retry when the receipt's site refuses the request.** A site that turned Eksoda away (a
+  firewall or a bot check in front of it) was taken for a changed receipt page: the import
+  failed, said an app update would fix it, and offered no Retry. It now says the site refused
+  the request and offers Retry, and scanning its link again tries it again.
+
 ## 0.3.17 - Three more receipt providers
 
 Receipts from RapidSign, iView and Primer now import. Install it over 0.3.16 as usual: your

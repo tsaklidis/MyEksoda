@@ -45,8 +45,14 @@
     <string name="imports_empty">Nothing importing right now.</string>
     <string name="imports_importing">Importing…</string>
     <string name="imports_retrying">Retrying at %1$s: %2$s</string>
+    <string name="imports_retrying_tomorrow">Retrying tomorrow at %1$s: %2$s</string>
+    <string name="imports_retrying_on">Retrying on %1$s at %2$s: %3$s</string>
+    <string name="imports_retrying_soon">Retrying soon: %1$s</string>
+    <string name="imports_waiting">Waiting to try again</string>
+    <string name="imports_hint_not_published">A receipt can be published a few hours after the purchase. Eksoda keeps checking by itself.</string>
     <string name="imports_receipt_deleted">Receipt was deleted</string>
     <string name="imports_retry">Retry</string>
+    <string name="imports_try_now">Try now</string>
     <string name="imports_retry_failed">The import couldn\'t be restarted.</string>
     <string name="imports_failed_at">Failed: %1$s</string>
     <string name="imports_hint_retry">Tap Retry to try again.</string>

@@ -16,6 +16,7 @@ import io.eksoda.core.data.imports.ImportHarness.Companion.METRO_SAMPLE
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
 import io.eksoda.core.data.imports.ImportHarness.Companion.NOW
 import io.eksoda.core.data.repository.receipts
+import io.eksoda.core.model.ImportCounts
 import io.eksoda.core.model.ImportRemedy
 import io.eksoda.core.model.ImportStatus
 import io.eksoda.core.model.ImportSubmission
@@ -60,12 +61,13 @@ class ImportPipelineTest {
         // One unique run per job, waiting for a network connection.
         val runs = app.workManager.getWorkInfosForUniqueWork("import-$jobId").get()
         assertThat(runs.single().state).isEqualTo(WorkInfo.State.ENQUEUED)
-        assertThat(app.repository.pendingImportCount.first()).isEqualTo(1)
+        val counts = app.repository.pendingImportCounts.first()
+        assertThat(counts).isEqualTo(ImportCounts(importing = 1))
 
         app.runWorker(jobId)
         val job = checkNotNull(app.jobs.get(jobId))
         assertThat(listOf(job.status, job.outcome)).isEqualTo(listOf("completed", "created"))
-        assertThat(app.repository.pendingImportCount.first()).isEqualTo(0)
+        assertThat(app.repository.pendingImportCounts.first()).isEqualTo(ImportCounts())
 
         val detail = checkNotNull(app.repository.getReceipt(app.receiptOf(jobId)).first())
         assertThat(detail.receipt.totalAmount.amount.toPlainString()).isEqualTo("21.10")

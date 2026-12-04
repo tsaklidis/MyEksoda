@@ -22,6 +22,7 @@ public enum class ErrorCode(
     PROVIDER_UNREACHABLE("provider_unreachable", RetryPolicy.TRANSIENT),
     PROVIDER_TIMEOUT("provider_timeout", RetryPolicy.TRANSIENT),
     PROVIDER_ERROR("provider_error", RetryPolicy.TRANSIENT),
+    PROVIDER_REFUSED("provider_refused", RetryPolicy.ON_REQUEST),
     RECEIPT_NOT_FOUND("receipt_not_found", RetryPolicy.NOT_FOUND),
     BLOCKED_DESTINATION("blocked_destination", RetryPolicy.ON_REQUEST),
     RESPONSE_TOO_LARGE("response_too_large", RetryPolicy.ON_REQUEST),
@@ -85,9 +86,10 @@ public enum class RetryPolicy(public val code: String, public val userMayRetry: 
 
     /**
      * The provider's host answered with something other than its receipt page: an address
-     * Eksoda does not connect to (a filtering DNS resolver, a redirect elsewhere), another kind
-     * of response (a maintenance page) or one too large. Not retried by itself, since asking
-     * again at once likely gets the same answer, but it may differ later: the user may retry.
+     * Eksoda does not connect to (a filtering DNS resolver, a redirect elsewhere), a refusal
+     * (HTTP 401, 403 or 451: a firewall or bot check in front of the site), another kind of
+     * response (a maintenance page) or one too large. Not retried by itself, since asking again
+     * at once likely gets the same answer, but it may differ later: the user may retry.
      */
     ON_REQUEST("on_request", userMayRetry = true),
 
@@ -161,6 +163,17 @@ public class ProviderHttpError(detail: String = "") :
     ReceiptException(
         ErrorCode.PROVIDER_ERROR,
         "The receipt provider returned an error.",
+        detail,
+    )
+
+/**
+ * The provider's host refused the request (HTTP 401, 403 or 451): a firewall, a bot check or a
+ * block by country in front of the site, not a sign that its page changed. The user may retry.
+ */
+public class ProviderRefused(detail: String = "") :
+    ReceiptException(
+        ErrorCode.PROVIDER_REFUSED,
+        "The receipt provider refused the request.",
         detail,
     )
 

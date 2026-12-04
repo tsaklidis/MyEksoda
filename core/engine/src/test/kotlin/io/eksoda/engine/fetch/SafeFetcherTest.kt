@@ -9,6 +9,7 @@ import assertk.assertions.isNull
 import io.eksoda.engine.BlockedDestination
 import io.eksoda.engine.FormatChanged
 import io.eksoda.engine.ProviderHttpError
+import io.eksoda.engine.ProviderRefused
 import io.eksoda.engine.ProviderTimeout
 import io.eksoda.engine.ProviderUnreachable
 import io.eksoda.engine.ReceiptNotFound
@@ -134,6 +135,11 @@ class SafeFetcherTest {
         assertFailure { status(404).fetch() }.isInstanceOf<ReceiptNotFound>()
         listOf(408, 429, 500, 503).forEach { code ->
             assertFailure { status(code).fetch() }.isInstanceOf<ProviderHttpError>()
+        }
+        // A firewall, a bot check or a block by country: the user may ask again later.
+        listOf(401, 403, 451).forEach { code ->
+            assertFailure { status(code).fetch() }.isInstanceOf<ProviderRefused>()
+                .transform { it.detail }.isEqualTo("HTTP $code")
         }
         // Redirects are never followed.
         assertFailure { status(302).fetch() }.isInstanceOf<FormatChanged>()
