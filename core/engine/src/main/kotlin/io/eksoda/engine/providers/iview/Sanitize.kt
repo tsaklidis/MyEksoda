@@ -19,9 +19,9 @@ import org.jsoup.nodes.TextNode
 // Replaced, where they occur: the document code (the receipt link's access token, in the search
 // box, the PDF forms and the printed link), the QR image (it encodes the link), the CSRF token,
 // the authentication code (card and provider block), the buyer (card and printable cell), the
-// delivery details (the destination names the buyer), the remarks (an order number), the
-// customer balance and the myDATA QR token. The issuer's details are a business's and stay, as do
-// the MARK and the UID.
+// delivery details (the destination names the buyer), the remarks and the payment terms and
+// comments note (an order number), the customer balance and the myDATA QR token. The issuer's
+// details are a business's and stay, as do the MARK and the UID.
 
 /** Group 1: the document code in a link or form action. */
 private val CODE_IN_LINK = Regex("""iview\.gr/(\d{12,30})""")
@@ -29,6 +29,9 @@ private val DIGIT = Regex("""\d""")
 private val HEX_RUN = Regex("""[0-9A-F]{40}""")
 private const val AUTH_LABEL = "AUTH CODE"
 private const val BALANCE_LABEL = "ΥΠΟΛΟΙΠΟ"
+
+/** The heading of the note after the totals: a paragraph starting "Όροι πληρωμής & Σχόλια :". */
+private val COMMENTS_HEADING = Regex("""^Όροι πληρωμής\s*&\s*Σχόλια\s*:""")
 
 public fun sanitizeHtml(rawHtml: String): SanitizeResult {
     val document = parseHtml(rawHtml)
@@ -69,10 +72,22 @@ private fun sanitizePrintable(printable: Element, secrets: Secrets) {
         fakeValues(cell, secrets, "delivery")
     }
     for (paragraph in printable.select("p")) {
-        if (BALANCE_LABEL in textOf(paragraph)) {
+        val text = textOf(paragraph)
+        if (BALANCE_LABEL in text) {
             paragraph.select("strong").forEach { secrets.replaceElement(it, "balance") }
         }
+        if (COMMENTS_HEADING.containsMatchIn(text)) fakeComments(paragraph, secrets)
     }
+}
+
+/**
+ * The payment terms and comments note: anything after the heading's colon, and the `<div>` that
+ * follows the heading (where iView puts the note, e.g. an order number).
+ */
+private fun fakeComments(heading: Element, secrets: Secrets) {
+    fakeValues(heading, secrets, "remarks", inlineLabels = true)
+    val note: Element? = heading.nextElementSibling()
+    if (note != null && note.normalName() == "div") fakeValues(note, secrets, "remarks")
 }
 
 /**

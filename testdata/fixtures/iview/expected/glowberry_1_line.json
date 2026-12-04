@@ -1,0 +1,128 @@
+{
+  "branch": {
+    "address": {
+      "city": null,
+      "country": null,
+      "number": null,
+      "postal_code": "73134",
+      "street": "ΓΙΑΜΠΟΥΛΑΚΗ 42 ΧΑΝΙΑ"
+    },
+    "number": null
+  },
+  "coverage": {
+    "cross_checked": true,
+    "issue_time": "date_only",
+    "line_items": true,
+    "line_tax_amounts": false,
+    "mydata_registered": true,
+    "official_codes": false
+  },
+  "culture": "en",
+  "document": {
+    "currency": "EUR",
+    "formatted_number": "67641",
+    "issued_at": "2026-11-30T00:00:00+02:00",
+    "issued_date": "2026-11-30",
+    "kind": "sale",
+    "number": "67641",
+    "series": null,
+    "type_code": "11.1",
+    "type_label": "ΑΠΟΔΕΙΞΗ ΛΙΑΝΙΚΗΣ ΠΩΛΗΣΗΣ"
+  },
+  "identity": {
+    "cancellation_mark": null,
+    "mark": "400016213376515",
+    "source_key": null,
+    "transmission_failure": false,
+    "uid": "9021C9C4EAE3F67A5006A344BCB61095F58616DB"
+  },
+  "issuer": {
+    "activity": "ΧΟΝΔΡΙΚΟ ΕΜΠΟΡΙΟ ΑΡΩΜΑΤΩΝ ΚΑΙ ΚΑΛΛΥΝΤΙΚΩΝ",
+    "address": null,
+    "country_code": "GR",
+    "gemi_number": null,
+    "legal_name": "GLOWBERRY Ι.Κ.Ε.",
+    "tax_office": "ΧΑΝΙΩΝ",
+    "vat_number": "801890890"
+  },
+  "lines": [
+    {
+      "annotation_code": null,
+      "barcode": null,
+      "deductions": null,
+      "description": "[ALTH-35] Dr. Althea - Rapid Hypochlorous Acid Rescue Mist",
+      "digital_fee": null,
+      "discount": null,
+      "fees": null,
+      "gross": "15.33",
+      "gross_before_discount": null,
+      "line_number": 1,
+      "line_type_code": null,
+      "merchant_product_code": null,
+      "net": "12.36",
+      "other_taxes": null,
+      "quantity": "1.00",
+      "raw": {
+        "discount": "0 %",
+        "gross": "15.33",
+        "net": "12.36",
+        "quantity": "1.00",
+        "unit": "TMX",
+        "unit_price": "12.36",
+        "value_before_discount": "12.36",
+        "vat_rate": "24.00"
+      },
+      "stamp_duty": null,
+      "unit": "piece",
+      "unit_code": null,
+      "unit_label": "TMX",
+      "unit_price": "12.36",
+      "unit_price_basis": "net",
+      "vat": null,
+      "vat_category_code": "1",
+      "vat_exemption_code": null,
+      "vat_rate": "24.00",
+      "withheld": null
+    }
+  ],
+  "notices": [],
+  "parser_version": "iview/1",
+  "payments": [
+    {
+      "amount": "15.33",
+      "derived": false,
+      "method": null,
+      "method_code": null,
+      "method_label": "Skroutz",
+      "tip": "0"
+    }
+  ],
+  "provider_code": "iview",
+  "provider_payload": {},
+  "source_url": "https://www.iview.gr/00000000000000000000",
+  "totals": {
+    "deductions": null,
+    "digital_fee": null,
+    "discount": null,
+    "fees": null,
+    "gross": "15.33",
+    "gross_before_discount": null,
+    "net": "12.36",
+    "other_taxes": null,
+    "stamp_duty": null,
+    "vat": "2.97",
+    "withheld": null
+  },
+  "unknown_fields": {
+    "issuer.Γ.Ε.ΜΗ.": "165265058000",
+    "payment_label.Skroutz": "Skroutz"
+  },
+  "vat_breakdown": [
+    {
+      "category_code": "1",
+      "net": "12.36",
+      "rate": "24.00",
+      "vat": "2.97"
+    }
+  ]
+}
