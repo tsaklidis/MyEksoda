@@ -107,6 +107,11 @@ Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link alr
      failure → recordFailure: retry schedule [60s,5m,30m,2h,6h,24h] ±10% as NEW delayed
      work (never Result.retry() for the schedule), or fail; a run that cannot even write its
      failure returns Result.retry() (the job is still pending; the claim's attempt count ends it)
+     A job waiting for its next attempt after an error (pending, with an error) tries now when
+     the user asks: "Try now" on its row (ImportService.retry) or its link scanned or shared
+     again (submit answers Queued, not AlreadyPending, which is left for a first attempt).
+     ImportJobDao.tryNow makes it due now without counting the coming attempt against the
+     schedule; ImportScheduler.runNow REPLACEs its delayed run with an expedited one
  → Persister.persist (one transaction)                core:data/imports/Persister
      resolveMerchant → resolveStore → findExisting (duplicate) → receipt row →
      items (classify, match via mappings + code-reuse guard, createProductAndMapping with

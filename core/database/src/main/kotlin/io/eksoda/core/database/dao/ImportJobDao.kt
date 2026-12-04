@@ -106,6 +106,19 @@ interface ImportJobDao {
     suspend fun requeueFailed(id: String, now: Long, byUser: Boolean): Int
 
     /**
+     * The user asks a job waiting for its next attempt after an error (pending, with an error) to
+     * try now: it is due at once and asked for now, and the attempt it is about to make does not
+     * use up its schedule (the claim counts it again, so a failure waits as long as the last one).
+     * A job still on its first attempt, or no longer pending, is left alone.
+     */
+    @Query(
+        """UPDATE import_job SET next_attempt_at = :now,
+           attempt_count = MAX(attempt_count - 1, 0), requested_at = :now, updated_at = :now
+           WHERE id = :id AND status = 'pending' AND last_error_code IS NOT NULL""",
+    )
+    suspend fun tryNow(id: String, now: Long): Int
+
+    /**
      * Dismisses a failed job, and with it the link it stored. Only a failed one: a pending job is
      * still importing, and a completed one is the record of its receipt (deleting a receipt is
      * [markReceiptDeleted]). Import jobs are not synced, so nothing else is written.

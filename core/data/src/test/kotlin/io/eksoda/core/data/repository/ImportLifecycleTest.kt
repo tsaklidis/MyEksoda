@@ -2,6 +2,7 @@ package io.eksoda.core.data.repository
 
 import androidx.paging.testing.asSnapshot
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.WorkInfo
 import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.containsExactlyInAnyOrder
@@ -14,6 +15,7 @@ import io.eksoda.core.data.imports.ImportHarness
 import io.eksoda.core.data.imports.ImportHarness.Companion.KOGIMOU
 import io.eksoda.core.data.imports.ImportHarness.Companion.METRO_SAMPLE
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
+import io.eksoda.core.data.imports.ImportHarness.Companion.NOW
 import io.eksoda.core.model.ImportOutcome
 import io.eksoda.core.model.ImportRemedy
 import io.eksoda.core.model.ImportStatus
@@ -78,9 +80,72 @@ class ImportLifecycleTest {
         return jobId
     }
 
+    /** A job whose first attempt found no receipt yet: pending, waiting for its next attempt. */
+    private suspend fun waiting(fixture: String): String {
+        app.fetcher.failure = ReceiptNotFound()
+        val jobId = queued(fixture)
+        app.runWorker(jobId)
+        return jobId
+    }
+
+    private fun liveRuns(jobId: String): List<WorkInfo.State> =
+        app.workManager.getWorkInfosForUniqueWork("import-$jobId").get()
+            .map { it.state }.filterNot { it.isFinished }
+
     @Test
-    fun `only a failed job can be retried`() = runTest {
+    fun `a job waiting after an error tries now on Retry, at the same point in its schedule`() =
+        runTest {
+            val jobId = waiting(MYMARKET)
+            val before = checkNotNull(app.jobs.get(jobId))
+            assertThat(before.status).isEqualTo("pending")
+            assertThat(before.attemptCount).isEqualTo(1)
+            // The current run and the delayed one behind it.
+            assertThat(liveRuns(jobId).size).isEqualTo(2)
+
+            repository.retryImport(jobId).getOrThrow()
+            val due = checkNotNull(app.jobs.get(jobId))
+            assertThat(due.status).isEqualTo("pending")
+            assertThat(due.nextAttemptAt).isEqualTo(NOW)
+            assertThat(due.requestedAt).isEqualTo(NOW)
+            // The attempt about to be made is not counted against the schedule.
+            assertThat(due.attemptCount).isEqualTo(0)
+            // The delayed run is replaced by one that runs at once.
+            assertThat(liveRuns(jobId)).isEqualTo(listOf(WorkInfo.State.ENQUEUED))
+
+            // Still not there: it waits as long as after the first attempt, 60 s ±10%.
+            app.runWorker(jobId)
+            val again = checkNotNull(app.jobs.get(jobId))
+            assertThat(again.attemptCount).isEqualTo(1)
+            assertThat(checkNotNull(again.nextAttemptAt) - NOW in 54_000L..66_000L).isTrue()
+
+            // Published now: trying now imports it.
+            app.fetcher.failure = null
+            repository.retryImport(jobId).getOrThrow()
+            app.runWorker(jobId)
+            assertThat(app.jobs.get(jobId)?.status).isEqualTo("completed")
+            assertThat(app.count("SELECT COUNT(*) FROM receipt")).isEqualTo(1)
+        }
+
+    @Test
+    fun `a link scanned again while it waits after an error tries now`() = runTest {
+        val jobId = waiting(MYMARKET)
+
+        assertThat((submit(MYMARKET) as ImportSubmission.Queued).jobId).isEqualTo(jobId)
+        val due = checkNotNull(app.jobs.get(jobId))
+        assertThat(due.nextAttemptAt).isEqualTo(NOW)
+        assertThat(due.attemptCount).isEqualTo(0)
+        assertThat(liveRuns(jobId)).isEqualTo(listOf(WorkInfo.State.ENQUEUED))
+        assertThat(jobCount()).isEqualTo(1)
+
+        app.fetcher.failure = null
+        app.runWorker(jobId)
+        assertThat(app.jobs.get(jobId)?.status).isEqualTo("completed")
+    }
+
+    @Test
+    fun `only a failed job, or one waiting after an error, can be retried`() = runTest {
         val failed = failedRetryable(MYMARKET)
+        // On its first attempt: nothing to hurry.
         val pending = queued(METRO_SAMPLE)
         val completed = app.import(KOGIMOU)
 

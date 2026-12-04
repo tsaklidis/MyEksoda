@@ -113,7 +113,9 @@ class ReceiptRepositoryImpl @Inject constructor(
     override val pendingImportCount: Flow<Int> = jobs.observePendingCount()
 
     override suspend fun retryImport(id: String): Result<Unit> = runCatching {
-        check(importService.retry(id)) { "only a failed import its error allows can be retried" }
+        check(importService.retry(id)) {
+            "only a failed import its error allows, or one waiting after an error, can be retried"
+        }
     }
 
     override suspend fun dismissImport(id: String): Result<Unit> = runCatching {
