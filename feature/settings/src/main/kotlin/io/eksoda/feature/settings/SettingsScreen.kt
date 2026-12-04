@@ -329,7 +329,7 @@ fun SettingsScreen(
                 )
             }
             SectionCard(title = stringResource(R.string.settings_about)) {
-                // A tap asks GitHub for the latest release.
+                // A tap asks GitHub for the latest release (said in the data hint above).
                 ValueRow(
                     stringResource(R.string.settings_version),
                     version,
