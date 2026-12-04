@@ -9,7 +9,6 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNull
-import assertk.assertions.isNull
 import io.eksoda.engine.FormatChanged
 import io.eksoda.engine.InconsistentSource
 import io.eksoda.engine.NotAPurchase
