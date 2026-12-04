@@ -36,7 +36,7 @@ class ManualLinePricesTest {
     @Test
     fun `piece lines use the product package to normalize to a base unit`() {
         val priced = line(quantityE4 = 20_000, unit = "piece")
-            .withPrices(product(packageQuantityE4 = 5_000, packageUnit = "g"))
+            .withPrices(product(packageQuantityE4 = 5_000_000, packageUnit = "g"))
 
         assertThat(priced.normalizedQuantityE6).isEqualTo(1_000_000L)
         assertThat(priced.normalizedUnit).isEqualTo("kg")
