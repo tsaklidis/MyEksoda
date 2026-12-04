@@ -10,7 +10,11 @@ import io.eksoda.core.data.repository.HouseholdRepository
 import io.eksoda.core.data.repository.RestorePlan
 import io.eksoda.core.data.repository.SettingsRepository
 import io.eksoda.core.data.repository.SyncRepository
+import io.eksoda.core.data.repository.UpdateCheckError
+import io.eksoda.core.data.repository.UpdateRepository
 import io.eksoda.core.data.repository.backupError
+import io.eksoda.core.data.repository.updateCheckError
+import io.eksoda.core.model.AppUpdate
 import io.eksoda.core.model.BackupSummary
 import io.eksoda.core.model.Household
 import kotlinx.coroutines.channels.Channel
@@ -33,7 +37,14 @@ data class SettingsUiState(
     val notifyImports: Boolean = false,
     val sync: SyncSummary = SyncSummary(),
     val backup: BackupDialog = BackupDialog.None,
+    val update: UpdateStatus = UpdateStatus(),
 )
+
+/**
+ * The update check started from the Version row: whether it is running, and the newer release
+ * it found (shown in a dialog until dismissed).
+ */
+data class UpdateStatus(val checking: Boolean = false, val available: AppUpdate? = null)
 
 /** What the "Household sync" row shows; the switch itself is on the Sync screen. */
 data class SyncSummary(val enabled: Boolean = false, val lastSuccess: Instant? = null)
@@ -83,6 +94,12 @@ sealed interface SettingsEvent {
     data object RestoreConfirmed : SettingsEvent
 
     data object BackupDialogDismissed : SettingsEvent
+
+    /** The Version row was tapped: ask GitHub for the latest release. */
+    data object CheckForUpdate : SettingsEvent
+
+    /** The update dialog was closed, by its button or by the download. */
+    data object UpdateDialogDismissed : SettingsEvent
 }
 
 sealed interface SettingsEffect {
@@ -93,6 +110,11 @@ sealed interface SettingsEffect {
 
     /** The annual income could not be saved. */
     data object IncomeSaveFailed : SettingsEffect
+
+    /** The update check found the installed version is the latest. */
+    data object UpToDate : SettingsEffect
+
+    data class UpdateCheckFailed(val error: UpdateCheckError) : SettingsEffect
 }
 
 /** Settings: language, notifications, backup and restore, the household, catalog links. */
@@ -102,9 +124,11 @@ class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val backups: BackupRepository,
     sync: SyncRepository,
+    private val updates: UpdateRepository,
     private val clock: Clock,
 ) : ViewModel() {
     private val backup = MutableStateFlow<BackupDialog>(BackupDialog.None)
+    private val update = MutableStateFlow(UpdateStatus())
     private val _effects = Channel<SettingsEffect>(Channel.BUFFERED)
     val effects: Flow<SettingsEffect> = _effects.receiveAsFlow()
 
@@ -120,12 +144,14 @@ class SettingsViewModel @Inject constructor(
         settings.notifyImports,
         syncSummary,
         backup,
-    ) { household, notify, syncRow, dialog ->
+        update,
+    ) { household, notify, syncRow, dialog, updateStatus ->
         SettingsUiState(
             household = household,
             notifyImports = notify,
             sync = syncRow,
             backup = dialog,
+            update = updateStatus,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), SettingsUiState())
 
@@ -162,6 +188,29 @@ class SettingsViewModel @Inject constructor(
             SettingsEvent.RestoreConfirmed -> restore()
 
             SettingsEvent.BackupDialogDismissed -> dismiss()
+
+            SettingsEvent.CheckForUpdate -> checkForUpdate()
+
+            SettingsEvent.UpdateDialogDismissed ->
+                update.value =
+                    update.value.copy(available = null)
+        }
+    }
+
+    /** One check at a time: a tap while one runs is the same request. */
+    private fun checkForUpdate() {
+        if (update.value.checking) return
+        update.value = UpdateStatus(checking = true)
+        viewModelScope.launch {
+            updates.check()
+                .onSuccess { found ->
+                    update.value = UpdateStatus(available = found)
+                    if (found == null) _effects.send(SettingsEffect.UpToDate)
+                }
+                .onFailure {
+                    update.value = UpdateStatus()
+                    _effects.send(SettingsEffect.UpdateCheckFailed(it.updateCheckError()))
+                }
         }
     }
 
