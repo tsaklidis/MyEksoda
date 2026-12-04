@@ -1,6 +1,5 @@
 package io.eksoda.core.data.util
 
-import android.content.Context
 import android.content.ContextWrapper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import assertk.assertThat
