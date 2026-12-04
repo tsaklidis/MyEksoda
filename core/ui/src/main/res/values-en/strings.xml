@@ -7,7 +7,7 @@
     <string name="import_error_provider_unreachable">The receipt\'s website can\'t be reached right now.</string>
     <string name="import_error_provider_timeout">The receipt\'s website took too long to answer.</string>
     <string name="import_error_provider_error">The receipt\'s website had a problem.</string>
-    <string name="import_error_provider_refused">The receipt\'s website refused the request. Try again later.</string>
+    <string name="import_error_provider_refused">The receipt\'s website refused the request.</string>
     <string name="import_error_receipt_not_found">The receipt isn\'t published yet.</string>
     <string name="import_error_blocked_destination">This link points somewhere Eksoda won\'t connect to.</string>
     <string name="import_error_response_too_large">The receipt page is too large to read.</string>

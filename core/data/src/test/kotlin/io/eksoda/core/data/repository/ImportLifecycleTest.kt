@@ -131,11 +131,20 @@ class ImportLifecycleTest {
     @Test
     fun `a link scanned again while it waits after an error tries now`() = runTest {
         val jobId = waiting(MYMARKET)
+        val scanned = checkNotNull(app.jobs.get(jobId))
+        // The link stored first was another form of the same receipt's link.
+        app.database.openHelper.writableDatabase.execSQL(
+            "UPDATE import_job SET submitted_url = ?, url_fingerprint = ? WHERE id = ?",
+            arrayOf("${scanned.submittedUrl}#old", "old", jobId),
+        )
 
         assertThat((submit(MYMARKET) as ImportSubmission.Queued).jobId).isEqualTo(jobId)
         val due = checkNotNull(app.jobs.get(jobId))
         assertThat(due.nextAttemptAt).isEqualTo(NOW)
         assertThat(due.attemptCount).isEqualTo(0)
+        // It tries the link just scanned, as a failed job scanned again does.
+        assertThat(due.submittedUrl).isEqualTo(scanned.submittedUrl)
+        assertThat(due.urlFingerprint).isEqualTo(scanned.urlFingerprint)
         assertThat(liveRuns(jobId)).isEqualTo(listOf(WorkInfo.State.ENQUEUED))
         assertThat(jobCount()).isEqualTo(1)
 
@@ -143,6 +152,35 @@ class ImportLifecycleTest {
         app.runWorker(jobId)
         assertThat(app.jobs.get(jobId)?.status).isEqualTo("completed")
     }
+
+    @Test
+    fun `trying now again before it runs keeps its run and gives back one attempt only`() =
+        runTest {
+            val jobId = waiting(MYMARKET)
+            // Its second attempt is not published either: it now waits 5 min.
+            app.runWorker(jobId)
+            assertThat(app.jobs.get(jobId)?.attemptCount).isEqualTo(2)
+
+            repository.retryImport(jobId).getOrThrow()
+            assertThat(app.jobs.get(jobId)?.attemptCount).isEqualTo(1)
+            val run = app.workManager.getWorkInfosForUniqueWork("import-$jobId").get()
+                .single { !it.state.isFinished }.id
+
+            // Tapped again, and its link scanned again, before the run started (or while it
+            // runs): already due, so the run is kept and no second attempt is given back.
+            repository.retryImport(jobId).getOrThrow()
+            assertThat((submit(MYMARKET) as ImportSubmission.Queued).jobId).isEqualTo(jobId)
+            assertThat(app.jobs.get(jobId)?.attemptCount).isEqualTo(1)
+            val live = app.workManager.getWorkInfosForUniqueWork("import-$jobId").get()
+                .filterNot { it.state.isFinished }
+            assertThat(live.map { it.id }).isEqualTo(listOf(run))
+
+            // Still not there: it waits as long as after its second attempt, 5 min ±10%.
+            app.runWorker(jobId)
+            val again = checkNotNull(app.jobs.get(jobId))
+            assertThat(again.attemptCount).isEqualTo(2)
+            assertThat(checkNotNull(again.nextAttemptAt) - NOW in 270_000L..330_000L).isTrue()
+        }
 
     @Test
     fun `only a failed job, or one waiting after an error, can be retried`() = runTest {

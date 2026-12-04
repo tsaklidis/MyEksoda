@@ -21,6 +21,12 @@ internal sealed interface RetryTime {
     data class OnDay(val date: LocalDate, val time: LocalTime) : RetryTime
 }
 
+private const val MILLIS_PER_MINUTE = 60_000L
+
+/** How long from [now] to the start of the next minute (a whole minute when [now] starts one). */
+internal fun millisToNextMinute(now: Instant): Long =
+    MILLIS_PER_MINUTE - Math.floorMod(now.toEpochMilli(), MILLIS_PER_MINUTE)
+
 /** When a job due [at] tries again, seen [now] in [zone]. */
 internal fun retryTime(at: Instant, now: Instant, zone: ZoneId): RetryTime {
     if (!at.isAfter(now)) return RetryTime.Soon

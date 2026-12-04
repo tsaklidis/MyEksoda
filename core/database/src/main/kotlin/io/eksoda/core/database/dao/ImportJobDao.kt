@@ -119,14 +119,29 @@ interface ImportJobDao {
      * The user asks a job waiting for its next attempt after an error (pending, with an error) to
      * try now: it is due at once and asked for now, and the attempt it is about to make does not
      * use up its schedule (the claim counts it again, so a failure waits as long as the last one).
-     * A job still on its first attempt, or no longer pending, is left alone.
+     * A job still on its first attempt, or no longer pending, is left alone, and so is one already
+     * due (asked to try now before, or its attempt is running): its attempt was given back once,
+     * and asking again must not give back another.
      */
     @Query(
         """UPDATE import_job SET next_attempt_at = :now,
            attempt_count = MAX(attempt_count - 1, 0), requested_at = :now, updated_at = :now
-           WHERE id = :id AND status = 'pending' AND last_error_code IS NOT NULL""",
+           WHERE id = :id AND status = 'pending' AND last_error_code IS NOT NULL
+           AND next_attempt_at > :now""",
     )
     suspend fun tryNow(id: String, now: Long): Int
+
+    /**
+     * A job waiting after an error whose link was scanned or shared again keeps the newly
+     * submitted link (the same receipt, perhaps in another form), as a failed one does
+     * ([requeueResubmitted]): its next attempt fetches that one.
+     */
+    @Query(
+        """UPDATE import_job SET submitted_url = :submittedUrl, url_fingerprint = :urlFingerprint,
+           updated_at = :now
+           WHERE id = :id AND status = 'pending' AND last_error_code IS NOT NULL""",
+    )
+    suspend fun relink(id: String, submittedUrl: String, urlFingerprint: String, now: Long): Int
 
     /**
      * Dismisses a failed job, and with it the link it stored. Only a failed one: a pending job is

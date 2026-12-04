@@ -69,9 +69,12 @@ class ImportService @Inject constructor(
                     ImportSubmission.Queued(existing.id)
 
                 // Waiting after an error (a receipt not published yet, a site that was down):
-                // the user scanning it again asks for it now, not at the next scheduled time.
-                jobs.tryNow(existing.id, now) == 1 -> {
-                    triedNow = true
+                // the user scanning it again asks for it now, not at the next scheduled time,
+                // with the link just scanned. One already due (tried now before, or running)
+                // keeps its queued or running run.
+                existing.waitingAfterError -> {
+                    jobs.relink(existing.id, identity.canonicalUrl, identity.urlFingerprint, now)
+                    triedNow = jobs.tryNow(existing.id, now) == 1
                     ImportSubmission.Queued(existing.id)
                 }
 
@@ -92,7 +95,9 @@ class ImportService @Inject constructor(
     /**
      * `retry_import`: a failed job starts again with the full schedule, asked for now (a receipt
      * deleted before is imported again); a job waiting for its next attempt after an error tries
-     * now, at the same point in its schedule ([ImportJobDao.tryNow]). False otherwise: a job on
+     * now, at the same point in its schedule ([ImportJobDao.tryNow]; one already due keeps its
+     * queued or running run, so asking twice neither cancels it nor rewinds the schedule twice).
+     * False otherwise: a job on
      * its first attempt, a completed one, or a failed one whose [remedyOf] is not Retry (the page
      * would be read the same way; [ImportStartup] retries some of those once after an update).
      */
@@ -104,8 +109,9 @@ class ImportService @Inject constructor(
             when {
                 job == null -> null
 
-                job.status == STATUS_PENDING ->
-                    RetryKind.NOW.takeIf { jobs.tryNow(jobId, now) == 1 }
+                // Already due (tried now before, or its attempt is running): its run is kept.
+                job.waitingAfterError ->
+                    if (jobs.tryNow(jobId, now) == 1) RetryKind.NOW else RetryKind.AGAIN
 
                 remedyOf(job.status, job.lastErrorCode) == ImportRemedy.RETRY ->
                     RetryKind.AGAIN.takeIf { jobs.requeueFailed(jobId, now, byUser = true) == 1 }
@@ -117,6 +123,7 @@ class ImportService @Inject constructor(
             // The delayed run is replaced; a failed job has none.
             RetryKind.NOW -> scheduler.runNow(jobId)
 
+            // A queued or running run is kept.
             RetryKind.AGAIN -> scheduler.enqueue(jobId, userInitiated = true)
 
             null -> Unit
@@ -125,6 +132,10 @@ class ImportService @Inject constructor(
     }
 
     private enum class RetryKind { NOW, AGAIN }
+
+    /** Pending after an attempt that failed: waiting for its next attempt, or due for it. */
+    private val ImportJobEntity.waitingAfterError: Boolean
+        get() = status == STATUS_PENDING && lastErrorCode != null
 
     /** A new job for the link [identity] names, pending and due [now]. */
     private fun newJob(identity: UrlIdentity, now: Long) = ImportJobEntity(

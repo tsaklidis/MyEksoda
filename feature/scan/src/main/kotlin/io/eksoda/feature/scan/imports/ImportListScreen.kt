@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -64,6 +65,7 @@ import io.eksoda.core.ui.text.dayLabel
 import io.eksoda.core.ui.text.dayTimeLabel
 import io.eksoda.core.ui.text.importErrorRes
 import io.eksoda.feature.scan.R
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -350,12 +352,29 @@ private fun ImportDetail(job: ImportJob, deleted: Boolean, onTryNow: () -> Unit)
 /** The engine's code for a receipt the provider does not have yet. */
 private const val NOT_PUBLISHED_YET = "receipt_not_found"
 
+/**
+ * The time now, read again at the start of every minute while shown, so a waiting row's label
+ * moves on by itself: "at 14:20" becomes "soon" once it passes, "tomorrow" becomes today after
+ * midnight, even when nothing in the database changes (an offline phone).
+ */
+@Composable
+private fun minuteClock(): Instant {
+    val now by produceState(Instant.now()) {
+        while (true) {
+            delay(millisToNextMinute(value))
+            value = Instant.now()
+        }
+    }
+    return now
+}
+
 /** "Retrying tomorrow at 09:12: The receipt isn't published yet." ([retryTime]). */
 @Composable
 private fun retryLabel(at: Instant?, error: String): String {
     val locale = appLocale()
     val clock = dateFormatter("HH:mm", locale)
-    val time = at?.let { retryTime(it, Instant.now(), ZoneId.systemDefault()) } ?: RetryTime.Soon
+    val now = minuteClock()
+    val time = at?.let { retryTime(it, now, ZoneId.systemDefault()) } ?: RetryTime.Soon
     return when (time) {
         RetryTime.Soon -> stringResource(R.string.imports_retrying_soon, error)
 

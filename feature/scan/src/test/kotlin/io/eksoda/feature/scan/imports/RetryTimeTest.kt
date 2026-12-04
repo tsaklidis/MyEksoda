@@ -3,6 +3,7 @@ package io.eksoda.feature.scan.imports
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -41,6 +42,14 @@ class RetryTimeTest {
     fun `further away names the date`() {
         assertThat(retryTime(at("2026-12-06T07:05"), now, zone))
             .isEqualTo(RetryTime.OnDay(LocalDate.of(2026, 12, 6), LocalTime.of(7, 5)))
+    }
+
+    @Test
+    fun `the label is read again at the start of each minute`() {
+        val minute = Instant.parse("2026-12-04T19:30:00Z")
+        assertThat(millisToNextMinute(minute)).isEqualTo(60_000L)
+        assertThat(millisToNextMinute(minute.plusMillis(1))).isEqualTo(59_999L)
+        assertThat(millisToNextMinute(minute.plusSeconds(59).plusMillis(999))).isEqualTo(1L)
     }
 
     @Test
