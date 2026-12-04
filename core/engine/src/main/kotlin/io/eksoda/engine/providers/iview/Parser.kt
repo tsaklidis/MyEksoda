@@ -142,8 +142,9 @@ private val ISSUED_LABEL = keyOf("Ημ/νια έκδοσης")
  * The header cell: the first cell with a line labeled "Ημ/νια έκδοσης". Not every receipt has a
  * series ("Σειρά"), but every one has an issue date.
  */
-private fun headerCell(printable: Element): Element? = printable.select("td")
-    .firstOrNull { cell -> linesOf(cell).any { labeled(it)?.first?.let(::keyOf) == ISSUED_LABEL } }
+private fun headerCell(printable: Element): Element? = printable.select("td").firstOrNull { cell ->
+    linesOf(cell).any { line -> labeled(line)?.let { keyOf(it.first) } == ISSUED_LABEL }
+}
 
 private fun build(document: HtmlDocument, identity: UrlIdentity): CanonicalReceipt {
     val printable = checkNotNull(document.selectFirst(PRINTABLE))
