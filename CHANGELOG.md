@@ -3,6 +3,14 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.19 - Check for updates in Settings
+
+Install it over 0.3.18 as usual: your data stays.
+
+### New
+
+- **Check for updates.** Tap the version in Settings to see whether a newer release is available. If there is one, open its APK download or the release page.
+
 ## 0.3.18 - Imports that no longer look stuck
 
 An import that has to wait now says so, and you can try it again at once. Install it over

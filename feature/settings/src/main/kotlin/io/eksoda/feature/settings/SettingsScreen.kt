@@ -58,6 +58,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,10 +83,18 @@ import io.eksoda.core.ui.text.AppLanguage
 import io.eksoda.core.ui.text.appLocale
 import io.eksoda.core.ui.text.dayTimeLabel
 import io.eksoda.core.ui.text.formatMoney
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.math.BigDecimal
+import java.net.HttpURLConnection
+import java.net.URL
 import io.eksoda.core.ui.R as UiR
 
 /** Settings, reached from the household button on Home. */
+// The release lookup is a one-off network request owned by this route.
+@Suppress("InjectDispatcher")
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,
@@ -110,6 +119,17 @@ fun SettingsRoute(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> viewModel.onEvent(SettingsEvent.ImportFileChosen(uri)) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var updateDialog by remember { mutableStateOf<AvailableUpdate?>(null) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    val updateAvailableTitle = stringResource(R.string.settings_update_available)
+    val updateAvailableText =
+        stringResource(R.string.settings_update_text, updateDialog?.version.orEmpty())
+    val downloadLabel = stringResource(R.string.settings_update_download)
+    val dismissLabel = stringResource(R.string.settings_cancel)
+    val uriHandler = LocalUriHandler.current
+    val upToDateMessage = stringResource(R.string.settings_update_current)
+    val updateFailedMessage = stringResource(R.string.settings_update_failed)
     val incomeFailed = stringResource(UiR.string.income_save_failed)
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -143,7 +163,58 @@ fun SettingsRoute(
         onSyncClick = onSyncClick,
         onEvent = viewModel::onEvent,
         snackbarHostState = snackbarHostState,
+        onVersionClick = {
+            if (!checkingUpdate) {
+                checkingUpdate = true
+                scope.launch {
+                    val result =
+                        withContext(Dispatchers.IO) {
+                            checkForUpdate(version = appVersion(context))
+                        }
+                    checkingUpdate = false
+                    result.fold(
+                        onSuccess = { update ->
+                            if (update == null) {
+                                snackbarHostState.showSnackbar(upToDateMessage)
+                            } else {
+                                updateDialog = update
+                            }
+                        },
+                        onFailure = {
+                            snackbarHostState.showSnackbar(updateFailedMessage)
+                        },
+                    )
+                }
+            }
+        },
     )
+    updateDialog?.let { update ->
+        AlertDialog(
+            onDismissRequest = { updateDialog = null },
+            title = { Text(updateAvailableTitle) },
+            text = { Text(updateAvailableText) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        updateDialog = null
+                        runCatching { uriHandler.openUri(update.downloadUrl) }
+                            .onFailure {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(updateFailedMessage)
+                                }
+                            }
+                    },
+                ) {
+                    Text(downloadLabel)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { updateDialog = null }) {
+                    Text(dismissLabel)
+                }
+            },
+        )
+    }
 }
 
 /** `.eksoda` files have no registered type; octet-stream keeps the name as given. */
@@ -157,6 +228,52 @@ private fun needsNotificationPermission(context: Context): Boolean =
 private fun appVersion(context: Context): String = runCatching {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName
 }.getOrNull().orEmpty()
+
+private data class AvailableUpdate(val version: String, val downloadUrl: String)
+
+private const val RELEASE_CONNECT_TIMEOUT_MILLIS = 10_000
+private const val RELEASE_READ_TIMEOUT_MILLIS = 10_000
+
+private fun checkForUpdate(version: String): Result<AvailableUpdate?> = runCatching {
+    val connection = URL(RELEASE_API_URL).openConnection() as HttpURLConnection
+    try {
+        connection.connectTimeout = RELEASE_CONNECT_TIMEOUT_MILLIS
+        connection.readTimeout = RELEASE_READ_TIMEOUT_MILLIS
+        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("User-Agent", "Eksoda-Android")
+        check(connection.responseCode == HttpURLConnection.HTTP_OK) { "Release check failed" }
+        val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        val latestVersion = release.optString("tag_name").removePrefix("v")
+        if (latestVersion.isBlank() ||
+            compareVersions(latestVersion, version) <= 0
+        ) {
+            return@runCatching null
+        }
+        val assets = release.optJSONArray("assets")
+        val apkUrl = (0 until (assets?.length() ?: 0))
+            .map { assets!!.getJSONObject(it) }
+            .firstOrNull { it.optString("name").endsWith(".apk", ignoreCase = true) }
+            ?.optString("browser_download_url")
+            ?.takeIf(String::isNotBlank)
+        AvailableUpdate(latestVersion, apkUrl ?: release.getString("html_url"))
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun compareVersions(left: String, right: String): Int {
+    val leftParts = left.split(Regex("[.+-]"))
+    val rightParts = right.removePrefix("v").split(Regex("[.+-]"))
+    for (index in 0 until maxOf(leftParts.size, rightParts.size)) {
+        val a = leftParts.getOrNull(index)?.toLongOrNull() ?: 0L
+        val b = rightParts.getOrNull(index)?.toLongOrNull() ?: 0L
+        if (a != b) return a.compareTo(b)
+    }
+    return 0
+}
+
+private const val RELEASE_API_URL =
+    "https://api.github.com/repos/tsaklidis/MyEksoda/releases/latest"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -173,6 +290,7 @@ fun SettingsScreen(
     onSyncClick: () -> Unit,
     onEvent: (SettingsEvent) -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    onVersionClick: () -> Unit = {},
 ) {
     val colors = EksodaTheme.colors
     BackupDialogs(dialog = state.backup, onEvent = onEvent)
@@ -257,7 +375,12 @@ fun SettingsScreen(
                 )
             }
             SectionCard(title = stringResource(R.string.settings_about)) {
-                ValueRow(stringResource(R.string.settings_version), version, number = true)
+                ValueRow(
+                    stringResource(R.string.settings_version),
+                    version,
+                    number = true,
+                    onClick = onVersionClick,
+                )
                 HorizontalDivider(color = colors.line)
                 Credits()
             }

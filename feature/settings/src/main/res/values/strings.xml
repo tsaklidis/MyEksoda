@@ -25,6 +25,11 @@
     <string name="settings_sync_on_last">Ενεργός · τελευταίος συγχρονισμός: %1$s</string>
     <string name="settings_about">Σχετικά</string>
     <string name="settings_version">Έκδοση</string>
+    <string name="settings_update_available">Διαθέσιμη ενημέρωση</string>
+    <string name="settings_update_text">Η έκδοση %1$s είναι διαθέσιμη. Θέλετε να τη λάβετε;</string>
+    <string name="settings_update_download">Λήψη</string>
+    <string name="settings_update_current">Έχετε την πιο πρόσφατη έκδοση.</string>
+    <string name="settings_update_failed">Δεν ήταν δυνατός ο έλεγχος ενημερώσεων. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.</string>
     <string name="settings_made_by">Δημιουργός</string>
     <!-- The author's name as he writes it, in every language. -->
     <string name="settings_author" translatable="false">Stefanos I. Tsaklidis</string>
