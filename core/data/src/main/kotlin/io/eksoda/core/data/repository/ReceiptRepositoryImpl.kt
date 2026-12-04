@@ -18,6 +18,7 @@ import io.eksoda.core.database.dao.TombstoneDao
 import io.eksoda.core.database.entity.TombstoneEntity
 import io.eksoda.core.model.DocumentKind
 import io.eksoda.core.model.HistoryEntry
+import io.eksoda.core.model.ImportCounts
 import io.eksoda.core.model.ImportJob
 import io.eksoda.core.model.ImportOutcome
 import io.eksoda.core.model.ImportStatus
@@ -110,7 +111,8 @@ class ReceiptRepositoryImpl @Inject constructor(
         Pager(listPagingConfig(PAGE_SIZE)) { jobs.pagingRows(status?.code, KNOWN_STATUSES) }.flow
             .map { page -> page.map { it.toModel() } }
 
-    override val pendingImportCount: Flow<Int> = jobs.observePendingCount()
+    override val pendingImportCounts: Flow<ImportCounts> =
+        jobs.observePendingCounts().map { ImportCounts(it.importing, it.waiting) }
 
     override suspend fun retryImport(id: String): Result<Unit> = runCatching {
         check(importService.retry(id)) {

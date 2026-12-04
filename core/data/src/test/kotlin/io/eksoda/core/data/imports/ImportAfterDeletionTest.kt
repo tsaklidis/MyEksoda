@@ -6,6 +6,7 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
 import io.eksoda.core.data.imports.ImportHarness.Companion.NOW
+import io.eksoda.core.model.ImportCounts
 import io.eksoda.core.model.ImportSubmission
 import io.eksoda.engine.InternalError
 import io.eksoda.engine.sync.SyncSchema
@@ -91,7 +92,7 @@ class ImportAfterDeletionTest {
         assertEndedAsDeleted(other)
         // Nothing was written: the merchant and products are as they were.
         assertThat(app.importedRows()).isEqualTo(afterDelete)
-        assertThat(app.repository.pendingImportCount.first()).isEqualTo(0)
+        assertThat(app.repository.pendingImportCounts.first()).isEqualTo(ImportCounts())
     }
 
     @Test

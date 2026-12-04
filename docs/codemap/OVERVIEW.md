@@ -133,7 +133,11 @@ remedy is not Retry is answered `Rejected(<its error>)` without fetching (scan a
 the error). Remove (after a confirmation) deletes only a failed job and its stored link
 (ImportService.dismiss, `ImportJobDao.deleteFailed`; import jobs are not synced, no tombstone);
 the link can then be tried anew. Screens reach imports through `ImportRepository` (submit, list,
-pending count, retry, remove), bound to `ReceiptRepositoryImpl` like `ReceiptRepository`.
+pending counts, retry, remove), bound to `ReceiptRepositoryImpl` like `ReceiptRepository`.
+A pending job whose last attempt failed is waiting (`ImportJob.waiting`), not importing: its
+row has its own icon, says when it tries again with the day when it is not today
+(feature:scan `retryTime`), explains a receipt not published yet, and offers "Try now"; Home
+counts importing and waiting apart (`ImportCounts`, one query: `ImportJobDao.observePendingCounts`).
 ```
 
 Engine entry point: `core/engine/.../engine/Engine.kt`: `resolve(rawUrl): ResolvedLink`,
@@ -309,7 +313,7 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   (`repository/ListPaging.kt`): no placeholders, pages loaded one page ahead. Filters go in
   the query, not in Kotlin over a loaded list. The product list has one query per ordering
   (`ProductDao.pagingByName` walks the `normalized_name` index; never a `CASE` in ORDER BY).
-- **Counts and pickers** get their own light query (`ImportJobDao.observePendingCount`,
+- **Counts and pickers** get their own light query (`ImportJobDao.observePendingCounts`,
   `CatalogRepository.getCategoryList`, `ReceiptOptionsRepository`), never a full row list
   mapped and thrown away. One-shot reads are `suspend` queries (`HouseholdDao.get`), never
   `observe().first()`. A ViewModel that derives two flows from one cold repository flow

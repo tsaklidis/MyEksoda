@@ -4,6 +4,7 @@ import androidx.paging.PagingData
 import io.eksoda.core.data.repository.ImportRepository
 import io.eksoda.core.data.repository.ReceiptRepository
 import io.eksoda.core.model.HistoryEntry
+import io.eksoda.core.model.ImportCounts
 import io.eksoda.core.model.ImportJob
 import io.eksoda.core.model.ImportStatus
 import io.eksoda.core.model.ImportSubmission
@@ -29,7 +30,7 @@ class FakeReceiptRepository :
     val receipts = MutableStateFlow<List<HistoryEntry>>(emptyList())
     val details = MutableStateFlow<Map<String, ReceiptDetail>>(emptyMap())
     val jobs = MutableStateFlow<List<ImportJob>>(emptyList())
-    val pending = MutableStateFlow(0)
+    val pending = MutableStateFlow(ImportCounts())
 
     /** When set, [getReceipt] fails with it. */
     var readFailure: Throwable? = null
@@ -62,7 +63,7 @@ class FakeReceiptRepository :
     override fun getImportJobs(status: ImportStatus?): Flow<PagingData<ImportJob>> =
         jobs.map { all -> staticPage(all.filter { status == null || it.status == status }) }
 
-    override val pendingImportCount: Flow<Int> = pending
+    override val pendingImportCounts: Flow<ImportCounts> = pending
 
     override suspend fun retryImport(id: String): Result<Unit> = answer("retryImport($id)") {}
 
