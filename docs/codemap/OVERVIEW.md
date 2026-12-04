@@ -117,8 +117,9 @@ failures once per versionCode; requeue pending jobs.
 A failed job's remedy (core:model `ImportRemedy`) is one rule, the engine's `ErrorCode.remedy`
 (`remedyFor(code)`, mapped by `ImportService.remedyOf`): Retry when its error's policy lets the
 user (`userMayRetry`: transient, not found, internal, and the provider answers no receipt page
-may change, `RetryPolicy.ON_REQUEST`: blocked destination, unexpected content type, response
-too large, which the worker does not retry by itself), else the after-update retry when the
+may change, `RetryPolicy.ON_REQUEST`: blocked destination, a refusal (`provider_refused`: HTTP
+401, 403 or 451, a firewall or bot check), unexpected content type, response too large, which
+the worker does not retry by itself), else the after-update retry when the
 engine promises one (`ErrorCode.retriedAfterUpdate`, the list ImportStartup uses), else
 scanning the right link (a document that is no purchase).
 The imports list shows it (`ImportJob.remedy`: the hint, and Retry or "Scan again", which takes
@@ -257,7 +258,9 @@ Fetcher: `engine/fetch/SafeFetcher.kt`, the only OkHttp client in the app: https
 allowlisted hosts, a `Dns` that rejects non-public addresses (`PublicAddress.kt`), no
 redirects/cookies/cache/proxy, timeouts 5/15/30 s, 2 MiB after decompression, `text/html`
 only (a provider may ask for other types: `XML_TYPES`, `JSON_TYPES`), one request per host at
-least 1 s apart. A GET, or `postJson` (a JSON body, same rules) for a source whose page a
+least 1 s apart. Statuses: 404 is `receipt_not_found`; 408, 429 and 5xx `provider_error`
+(retried); 401, 403 and 451 `provider_refused` (Retry); any other, redirects included,
+`provider_format_changed`, unless the provider accepts it (`acceptStatuses`) and reads it. A GET, or `postJson` (a JSON body, same rules) for a source whose page a
 script draws from a JSON API (Primer); `Fetcher.postJson`'s default refuses, so only fetchers
 that serve such a source implement it.
 
