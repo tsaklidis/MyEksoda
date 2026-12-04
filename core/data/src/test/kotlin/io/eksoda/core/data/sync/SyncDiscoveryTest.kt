@@ -48,7 +48,7 @@ class SyncDiscoveryTest {
     }
 
     private class NoServicesContext(base: Context) : ContextWrapper(base) {
-        override fun <T : Any> getSystemService(serviceClass: Class<T>): T? = null
+        override fun getSystemService(name: String): Any? = null
     }
 
     /** What [flow] emits, collected in the background as it comes. */
