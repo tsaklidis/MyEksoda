@@ -102,6 +102,24 @@ class FailedImportsTest {
     }
 
     @Test
+    fun `a failed job that changes as it is retried is left as it is`() = runTest {
+        val jobId = failedRetryable(MYMARKET)
+        val failed = checkNotNull(app.jobs.get(jobId))
+        val runs = app.workManager.getWorkInfosForUniqueWork("import-$jobId").get().map { it.id }
+        // Another write gets there first: the requeue's conditional update changes no row.
+        app.database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER hold_failed BEFORE UPDATE ON import_job WHEN OLD.status = 'failed' " +
+                "BEGIN SELECT RAISE(IGNORE); END",
+        )
+
+        assertThat(repository.retryImport(jobId).isFailure).isTrue()
+        assertThat(app.jobs.get(jobId)).isEqualTo(failed)
+        // Nothing was queued for it.
+        assertThat(app.workManager.getWorkInfosForUniqueWork("import-$jobId").get().map { it.id })
+            .isEqualTo(runs)
+    }
+
+    @Test
     fun `a retryable failed link scanned again starts its job over`() = runTest {
         val jobId = failedRetryable(MYMARKET)
         assertThat(app.jobs.get(jobId)?.status).isEqualTo("failed")

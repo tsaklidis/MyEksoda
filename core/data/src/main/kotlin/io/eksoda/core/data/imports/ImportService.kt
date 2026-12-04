@@ -119,15 +119,10 @@ class ImportService @Inject constructor(
                 else -> null
             }
         }
-        when (retried) {
-            // The delayed run is replaced; a failed job has none.
-            RetryKind.NOW -> scheduler.runNow(jobId)
-
-            // A queued or running run is kept.
-            RetryKind.AGAIN -> scheduler.enqueue(jobId, userInitiated = true)
-
-            null -> Unit
-        }
+        // The delayed run is replaced; a failed job has none.
+        if (retried == RetryKind.NOW) scheduler.runNow(jobId)
+        // A queued or running run is kept.
+        if (retried == RetryKind.AGAIN) scheduler.enqueue(jobId, userInitiated = true)
         return retried != null
     }
 
