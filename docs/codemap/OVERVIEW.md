@@ -16,7 +16,7 @@ receipt's UID to its API host), and, only when the user turns household sync on,
 the household's phones on the local network (private addresses, never the internet).
 The one other request is the update check: a GET to `api.github.com` for the latest release,
 only when the user taps the version in Settings (core:engine `update/ReleaseCheck.kt` through
-`SafeFetcher`; the links it offers are this repository's only; the Settings data hint says so).
+`SafeFetcher`; the links it offers are this repository's only).
 Data is in a SQLCipher database; Android cloud backup is off (`allowBackup=false`,
 `dataExtractionRules`); the user's own encrypted export is the only backup.
 
