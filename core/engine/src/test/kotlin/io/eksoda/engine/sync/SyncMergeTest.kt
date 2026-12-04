@@ -256,7 +256,7 @@ class SyncMergeTest {
 
         val merged = SyncMerge.merge(local, remote)
 
-        assertThat(merged.ids("receipt")).isEmpty()
-        assertThat(merged.ids("receipt_item")).isEmpty()
+        assertThat(merged.ids("receipt")).containsExactly()
+        assertThat(merged.ids("receipt_item")).containsExactly()
     }
 }
