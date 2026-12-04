@@ -330,9 +330,27 @@ class IviewTest {
         assertThat(result.html).doesNotContain("975310")
         assertThat(result.html).contains("Όροι πληρωμής &amp; Σχόλια :")
         assertThat(result.replaced["remarks"]).isEqualTo(1)
-        // A heading with nothing after it is left alone.
-        val bare = edited { it.printable().appendElement("p").text("Σχόλια :") }
-        assertThat(IVIEW.sanitize(bare).replaced["remarks"]).isNull()
+        assertThat(IVIEW.sanitize(result.html).replaced).isEmpty()
+
+        // A note written after the heading's colon, in the same paragraph.
+        val inline = edited { document ->
+            document.printable().appendElement("p").text("Όροι πληρωμής & Σχόλια : 864200")
+        }
+        val inlineResult = IVIEW.sanitize(inline)
+        assertThat(inlineResult.html).doesNotContain("864200")
+        assertThat(inlineResult.html).contains("Όροι πληρωμής &amp; Σχόλια :")
+
+        // Other paragraphs, and a heading followed by something other than the note, are kept.
+        val unrelated = edited { document ->
+            document.printable().appendElement("p").text("Σχόλια και ερωτήσεις στο κατάστημα")
+            document.printable().appendElement("div").text("Ωράριο 09:00")
+            document.printable().appendElement("p").text("Όροι πληρωμής & Σχόλια :")
+            document.printable().appendElement("p").text("Ευχαριστούμε πολύ")
+        }
+        val kept = IVIEW.sanitize(unrelated)
+        assertThat(kept.replaced["remarks"]).isNull()
+        assertThat(kept.html).contains("Ωράριο 09:00")
+        assertThat(kept.html).contains("Ευχαριστούμε πολύ")
     }
 
     @Test

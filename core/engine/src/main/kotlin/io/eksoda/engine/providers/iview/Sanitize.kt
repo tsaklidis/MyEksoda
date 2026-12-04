@@ -30,8 +30,8 @@ private val HEX_RUN = Regex("""[0-9A-F]{40}""")
 private const val AUTH_LABEL = "AUTH CODE"
 private const val BALANCE_LABEL = "ΥΠΟΛΟΙΠΟ"
 
-/** The heading of the note after the totals ("Όροι πληρωμής & Σχόλια :"). */
-private const val COMMENTS_LABEL = "Σχόλια"
+/** The heading of the note after the totals: a paragraph starting "Όροι πληρωμής & Σχόλια :". */
+private val COMMENTS_HEADING = Regex("""^Όροι πληρωμής\s*&\s*Σχόλια\s*:""")
 
 public fun sanitizeHtml(rawHtml: String): SanitizeResult {
     val document = parseHtml(rawHtml)
@@ -76,12 +76,18 @@ private fun sanitizePrintable(printable: Element, secrets: Secrets) {
         if (BALANCE_LABEL in text) {
             paragraph.select("strong").forEach { secrets.replaceElement(it, "balance") }
         }
-        // The note itself is the element after its heading.
-        if (COMMENTS_LABEL in text) {
-            val note: Element? = paragraph.nextElementSibling()
-            if (note != null) fakeValues(note, secrets, "remarks")
-        }
+        if (COMMENTS_HEADING.containsMatchIn(text)) fakeComments(paragraph, secrets)
     }
+}
+
+/**
+ * The payment terms and comments note: anything after the heading's colon, and the `<div>` that
+ * follows the heading (where iView puts the note, e.g. an order number).
+ */
+private fun fakeComments(heading: Element, secrets: Secrets) {
+    fakeValues(heading, secrets, "remarks", inlineLabels = true)
+    val note: Element? = heading.nextElementSibling()
+    if (note != null && note.normalName() == "div") fakeValues(note, secrets, "remarks")
 }
 
 /**
