@@ -43,7 +43,10 @@ data class HomeUiState(
     /** This month up to today. */
     val summary: SpendingSummary? = null,
     val categories: CategorySpending? = null,
+    /** Imports that have not failed yet. */
     val importing: Int = 0,
+    /** Imports waiting for their next attempt after an error (a receipt not published yet). */
+    val waiting: Int = 0,
     /** How many of this month's budgets the spending has passed. */
     val budgetsOver: Int = 0,
     val recent: List<HistoryEntry> = emptyList(),
@@ -77,9 +80,9 @@ class HomeViewModel @Inject constructor(
 
     val uiState: StateFlow<HomeUiState> = combine(
         figures.map<Figures, Figures?> { it }.onStart { emit(null) },
-        imports.pendingImportCount,
+        imports.pendingImportCounts,
         receipts.getRecentReceipts(RECENT_COUNT),
-    ) { figures, importing, recent ->
+    ) { figures, pending, recent ->
         HomeUiState(
             loading = figures == null,
             failed = figures?.failed == true,
@@ -88,7 +91,8 @@ class HomeViewModel @Inject constructor(
             pace = figures?.pace,
             summary = figures?.summary,
             categories = figures?.categories,
-            importing = importing,
+            importing = pending.importing,
+            waiting = pending.waiting,
             budgetsOver = figures?.budgetsOver ?: 0,
             recent = recent,
         )

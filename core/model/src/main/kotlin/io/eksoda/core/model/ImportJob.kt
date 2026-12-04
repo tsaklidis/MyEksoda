@@ -21,7 +21,20 @@ public data class ImportJob(
     val total: Money?,
     /** What the user can do about a failed job; null for one that has not failed. */
     val remedy: ImportRemedy? = null,
-)
+) {
+    /**
+     * Pending after an attempt that failed with an error it retries by itself ([errorCode]: a
+     * receipt not published yet, a site that was down): it waits for [nextAttemptAt], and the
+     * user may have it try now.
+     */
+    val waiting: Boolean get() = status == ImportStatus.PENDING && errorCode != null
+}
+
+/**
+ * The imports still pending: [importing] have not failed yet (running, or waiting for a
+ * connection), [waiting] wait for their next attempt after an error ([ImportJob.waiting]).
+ */
+public data class ImportCounts(val importing: Int = 0, val waiting: Int = 0)
 
 /** What can be done about a failed import, by its error. */
 public enum class ImportRemedy {

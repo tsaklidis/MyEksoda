@@ -15,6 +15,7 @@ fun importErrorRes(code: String?): Int = when (code) {
     "provider_unreachable" -> R.string.import_error_provider_unreachable
     "provider_timeout" -> R.string.import_error_provider_timeout
     "provider_error" -> R.string.import_error_provider_error
+    "provider_refused" -> R.string.import_error_provider_refused
     "receipt_not_found" -> R.string.import_error_receipt_not_found
     "blocked_destination" -> R.string.import_error_blocked_destination
     "response_too_large" -> R.string.import_error_response_too_large

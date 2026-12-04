@@ -7,6 +7,7 @@
     <string name="import_error_provider_unreachable">Ο ιστότοπος της απόδειξης δεν είναι διαθέσιμος αυτή τη στιγμή.</string>
     <string name="import_error_provider_timeout">Ο ιστότοπος της απόδειξης άργησε να απαντήσει.</string>
     <string name="import_error_provider_error">Ο ιστότοπος της απόδειξης είχε πρόβλημα.</string>
+    <string name="import_error_provider_refused">Ο ιστότοπος της απόδειξης αρνήθηκε το αίτημα.</string>
     <string name="import_error_receipt_not_found">Η απόδειξη δεν έχει δημοσιευτεί ακόμη.</string>
     <string name="import_error_blocked_destination">Ο σύνδεσμος οδηγεί σε διεύθυνση με την οποία το Eksoda δεν συνδέεται.</string>
     <string name="import_error_response_too_large">Η σελίδα της απόδειξης είναι πολύ μεγάλη για να διαβαστεί.</string>

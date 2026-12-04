@@ -103,10 +103,21 @@ Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link alr
      (one transaction: all of it or none). A receipt deleted after the job's requested_at
      (a scan, share, paste or Retry; not the after-update retry), by any of its unique keys in
      a tombstone, local or synced, is not written: the job completes as receipt_deleted
-     (Persister.deletedSince)
+     (Persister.deletedSince; requested_at is read again in the write transaction, so a
+     "Try now" or rescan made while the attempt ran counts)
      failure → recordFailure: retry schedule [60s,5m,30m,2h,6h,24h] ±10% as NEW delayed
      work (never Result.retry() for the schedule), or fail; a run that cannot even write its
      failure returns Result.retry() (the job is still pending; the claim's attempt count ends it)
+     A job waiting for its next attempt after an error (pending, with an error) tries now when
+     the user asks: "Try now" on its row (ImportService.retry) or its link scanned or shared
+     again (submit answers Queued, not AlreadyPending, which is left for a first attempt, and
+     stores the link just scanned, ImportJobDao.relink, as a failed job's resubmission does).
+     ImportJobDao.tryNow makes it due now without counting the coming attempt against the
+     schedule; ImportScheduler.runNow REPLACEs its delayed run with an expedited one. One
+     already due (tried now before, or its attempt running) is left as it is: its run is kept
+     (enqueue, KEEP), so a second tap neither cancels it nor gives back a second attempt.
+     Asking again always records the request (ImportJobDao.requestAgain sets requested_at),
+     apart from the once-per-wait tryNow
  → Persister.persist (one transaction)                core:data/imports/Persister
      resolveMerchant → resolveStore → findExisting (duplicate) → receipt row →
      items (classify, match via mappings + code-reuse guard, createProductAndMapping with
@@ -117,8 +128,9 @@ failures once per versionCode; requeue pending jobs.
 A failed job's remedy (core:model `ImportRemedy`) is one rule, the engine's `ErrorCode.remedy`
 (`remedyFor(code)`, mapped by `ImportService.remedyOf`): Retry when its error's policy lets the
 user (`userMayRetry`: transient, not found, internal, and the provider answers no receipt page
-may change, `RetryPolicy.ON_REQUEST`: blocked destination, unexpected content type, response
-too large, which the worker does not retry by itself), else the after-update retry when the
+may change, `RetryPolicy.ON_REQUEST`: blocked destination, a refusal (`provider_refused`: HTTP
+401, 403 or 451, a firewall or bot check), unexpected content type, response too large, which
+the worker does not retry by itself), else the after-update retry when the
 engine promises one (`ErrorCode.retriedAfterUpdate`, the list ImportStartup uses), else
 scanning the right link (a document that is no purchase).
 The imports list shows it (`ImportJob.remedy`: the hint, and Retry or "Scan again", which takes
@@ -127,7 +139,11 @@ remedy is not Retry is answered `Rejected(<its error>)` without fetching (scan a
 the error). Remove (after a confirmation) deletes only a failed job and its stored link
 (ImportService.dismiss, `ImportJobDao.deleteFailed`; import jobs are not synced, no tombstone);
 the link can then be tried anew. Screens reach imports through `ImportRepository` (submit, list,
-pending count, retry, remove), bound to `ReceiptRepositoryImpl` like `ReceiptRepository`.
+pending counts, retry, remove), bound to `ReceiptRepositoryImpl` like `ReceiptRepository`.
+A pending job whose last attempt failed is waiting (`ImportJob.waiting`), not importing: its
+row has its own icon, says when it tries again with the day when it is not today
+(feature:scan `retryTime`), explains a receipt not published yet, and offers "Try now"; Home
+counts importing and waiting apart (`ImportCounts`, one query: `ImportJobDao.observePendingCounts`).
 ```
 
 Engine entry point: `core/engine/.../engine/Engine.kt`: `resolve(rawUrl): ResolvedLink`,
@@ -257,7 +273,9 @@ Fetcher: `engine/fetch/SafeFetcher.kt`, the only OkHttp client in the app: https
 allowlisted hosts, a `Dns` that rejects non-public addresses (`PublicAddress.kt`), no
 redirects/cookies/cache/proxy, timeouts 5/15/30 s, 2 MiB after decompression, `text/html`
 only (a provider may ask for other types: `XML_TYPES`, `JSON_TYPES`), one request per host at
-least 1 s apart. A GET, or `postJson` (a JSON body, same rules) for a source whose page a
+least 1 s apart. Statuses: 404 is `receipt_not_found`; 408, 429 and 5xx `provider_error`
+(retried); 401, 403 and 451 `provider_refused` (Retry); any other, redirects included,
+`provider_format_changed`, unless the provider accepts it (`acceptStatuses`) and reads it. A GET, or `postJson` (a JSON body, same rules) for a source whose page a
 script draws from a JSON API (Primer); `Fetcher.postJson`'s default refuses, so only fetchers
 that serve such a source implement it.
 
@@ -301,7 +319,7 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   (`repository/ListPaging.kt`): no placeholders, pages loaded one page ahead. Filters go in
   the query, not in Kotlin over a loaded list. The product list has one query per ordering
   (`ProductDao.pagingByName` walks the `normalized_name` index; never a `CASE` in ORDER BY).
-- **Counts and pickers** get their own light query (`ImportJobDao.observePendingCount`,
+- **Counts and pickers** get their own light query (`ImportJobDao.observePendingCounts`,
   `CatalogRepository.getCategoryList`, `ReceiptOptionsRepository`), never a full row list
   mapped and thrown away. One-shot reads are `suspend` queries (`HouseholdDao.get`), never
   `observe().first()`. A ViewModel that derives two flows from one cold repository flow

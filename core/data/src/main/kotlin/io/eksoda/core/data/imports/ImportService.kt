@@ -7,6 +7,7 @@ import io.eksoda.core.model.ImportRemedy
 import io.eksoda.core.model.ImportSubmission
 import io.eksoda.engine.Engine
 import io.eksoda.engine.Remedy
+import io.eksoda.engine.providers.UrlIdentity
 import io.eksoda.engine.remedyFor
 import io.eksoda.engine.url.parseSubmittedUrl
 import java.time.Clock
@@ -34,6 +35,8 @@ class ImportService @Inject constructor(
         val link = engine.resolve(rawUrl)
         val identity = link.identity
         val now = clock.millis()
+        // A job waiting for its next attempt after an error, scanned again: it tries now.
+        var triedNow = false
         val submission = coordinator.write {
             val existing = jobs.findByIdentity(identity.providerCode, identity.identity)
             val importedReceipt = existing?.receiptId?.takeIf {
@@ -41,27 +44,7 @@ class ImportService @Inject constructor(
             }
             when {
                 existing == null -> {
-                    val job = ImportJobEntity(
-                        id = UUID.randomUUID().toString(),
-                        providerCode = identity.providerCode,
-                        urlIdentity = identity.identity,
-                        submittedUrl = identity.canonicalUrl,
-                        urlFingerprint = identity.urlFingerprint,
-                        sourceHost = parseSubmittedUrl(identity.canonicalUrl).host,
-                        issuerVat = identity.issuerVat,
-                        status = STATUS_PENDING,
-                        outcome = null,
-                        attemptCount = 0,
-                        nextAttemptAt = now,
-                        lastErrorCode = null,
-                        lastErrorMessage = null,
-                        receiptId = null,
-                        finishedAt = null,
-                        appVersionAtFailure = null,
-                        createdAt = now,
-                        updatedAt = now,
-                        requestedAt = now,
-                    )
+                    val job = newJob(identity, now)
                     jobs.insert(job)
                     ImportSubmission.Queued(job.id)
                 }
@@ -85,31 +68,96 @@ class ImportService @Inject constructor(
                     1 ->
                     ImportSubmission.Queued(existing.id)
 
+                // Waiting after an error (a receipt not published yet, a site that was down):
+                // the user scanning it again asks for it now, not at the next scheduled time,
+                // with the link just scanned. One already due (tried now before, or running)
+                // keeps its queued or running run.
+                existing.waitingAfterError -> {
+                    jobs.relink(existing.id, identity.canonicalUrl, identity.urlFingerprint, now)
+                    jobs.requestAgain(existing.id, now)
+                    triedNow = jobs.tryNow(existing.id, now) == 1
+                    ImportSubmission.Queued(existing.id)
+                }
+
+                // Still on its first attempt.
                 else -> ImportSubmission.AlreadyPending(existing.id)
             }
         }
         if (submission is ImportSubmission.Queued) {
-            scheduler.enqueue(submission.jobId, userInitiated = true)
+            if (triedNow) {
+                scheduler.runNow(submission.jobId)
+            } else {
+                scheduler.enqueue(submission.jobId, userInitiated = true)
+            }
         }
         return submission
     }
 
     /**
      * `retry_import`: a failed job starts again with the full schedule, asked for now (a receipt
-     * deleted before is imported again). False unless the job's [remedyOf] is Retry: it is not
-     * failed, or the page would be read the same way ([ImportStartup] retries some of those once
-     * after an app update).
+     * deleted before is imported again); a job waiting for its next attempt after an error tries
+     * now, at the same point in its schedule ([ImportJobDao.tryNow]; one already due keeps its
+     * queued or running run, so asking twice neither cancels it nor rewinds the schedule twice).
+     * False otherwise: a job on
+     * its first attempt, a completed one, or a failed one whose [remedyOf] is not Retry (the page
+     * would be read the same way; [ImportStartup] retries some of those once after an update).
      */
     suspend fun retry(jobId: String): Boolean {
-        val requeued = coordinator.write {
+        val retried = coordinator.write {
             val job = jobs.get(jobId)
-            // requeueFailed checks the status again in its WHERE, against a concurrent change.
-            job != null && remedyOf(job.status, job.lastErrorCode) == ImportRemedy.RETRY &&
-                jobs.requeueFailed(jobId, clock.millis(), byUser = true) == 1
+            val now = clock.millis()
+            // Both updates check the status again in their WHERE, against a concurrent change.
+            when {
+                job == null -> null
+
+                // Asked for now in any case; already due (tried now before, or its attempt is
+                // running), its run is kept.
+                job.waitingAfterError -> {
+                    jobs.requestAgain(jobId, now)
+                    if (jobs.tryNow(jobId, now) == 1) RetryKind.NOW else RetryKind.AGAIN
+                }
+
+                remedyOf(job.status, job.lastErrorCode) == ImportRemedy.RETRY ->
+                    RetryKind.AGAIN.takeIf { jobs.requeueFailed(jobId, now, byUser = true) == 1 }
+
+                else -> null
+            }
         }
-        if (requeued) scheduler.enqueue(jobId, userInitiated = true)
-        return requeued
+        // The delayed run is replaced; a failed job has none.
+        if (retried == RetryKind.NOW) scheduler.runNow(jobId)
+        // A queued or running run is kept.
+        if (retried == RetryKind.AGAIN) scheduler.enqueue(jobId, userInitiated = true)
+        return retried != null
     }
+
+    private enum class RetryKind { NOW, AGAIN }
+
+    /** Pending after an attempt that failed: waiting for its next attempt, or due for it. */
+    private val ImportJobEntity.waitingAfterError: Boolean
+        get() = status == STATUS_PENDING && lastErrorCode != null
+
+    /** A new job for the link [identity] names, pending and due [now]. */
+    private fun newJob(identity: UrlIdentity, now: Long) = ImportJobEntity(
+        id = UUID.randomUUID().toString(),
+        providerCode = identity.providerCode,
+        urlIdentity = identity.identity,
+        submittedUrl = identity.canonicalUrl,
+        urlFingerprint = identity.urlFingerprint,
+        sourceHost = parseSubmittedUrl(identity.canonicalUrl).host,
+        issuerVat = identity.issuerVat,
+        status = STATUS_PENDING,
+        outcome = null,
+        attemptCount = 0,
+        nextAttemptAt = now,
+        lastErrorCode = null,
+        lastErrorMessage = null,
+        receiptId = null,
+        finishedAt = null,
+        appVersionAtFailure = null,
+        createdAt = now,
+        updatedAt = now,
+        requestedAt = now,
+    )
 
     /**
      * Removes a failed job and the link it stored. False when it is not failed: a pending job is

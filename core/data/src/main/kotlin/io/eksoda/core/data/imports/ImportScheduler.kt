@@ -33,6 +33,13 @@ class ImportScheduler @Inject constructor(private val workManager: WorkManager) 
     fun enqueueRetry(jobId: String, delayMillis: Long) =
         enqueue(jobId, delayMillis, ExistingWorkPolicy.APPEND_OR_REPLACE)
 
+    /**
+     * The user asked a job waiting for its next attempt to try now: its delayed run (and a run
+     * in progress) is replaced by one that starts at once, expedited.
+     */
+    fun runNow(jobId: String) =
+        enqueue(jobId, delayMillis = 0, ExistingWorkPolicy.REPLACE, expedited = true)
+
     /** Stops the queued runs of a job that no longer exists (after a restore). */
     fun cancel(jobId: String) {
         workManager.cancelUniqueWork("import-$jobId")

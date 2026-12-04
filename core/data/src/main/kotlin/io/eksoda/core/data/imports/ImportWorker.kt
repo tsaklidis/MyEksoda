@@ -63,7 +63,10 @@ class ImportWorker @AssistedInject constructor(
             val parsed = engine.read(link)
             val zone = householdZone.current()
             val persisted = coordinator.write {
-                val result = if (persister.deletedSince(parsed.receipt, attempt.requestedAt)) {
+                // The user may have asked again while this attempt ran (Try now, a rescan): the
+                // latest request decides whether a deletion came after it.
+                val requestedAt = jobs.get(jobId)?.requestedAt ?: attempt.requestedAt
+                val result = if (persister.deletedSince(parsed.receipt, requestedAt)) {
                     null
                 } else {
                     persister.persist(parsed.receipt, parsed.issues, zone)

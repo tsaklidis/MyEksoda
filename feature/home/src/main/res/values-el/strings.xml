@@ -28,6 +28,11 @@
     </plurals>
     <string name="home_budgets_over_body">Δείτε ποιοι στα Στατιστικά</string>
     <string name="home_importing_body">Θα εμφανιστούν εδώ μόλις ολοκληρωθούν</string>
+    <plurals name="home_waiting">
+        <item quantity="one">%d απόδειξη περιμένει νέα προσπάθεια</item>
+        <item quantity="other">%d αποδείξεις περιμένουν νέα προσπάθεια</item>
+    </plurals>
+    <string name="home_waiting_body">Το Eksoda ξαναδοκιμάζει μόνο του ή μπορείτε να δοκιμάσετε τώρα</string>
 
     <string name="home_where_it_went">Πού πήγαν τα χρήματα</string>
     <string name="home_all_categories">Όλες οι κατηγορίες</string>

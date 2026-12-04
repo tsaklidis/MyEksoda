@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -147,6 +148,7 @@ fun HomeScreen(
             AttentionList(
                 needsReview = state.needsReview,
                 importing = state.importing,
+                waiting = state.waiting,
                 budgetsOver = state.budgetsOver,
                 onReviewClick = onReviewClick,
                 onImportsClick = onImportsClick,
@@ -307,19 +309,20 @@ private fun PaceChange(pace: MonthPace, sameDay: LocalDate) {
 }
 
 /**
- * "2 budgets exceeded", "4 items to match" and "2 receipts importing…", each hidden when 0,
- * the card itself when all are.
+ * "2 budgets exceeded", "4 items to match", "2 receipts importing…" and "1 receipt waiting
+ * to try again", each hidden when 0, the card itself when all are.
  */
 @Composable
 private fun AttentionList(
     needsReview: Int,
     importing: Int,
+    waiting: Int,
     budgetsOver: Int,
     onReviewClick: () -> Unit,
     onImportsClick: () -> Unit,
     onBudgetsClick: () -> Unit,
 ) {
-    if (needsReview == 0 && importing == 0 && budgetsOver == 0) return
+    if (listOf(needsReview, importing, waiting, budgetsOver).all { it == 0 }) return
     val colors = EksodaTheme.colors
     val rows = buildList<@Composable () -> Unit> {
         if (budgetsOver > 0) {
@@ -358,6 +361,19 @@ private fun AttentionList(
                     tile = colors.compareTint,
                     title = pluralStringResource(R.plurals.home_importing, importing, importing),
                     body = stringResource(R.string.home_importing_body),
+                    onClick = onImportsClick,
+                )
+            }
+        }
+        // Not stuck: Eksoda tries again by itself, and the imports screen offers "Try now".
+        if (waiting > 0) {
+            add {
+                AttentionRow(
+                    icon = Icons.Outlined.Update,
+                    tint = colors.compare,
+                    tile = colors.compareTint,
+                    title = pluralStringResource(R.plurals.home_waiting, waiting, waiting),
+                    body = stringResource(R.string.home_waiting_body),
                     onClick = onImportsClick,
                 )
             }
