@@ -93,6 +93,20 @@ class IviewTest {
     }
 
     @Test
+    fun `a receipt without a series is read`() {
+        val receipt = parse(directory.resolve("glowberry_1_line.html").readText())
+        assertThat(receipt.document.series).isNull()
+        assertThat(receipt.document.number).isEqualTo("67641")
+        assertThat(receipt.document.formattedNumber).isEqualTo("67641")
+        assertThat(receipt.document.issuedDate.toString()).isEqualTo("2026-11-30")
+        assertThat(receipt.totals.gross.toPlainString()).isEqualTo("15.33")
+        // A marketplace's name is not a payment method.
+        assertThat(receipt.payments.single().methodLabel).isEqualTo("Skroutz")
+        assertThat(receipt.payments.single().method).isNull()
+        assertThat(validate(receipt)).isEmpty()
+    }
+
+    @Test
     fun `a link with another code is refused`() {
         assertFailure { parse(link = "https://www.iview.gr/${"1".repeat(20)}") }
             .isInstanceOf<InconsistentSource>()
@@ -208,7 +222,7 @@ class IviewTest {
 
     @Test
     fun `a page whose parts cannot be read is a format change`() {
-        val cases = mapOf(
+        val cases = listOf(
             "missing required field summary issuer VAT" to
                 edited { it.selectFirst("#company_afm")!!.text("") },
             "missing required field summary amount payable" to
@@ -216,10 +230,13 @@ class IviewTest {
             "missing required field issuer VAT" to
                 edited { it.cell("ΔΟΥ:").textNodes().first { n -> "ΑΦΜ" in n.text() }.text("Χ") },
             "no document header" to edited { it.cell("Τρόπος πληρωμής").remove() },
-            "missing required field issue date" to edited { document ->
+            // The header is found by its issue date label.
+            "no document header" to edited { document ->
                 document.cell("Τρόπος πληρωμής").select("strong")
                     .first { "Ημ/νια" in it.text() }.text("Άλλο :")
             },
+            "missing required field issue date" to
+                edited { it.headerValue("Ημ/νια").text(" ") },
             "'14/13/2026' is not a valid dmy date" to
                 edited { it.headerValue("Ημ/νια").text(" 14/13/2026 ") },
             "missing required field UID" to edited { document ->
@@ -301,6 +318,21 @@ class IviewTest {
         )
         // The sanitized page still reads as the same receipt.
         assertThat(parse(result.html).totals.gross.toPlainString()).isEqualTo("59.90")
+    }
+
+    @Test
+    fun `sanitizing replaces the comments note`() {
+        val raw = edited { document ->
+            document.printable().appendElement("p").text("Όροι πληρωμής & Σχόλια :")
+            document.printable().appendElement("div").text("ΑΡΙΘΜΟΣ ΠΑΡΑΓΓΕΛΙΑΣ: 975310")
+        }
+        val result = IVIEW.sanitize(raw)
+        assertThat(result.html).doesNotContain("975310")
+        assertThat(result.html).contains("Όροι πληρωμής &amp; Σχόλια :")
+        assertThat(result.replaced["remarks"]).isEqualTo(1)
+        // A heading with nothing after it is left alone.
+        val bare = edited { it.printable().appendElement("p").text("Σχόλια :") }
+        assertThat(IVIEW.sanitize(bare).replaced["remarks"]).isNull()
     }
 
     @Test
