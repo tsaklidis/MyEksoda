@@ -136,11 +136,15 @@ private fun num(text: String?, where: String): BigDecimal =
 private fun labeled(line: String): Pair<String, String>? =
     if (':' in line) line.substringBefore(':') to line.substringAfter(':').trim() else null
 
-private val SERIES_LABEL = keyOf("Σειρά")
+private val ISSUED_LABEL = keyOf("Ημ/νια έκδοσης")
 
-/** The header cell: the first cell with a line labeled "Σειρά". */
-private fun headerCell(printable: Element): Element? = printable.select("td")
-    .firstOrNull { cell -> linesOf(cell).any { labeled(it)?.first?.let(::keyOf) == SERIES_LABEL } }
+/**
+ * The header cell: the first cell with a line labeled "Ημ/νια έκδοσης". Not every receipt has a
+ * series ("Σειρά"), but every one has an issue date.
+ */
+private fun headerCell(printable: Element): Element? = printable.select("td").firstOrNull { cell ->
+    linesOf(cell).any { line -> labeled(line)?.let { keyOf(it.first) } == ISSUED_LABEL }
+}
 
 private fun build(document: HtmlDocument, identity: UrlIdentity): CanonicalReceipt {
     val printable = checkNotNull(document.selectFirst(PRINTABLE))
