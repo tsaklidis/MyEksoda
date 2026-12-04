@@ -8,6 +8,7 @@ import assertk.assertions.prop
 import io.eksoda.core.data.repository.BackupError
 import io.eksoda.core.data.repository.BackupException
 import org.junit.Test
+import java.nio.ByteBuffer
 import java.time.Instant
 
 class BackupFileTest {
@@ -81,13 +82,56 @@ class BackupFileTest {
     }
 
     @Test
-    fun `a truncated header is damaged`() {
-        // The magic, the length and a few header bytes: the length points past the end.
-        val file = encrypt().copyOf(21)
-        assertError(BackupError.DAMAGED) { BackupFile.decrypt(file, PASSPHRASE) }
+    fun `unsupported encryption parameters are damaged`() {
+        val file = encrypt()
+        val header = header(file)
+        val invalidHeaders = listOf(
+            header.replace("PBKDF2-HMAC-SHA256", "unknown-kdf"),
+            header.replace("AES-256-GCM", "unknown-cipher"),
+            header.replace("\"format\":1", "\"format\":0"),
+            header.replace("\"iterations\":$ITERATIONS", "\"iterations\":0"),
+            header.replace(Regex("""(?<="salt":")[^"]+"""), "AA=="),
+            header.replace(Regex("""(?<="nonce":")[^"]+"""), "AA=="),
+        )
+
+        invalidHeaders.forEach { invalid ->
+            assertError(BackupError.DAMAGED) {
+                BackupFile.decrypt(withHeader(file, invalid), PASSPHRASE)
+            }
+        }
+    }
+
+    @Test
+    fun `invalid header lengths are damaged`() {
+        val zeroLength = encrypt().also {
+            ByteBuffer.wrap(it, MAGIC_BYTES, LENGTH_BYTES).putInt(0)
+        }
+        val oversizedLength = encrypt().also {
+            ByteBuffer.wrap(it, MAGIC_BYTES, LENGTH_BYTES).putInt(Int.MAX_VALUE)
+        }
+
+        assertError(BackupError.DAMAGED) { BackupFile.decrypt(zeroLength, PASSPHRASE) }
+        assertError(BackupError.DAMAGED) { BackupFile.decrypt(oversizedLength, PASSPHRASE) }
+    }
+
+    private fun header(file: ByteArray): String {
+        val length = ByteBuffer.wrap(file, MAGIC_BYTES, LENGTH_BYTES).int
+        return file.copyOfRange(HEADER_OFFSET, HEADER_OFFSET + length).toString(Charsets.UTF_8)
+    }
+
+    private fun withHeader(file: ByteArray, header: String): ByteArray {
+        val oldLength = ByteBuffer.wrap(file, MAGIC_BYTES, LENGTH_BYTES).int
+        val headerBytes = header.toByteArray(Charsets.UTF_8)
+        return file.copyOfRange(0, MAGIC_BYTES) +
+            ByteBuffer.allocate(LENGTH_BYTES).putInt(headerBytes.size).array() +
+            headerBytes +
+            file.copyOfRange(HEADER_OFFSET + oldLength, file.size)
     }
 
     private companion object {
+        const val MAGIC_BYTES = 8
+        const val LENGTH_BYTES = 4
+        const val HEADER_OFFSET = MAGIC_BYTES + LENGTH_BYTES
         const val PASSPHRASE = "correct horse battery"
 
         /** Fast for tests; the file records the count, so decrypt follows it. */
