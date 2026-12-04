@@ -259,4 +259,15 @@ class SyncMergeTest {
         assertThat(merged.ids("receipt")).containsExactly()
         assertThat(merged.ids("receipt_item")).containsExactly()
     }
+
+    @Test
+    fun `a cascade child with a missing parent is discarded`() {
+        val local = snapshot(
+            "budget" to listOf(budget("orphan", category = "missing-category", amount = 1_000)),
+        )
+
+        val merged = SyncMerge.merge(local, snapshot())
+
+        assertThat(merged.ids("budget")).containsExactly()
+    }
 }
