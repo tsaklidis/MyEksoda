@@ -340,6 +340,20 @@ class IviewTest {
         assertThat(inlineResult.html).doesNotContain("864200")
         assertThat(inlineResult.html).contains("Όροι πληρωμής &amp; Σχόλια :")
 
+        // Bold parts of the note are values, not labels: in the heading and in the note.
+        val bold = edited { document ->
+            document.printable().appendElement("p")
+                .html("<strong>Όροι πληρωμής</strong> & Σχόλια : <strong>531086</strong>")
+            document.printable().appendElement("div")
+                .html("Παραγγελία <strong>742913</strong>, <b>Μαρία Κωνσταντίνου</b>")
+        }
+        val boldResult = IVIEW.sanitize(bold)
+        for (value in listOf("531086", "742913", "Κωνσταντίνου")) {
+            assertThat(boldResult.html, name = value).doesNotContain(value)
+        }
+        assertThat(boldResult.html).contains("<strong>Όροι πληρωμής</strong>")
+        assertThat(IVIEW.sanitize(boldResult.html).replaced).isEmpty()
+
         // Other paragraphs, and a heading followed by something other than the note, are kept.
         val unrelated = edited { document ->
             document.printable().appendElement("p").text("Σχόλια και ερωτήσεις στο κατάστημα")

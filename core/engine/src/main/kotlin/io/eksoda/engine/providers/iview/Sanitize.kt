@@ -82,12 +82,22 @@ private fun sanitizePrintable(printable: Element, secrets: Secrets) {
 
 /**
  * The payment terms and comments note: anything after the heading's colon, and the `<div>` that
- * follows the heading (where iView puts the note, e.g. an order number).
+ * follows the heading (where iView puts the note, e.g. an order number). The note is free text:
+ * unlike [fakeValues], bold (`<strong>`) parts are values too.
  */
 private fun fakeComments(heading: Element, secrets: Secrets) {
-    fakeValues(heading, secrets, "remarks", inlineLabels = true)
+    var inNote = false
+    for (node in textNodes(heading)) {
+        val text = node.wholeText
+        if (!inNote && ':' !in text) continue
+        val start = if (inNote) 0 else text.indexOf(':') + 1
+        inNote = true
+        fake(node, start until text.length, secrets, "remarks")
+    }
     val note: Element? = heading.nextElementSibling()
-    if (note != null && note.normalName() == "div") fakeValues(note, secrets, "remarks")
+    if (note != null && note.normalName() == "div") {
+        for (node in textNodes(note)) fake(node, node.wholeText.indices, secrets, "remarks")
+    }
 }
 
 /**
