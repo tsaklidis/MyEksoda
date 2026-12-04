@@ -7,6 +7,7 @@ import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
@@ -16,6 +17,7 @@ import io.eksoda.core.data.imports.ImportHarness.Companion.KOGIMOU
 import io.eksoda.core.data.imports.ImportHarness.Companion.METRO_SAMPLE
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
 import io.eksoda.core.data.imports.ImportHarness.Companion.NOW
+import io.eksoda.core.model.ImportCounts
 import io.eksoda.core.model.ImportOutcome
 import io.eksoda.core.model.ImportRemedy
 import io.eksoda.core.model.ImportStatus
@@ -220,18 +222,24 @@ class ImportLifecycleTest {
     }
 
     @Test
-    fun `the importing count and the recent receipts follow a job as it moves`() = runTest {
-        // Room re-emits on every change to the table; the count is what is shown.
-        repository.pendingImportCount.distinctUntilChanged().test {
-            assertThat(awaitItem()).isEqualTo(0)
+    fun `the pending counts and the recent receipts follow a job as it moves`() = runTest {
+        // Room re-emits on every change to the table; the counts are what is shown.
+        repository.pendingImportCounts.distinctUntilChanged().test {
+            assertThat(awaitItem()).isEqualTo(ImportCounts())
             app.fetcher.failure = ReceiptNotFound()
             val jobId = queued(MYMARKET)
-            assertThat(awaitItem()).isEqualTo(1)
-            // Waiting for its next attempt it is still importing.
+            assertThat(awaitItem()).isEqualTo(ImportCounts(importing = 1))
+            // Not published yet: it waits for its next attempt, still pending but not importing.
             app.runWorker(jobId)
-            expectNoEvents()
+            assertThat(awaitItem()).isEqualTo(ImportCounts(waiting = 1))
             val waiting = repository.getImportJobs(ImportStatus.PENDING).asSnapshot().single()
             assertThat(waiting.nextAttemptAt).isNotNull()
+            assertThat(waiting.waiting).isTrue()
+            // A second link on its first attempt is importing beside it.
+            val other = queued(KOGIMOU)
+            assertThat(awaitItem()).isEqualTo(ImportCounts(importing = 1, waiting = 1))
+            val pending = repository.getImportJobs(ImportStatus.PENDING).asSnapshot()
+            assertThat(pending.single { it.id == other }.waiting).isFalse()
 
             app.fetcher.failure = null
             repository.getRecentReceipts(3).test {
@@ -239,7 +247,12 @@ class ImportLifecycleTest {
                 app.runWorker(jobId)
                 assertThat(awaitItem().single().id).isEqualTo(app.receiptOf(jobId))
             }
-            assertThat(awaitItem()).isEqualTo(0)
+            assertThat(awaitItem()).isEqualTo(ImportCounts(importing = 1))
+            app.runWorker(other)
+            assertThat(awaitItem()).isEqualTo(ImportCounts())
+            // Done or failed, a job is not waiting.
+            val done = repository.getImportJobs(ImportStatus.COMPLETED).asSnapshot()
+            assertThat(done.none { it.waiting }).isTrue()
         }
     }
 }

@@ -11,6 +11,7 @@ import assertk.assertions.isTrue
 import io.eksoda.core.data.imports.Fixtures
 import io.eksoda.core.data.imports.ImportHarness
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
+import io.eksoda.core.model.ImportCounts
 import io.eksoda.core.model.ImportSubmission
 import io.eksoda.core.model.MerchantBrand
 import kotlinx.coroutines.flow.first
@@ -62,7 +63,7 @@ class ReceiptRepositoryTest {
         app.fetcher.serve(ImportHarness.METRO_SAMPLE)
         val submission = repository.importReceipt(Fixtures.url(ImportHarness.METRO_SAMPLE))
         assertThat(submission.getOrThrow()).isInstanceOf<ImportSubmission.Queued>()
-        assertThat(repository.pendingImportCount.first()).isEqualTo(1)
+        assertThat(repository.pendingImportCounts.first()).isEqualTo(ImportCounts(importing = 1))
     }
 
     @Test

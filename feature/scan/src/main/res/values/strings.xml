@@ -45,6 +45,11 @@
     <string name="imports_empty">Καμία εισαγωγή σε εξέλιξη.</string>
     <string name="imports_importing">Γίνεται εισαγωγή…</string>
     <string name="imports_retrying">Νέα προσπάθεια στις %1$s: %2$s</string>
+    <string name="imports_retrying_tomorrow">Νέα προσπάθεια αύριο στις %1$s: %2$s</string>
+    <string name="imports_retrying_on">Νέα προσπάθεια %1$s, στις %2$s: %3$s</string>
+    <string name="imports_retrying_soon">Νέα προσπάθεια σύντομα: %1$s</string>
+    <string name="imports_waiting">Σε αναμονή για νέα προσπάθεια</string>
+    <string name="imports_hint_not_published">Μια απόδειξη μπορεί να δημοσιευτεί λίγες ώρες μετά την αγορά. Το Eksoda συνεχίζει να ελέγχει μόνο του.</string>
     <string name="imports_receipt_deleted">Η απόδειξη διαγράφηκε</string>
     <string name="imports_retry">Επανάληψη</string>
     <string name="imports_try_now">Δοκιμή τώρα</string>

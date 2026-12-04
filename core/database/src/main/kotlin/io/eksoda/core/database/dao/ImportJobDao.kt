@@ -28,6 +28,9 @@ data class ImportJobRow(
     val currency: String?,
 )
 
+/** The pending jobs: not failed yet, and waiting for their next attempt after an error. */
+data class PendingCounts(val importing: Int, val waiting: Int)
+
 /**
  * Import jobs (`imports.py`, `pipeline.py`). State changes are conditional updates on the
  * current status, so a second worker or a stale screen cannot overwrite a newer state; callers
@@ -67,9 +70,16 @@ interface ImportJobDao {
     )
     fun pagingRows(status: String?, known: List<String>): PagingSource<Int, ImportJobRow>
 
-    /** The jobs still importing (Home's counter). */
-    @Query("SELECT COUNT(*) FROM import_job WHERE status = 'pending'")
-    fun observePendingCount(): Flow<Int>
+    /**
+     * The pending jobs (Home's counters), in one query so the two numbers always agree: those
+     * that have not failed yet, and those waiting for their next attempt after an error.
+     */
+    @Query(
+        """SELECT COALESCE(SUM(last_error_code IS NULL), 0) AS importing,
+           COALESCE(SUM(last_error_code IS NOT NULL), 0) AS waiting
+           FROM import_job WHERE status = 'pending'""",
+    )
+    fun observePendingCounts(): Flow<PendingCounts>
 
     @Query("SELECT * FROM import_job WHERE status = 'pending'")
     suspend fun pending(): List<ImportJobEntity>
