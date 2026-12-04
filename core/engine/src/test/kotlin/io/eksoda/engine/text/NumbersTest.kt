@@ -7,8 +7,10 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNull
 import org.junit.jupiter.api.Test
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -111,5 +113,35 @@ class NumbersTest {
             assertFailure { parseLocalDatetime(text, Culture.EL, DateOrder.DMY, athens) }
                 .isInstanceOf<DateFormatError>()
         }
+    }
+
+    @Test
+    fun `Python decimal division and string formatting are preserved`() {
+        assertThat(BigDecimal("1").pyDivide(BigDecimal("8")).toString()).isEqualTo("0.125")
+        assertThat(BigDecimal("1").pyDivide(BigDecimal("3")).toString())
+            .isEqualTo("0.3333333333333333333333333333")
+        assertThat(BigDecimal("12.3400").pyStr()).isEqualTo("12.3400")
+        assertThat(BigDecimal("0.0000001").pyStr()).isEqualTo("1E-7")
+    }
+
+    @Test
+    fun `Python datetime formatting keeps microseconds and offset seconds`() {
+        val local = LocalDateTime.of(2026, 1, 15, 12, 30, 45, 123_456_789)
+        assertThat(OffsetDateTime.of(local, ZoneOffset.ofHoursMinutes(5, 30)).pyIsoFormat())
+            .isEqualTo("2026-01-15T12:30:45.123456+05:30")
+        assertThat(OffsetDateTime.of(local.withNano(0), ZoneOffset.ofHours(-4)).pyIsoFormat())
+            .isEqualTo("2026-01-15T12:30:45-04:00")
+        assertThat(
+            OffsetDateTime.of(local.withNano(0), ZoneOffset.ofTotalSeconds(19_845)).pyIsoFormat(),
+        ).isEqualTo("2026-01-15T12:30:45+05:30:45")
+        assertThat(LocalDate.of(7, 1, 2).pyIsoFormat()).isEqualTo("0007-01-02")
+    }
+
+    @Test
+    fun `local datetimes retain the pre-transition offset in DST gaps and fold zero in overlaps`() {
+        val gap = LocalDateTime.of(2026, 3, 29, 3, 30)
+        assertThat(pyLocalToOffset(gap, athens).offset).isEqualTo(ZoneOffset.ofHours(2))
+        val overlap = LocalDateTime.of(2026, 10, 25, 3, 30)
+        assertThat(pyLocalToOffset(overlap, athens).offset).isEqualTo(ZoneOffset.ofHours(3))
     }
 }

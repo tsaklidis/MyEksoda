@@ -26,6 +26,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
+@Suppress("TooManyFunctions")
 class BackupArchiveTest {
     private lateinit var database: EksodaDatabase
     private lateinit var db: SupportSQLiteDatabase
@@ -158,15 +159,76 @@ class BackupArchiveTest {
     }
 
     @Test
-    fun `counts that do not match the rows are damaged`() {
-        val archive = zip(
-            "manifest.json" to MANIFEST_ONE_ITEM.replace("SCHEMA", db.version.toString()),
-            "receipt_item.ndjson" to "",
-        )
-        assertFailure { BackupArchive.inspect(archive) }
+    fun `inspect requires a manifest and rejects a newer archive format`() {
+        assertFailure { BackupArchive.inspect(zip("household.ndjson" to "")) }
             .isInstanceOf(BackupException::class)
             .prop(BackupException::error)
             .isEqualTo(BackupError.DAMAGED)
+
+        val newer = zip(
+            "manifest.json" to MANIFEST_ONE_ITEM
+                .replace("SCHEMA", db.version.toString())
+                .replace("\"format\":1", "\"format\":2"),
+        )
+        assertFailure { BackupArchive.inspect(newer) }
+            .isInstanceOf(BackupException::class)
+            .prop(BackupException::error)
+            .isEqualTo(BackupError.NEWER_VERSION)
+    }
+
+    @Test
+    fun `an empty database has no household or issued dates in its manifest`() {
+        transaction {
+            BackupArchive.TABLES.asReversed().forEach { db.execSQL("DELETE FROM `$it`") }
+        }
+
+        val manifest = BackupArchive.inspect(transaction { BackupArchive.write(db) }.bytes)
+
+        assertThat(manifest.counts).isEqualTo(BackupArchive.TABLES.associateWith { 0 })
+        assertThat(manifest.householdName).isEqualTo(null)
+        assertThat(manifest.firstIssued).isEqualTo(null)
+        assertThat(manifest.lastIssued).isEqualTo(null)
+    }
+
+    @Test
+    fun `an overprecise decimal in a row is damaged and rolls the restore back`() {
+        val before = dump()
+        val written = transaction { BackupArchive.write(db) }.bytes
+        val items = entry(written, "receipt_item.ndjson")
+        val damaged = replaced(
+            written,
+            "receipt_item.ndjson",
+            items.replace("\"gross_amount\":\"32.10\"", "\"gross_amount\":\"32.101\""),
+        )
+
+        assertFailure { transaction { BackupArchive.restore(db, damaged) } }
+            .isInstanceOf(BackupException::class)
+            .prop(BackupException::error)
+            .isEqualTo(BackupError.DAMAGED)
+        assertThat(dump()).isEqualTo(before)
+    }
+
+    @Test
+    fun `integer flags encoded as booleans are restored for older archives`() {
+        val written = transaction { BackupArchive.write(db) }.bytes
+        val receipt = entry(written, "receipt.ndjson")
+
+        for ((boolean, expected) in listOf("true" to 1, "false" to 0)) {
+            val archive = replaced(
+                written,
+                "receipt.ndjson",
+                receipt.replace(
+                    "\"excluded_from_analytics\":0",
+                    "\"excluded_from_analytics\":$boolean",
+                ),
+            )
+            transaction { BackupArchive.restore(db, archive) }
+            val excluded = db.query("SELECT excluded_from_analytics FROM receipt").use {
+                it.moveToFirst()
+                it.getInt(0)
+            }
+            assertThat(excluded).isEqualTo(expected)
+        }
     }
 
     /** Like WriteCoordinator: everything in one transaction, rolled back when [block] throws. */

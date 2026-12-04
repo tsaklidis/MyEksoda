@@ -302,4 +302,24 @@ class IviewTest {
         // The sanitized page still reads as the same receipt.
         assertThat(parse(result.html).totals.gross.toPlainString()).isEqualTo("59.90")
     }
+
+    @Test
+    fun `document code length boundaries and URL variants are recognized`() {
+        for (length in 12..30) {
+            val code = "7".repeat(length)
+            assertThat(codeOf("https://$HOST/$code")).isEqualTo(code)
+            assertThat(codeOf("https://$BARE_HOST/$code/")).isEqualTo(code)
+        }
+        for (length in listOf(11, 31)) {
+            assertThat(codeOf("https://$HOST/${"7".repeat(length)}")).isNull()
+        }
+        assertThat(codeOf("$link?download=1")).isNull()
+        assertThat(codeOf("https://example.com/$fakeCode")).isNull()
+    }
+
+    @Test
+    fun `malformed submitted URLs are not treated as iView links`() {
+        assertThat(codeOf("https://[malformed/$fakeCode")).isNull()
+        assertThat(codeOf("not a URL")).isNull()
+    }
 }

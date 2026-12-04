@@ -4,6 +4,7 @@ import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNull
 import io.eksoda.engine.NotAPurchase
 import io.eksoda.engine.TestData
 import io.eksoda.engine.providers.REGISTRY
@@ -29,5 +30,33 @@ class AadeFhmTest {
         assertThat(parse(page).document.typeLabel).isEqualTo(label)
         val note = page.replace(label, "ΔΕΛΤΙΟ ΑΠΟΣΤΟΛΗΣ")
         assertFailure { parse(note) }.isInstanceOf<NotAPurchase>()
+    }
+
+    @Test
+    fun `a valid cash register signature is split into its stable identity`() {
+        val sig = "ABC12345678" + "12345678" + "ABCDEFGHIJ.99"
+        val link = split(io.eksoda.engine.url.parseSubmittedUrl("https://$HOST$PATH?SIG=$sig"))
+        assertThat(link).isEqualTo(FhmLink(sig, "ABC12345678", "12345678"))
+        assertThat(link!!.canonicalUrl).isEqualTo("https://$HOST$PATH?SIG=$sig")
+        assertThat(link.sourceKey).isEqualTo("fhm:ABC12345678:12345678")
+    }
+
+    @Test
+    fun `malformed cash register links are rejected`() {
+        val sig = "ABC12345678" + "12345678" + "ABCDEFGHIJ.99"
+        val invalid = listOf(
+            "https://example.com$PATH?SIG=$sig",
+            "https://$HOST/other?SIG=$sig",
+            "https://$HOST$PATH",
+            "https://$HOST$PATH?OTHER=$sig",
+            "https://$HOST$PATH?SIG=",
+            "https://$HOST$PATH?SIG=$sig&OTHER=1",
+            "https://$HOST$PATH?SIG=$sig&SIG=$sig",
+            "https://$HOST$PATH?SIG=${sig.dropLast(1)}X",
+            "https://$HOST$PATH?SIG=${sig.dropLast(3)}.A1",
+        )
+        for (url in invalid) {
+            assertThat(split(io.eksoda.engine.url.parseSubmittedUrl(url))).isNull()
+        }
     }
 }
