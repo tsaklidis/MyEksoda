@@ -58,6 +58,36 @@ class TabHeaderTest {
         // The title is whole, on its own line under the actions.
         assertThat(title.top).isGreaterThanOrEqualTo(sort.bottom)
         rule.onNodeWithText(TITLE).assertIsDisplayed()
+        // Wider than the header: the first action stays on screen, the last one is cut.
+        assertThat(sort.left).isGreaterThanOrEqualTo(0f)
+    }
+
+    @Test
+    fun aLongOverlineWrapsBesideTheActionsInsteadOfStackingThem() {
+        val overline = List(20) { "1 Νοε 2025 – 30 Νοε 2026 · EUR" }.joinToString(" ")
+        rule.setContent {
+            EksodaTheme {
+                TabHeader(
+                    title = "Ανάλυση",
+                    overline = overline,
+                    modifier = Modifier.width(400.dp),
+                ) {
+                    HeaderTileButton(Icons.Outlined.Settings, SETTINGS, onClick = {})
+                }
+            }
+        }
+
+        val title = bounds(rule.onNodeWithText("Ανάλυση"))
+        val tile = bounds(rule.onNodeWithContentDescription(SETTINGS))
+        assertThat(title.right).isLessThan(tile.left + 0.5f)
+        assertThat(bounds(rule.onNodeWithText(overline)).right).isLessThan(tile.left + 0.5f)
+    }
+
+    @Test
+    fun anEmptyTitleIsNotAHeading() {
+        rule.setContent { EksodaTheme { TabHeader(title = "", overline = "Καλημέρα") } }
+
+        rule.onNode(isHeading()).assertDoesNotExist()
     }
 
     @Test

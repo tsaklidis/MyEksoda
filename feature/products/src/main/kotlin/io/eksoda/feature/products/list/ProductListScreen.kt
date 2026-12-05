@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -40,6 +40,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -153,7 +154,8 @@ fun ProductListScreen(
             // The same header as the other tabs: the title at the top, the actions beside it.
             TabHeader(
                 title = stringResource(R.string.products_title),
-                modifier = Modifier.statusBarsPadding(),
+                // Top and sides, as a TopAppBar: clear of a side navigation bar in landscape.
+                modifier = Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets),
             ) {
                 // Items to match are attention items: terracotta, never red (ui-redesign.md §1).
                 val badgeColor = EksodaTheme.colors.spend

@@ -14,13 +14,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -383,7 +381,7 @@ private fun PreferencesCard(
                 )
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(IconLabelGap),
         ) {
             RowIcon(Icons.Outlined.Notifications)
             Column(modifier = Modifier.weight(1f)) {
@@ -444,6 +442,9 @@ private fun Hint(text: String) {
     )
 }
 
+/** Between a row's 24 dp icon and its label, in every row, so all the labels line up. */
+private val IconLabelGap = 16.dp
+
 /** The leading icon of a row: decorative, the row's text says what it is. */
 @Composable
 private fun RowIcon(icon: ImageVector) {
@@ -464,7 +465,7 @@ private fun Credits() {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(IconLabelGap),
     ) {
         RowIcon(Icons.Outlined.Person)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -552,7 +553,7 @@ private fun LinkRow(
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(IconLabelGap),
     ) {
         RowIcon(icon)
         Column(modifier = Modifier.weight(1f)) {
@@ -621,11 +622,15 @@ private fun ValueRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        RowIcon(icon)
-        // With the 4 dp spacing on both sides, the label starts where a LinkRow's does (16 dp
-        // after the icon).
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        // The icon and the label as in a LinkRow, so the labels line up.
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(IconLabelGap),
+        ) {
+            RowIcon(icon)
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+        }
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium.let { if (number) it.tabular() else it },

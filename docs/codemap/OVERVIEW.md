@@ -557,9 +557,10 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
 - **Top-level tabs share one header:** core:designsystem `TabHeader` (optional overline, the
   title as a heading, actions on the same line; they move above the title when both do not
   fit). Home and Insights put it at the top of their scroll, Receipts and Products in the
-  `Scaffold`'s `topBar` with `statusBarsPadding()`. A single action is a `HeaderTileButton`,
-  several are `TooltipIconButton`s. Every icon-only action has a tooltip with its label
-  (`TooltipIconButton`, or `LabelTooltip` around another anchor). Scan, the raised bottom-bar
+  `Scaffold`'s `topBar` with `windowInsetsPadding(TopAppBarDefaults.windowInsets)`. A single
+  action is a `HeaderTileButton`, several are `TooltipIconButton`s. Every icon-only header
+  action has a tooltip with its label (`TooltipIconButton`, or `LabelTooltip` around another
+  anchor); new icon-only actions elsewhere should use them too. Scan, the raised bottom-bar
   button, is the only primary action: no FAB on a tab (Products' "New product" is a header
   action). Empty states: a title without a final period, and the action that fills the screen
   (Scan, New product) wherever the user can act.

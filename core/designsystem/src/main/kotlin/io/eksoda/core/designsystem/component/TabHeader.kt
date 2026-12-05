@@ -1,7 +1,6 @@
 package io.eksoda.core.designsystem.component
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,7 +33,10 @@ import io.eksoda.core.designsystem.theme.EksodaTheme
  * and the [title] at the top left, the [actions] on the same line at the right.
  *
  * When the title and the actions do not fit on one line (a narrow phone, a large font), the
- * actions move to a line of their own above the title instead of cutting it.
+ * actions move to a line of their own above the title instead of cutting it. Only the title
+ * decides: the overline wraps to the width left beside the actions.
+ *
+ * An empty [title] (Home before its first state) keeps its line but is not a heading.
  *
  * The end inset is sized for icon buttons, whose glyph sits 12 dp inside their touch area; a
  * [HeaderTileButton] makes up the difference itself.
@@ -48,16 +50,14 @@ fun TabHeader(
 ) {
     Layout(
         content = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (overline != null) OverlineText(overline)
-                Text(
-                    title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = EksodaTheme.colors.ink,
-                    modifier = Modifier.semantics { heading() },
-                )
-            }
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = EksodaTheme.colors.ink,
+                modifier = if (title.isNotEmpty()) Modifier.semantics { heading() } else Modifier,
+            )
             Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+            if (overline != null) OverlineText(overline)
         },
         modifier = modifier
             .fillMaxWidth()
@@ -71,25 +71,27 @@ fun TabHeader(
         } else {
             titleWidth + actionRow.width
         }
-        if (titleWidth + actionRow.width <= width) {
-            val titleBlock = measurables[0].measure(
-                loose.copy(maxWidth = width - actionRow.width),
-            )
-            val height = maxOf(titleBlock.height, actionRow.height)
-            layout(width, height) {
-                titleBlock.placeRelative(0, (height - titleBlock.height) / 2)
-                actionRow.placeRelative(width - actionRow.width, (height - actionRow.height) / 2)
-            }
+        val sideBySide = titleWidth + actionRow.width <= width
+        // Beside the actions, or (stacked) the same distance from both edges of the screen.
+        val textWidth = if (sideBySide) {
+            width - actionRow.width
         } else {
-            // Stacked: the title keeps the same distance from both edges of the screen.
-            val inset = TitleEndInset.roundToPx()
-            val titleBlock = measurables[0].measure(
-                loose.copy(maxWidth = (width - inset).coerceAtLeast(0)),
-            )
-            layout(width, actionRow.height + titleBlock.height) {
-                actionRow.placeRelative(width - actionRow.width, 0)
-                titleBlock.placeRelative(0, actionRow.height)
-            }
+            width - TitleEndInset.roundToPx()
+        }.coerceAtLeast(0)
+        val text = loose.copy(maxWidth = textWidth)
+        val overlineText = measurables.getOrNull(2)?.measure(text)
+        val titleText = measurables[0].measure(text)
+        val gap = if (overlineText != null) OverlineGap.roundToPx() else 0
+        val block = (overlineText?.height ?: 0) + gap + titleText.height
+        // Wider than the header (split screen): keep the first actions on screen.
+        val actionsX = (width - actionRow.width).coerceAtLeast(0)
+        val height = if (sideBySide) maxOf(block, actionRow.height) else actionRow.height + block
+        layout(width, height) {
+            val blockY = if (sideBySide) (height - block) / 2 else actionRow.height
+            val actionsY = if (sideBySide) (height - actionRow.height) / 2 else 0
+            overlineText?.placeRelative(0, blockY)
+            titleText.placeRelative(0, blockY + (overlineText?.height ?: 0) + gap)
+            actionRow.placeRelative(actionsX, actionsY)
         }
     }
 }
@@ -129,6 +131,8 @@ fun HeaderTileButton(
 
 /** An icon button's glyph sits this far inside its 48 dp touch area. */
 private val TitleEndInset = 12.dp
+
+private val OverlineGap = 4.dp
 
 @Preview(widthDp = 360)
 @Composable

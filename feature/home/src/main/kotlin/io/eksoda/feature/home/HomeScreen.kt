@@ -42,8 +42,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -250,13 +248,13 @@ private fun HeroCard(pace: MonthPace, today: LocalDate, onClick: () -> Unit) {
 
 @Composable
 private fun PaceChange(pace: MonthPace, sameDay: LocalDate) {
+    val line = paceLine(pace)
+    if (line == PaceLine.HIDDEN) return
     val colors = EksodaTheme.colors
     val locale = appLocale()
     val percent = pace.changePercent
     val dayText = sameDay.format(dateFormatter("d MMM", locale))
     val previous = formatMoney(Money(pace.previousBySameDay, pace.currency), locale)
-    val line = paceLine(pace)
-    if (line == PaceLine.HIDDEN) return
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
