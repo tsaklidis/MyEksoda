@@ -10,7 +10,7 @@
     <string name="insights_period_custom">Custom range</string>
 
     <string name="insights_help_title">How these numbers are calculated</string>
-    <string name="insights_help_body">Active receipts in the household\'s currency count. Refunds count as negative. Cancelled receipts, receipts you excluded from stats and receipts in other currencies are left out.\n\nThe comparison is with the period of the same length just before.\n\nEach item counts in its product\'s category, else in the shop\'s default category. Discounts, fees and receipts without items have groups of their own.</string>
+    <string name="insights_help_body">Active receipts in the household\'s currency count. Refunds count as negative. Cancelled receipts, receipts you excluded from stats and receipts in other currencies are left out.\n\nThe comparison is with the same days of the week, month or year before: the month up to the 4th compares with last month up to the 4th. A range you pick yourself compares with the days of the same length just before it.\n\nEach item counts in its product\'s category, else in the shop\'s default category. Discounts, fees and receipts without items have groups of their own.</string>
     <string name="insights_ok">OK</string>
     <string name="insights_card_failed">These figures could not be loaded.</string>
     <string name="insights_retry">Try again</string>

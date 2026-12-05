@@ -45,6 +45,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
+import io.eksoda.engine.analytics.Period as DayRange
+import io.eksoda.engine.analytics.PeriodStep as EngineStep
 
 /**
  * Spending analytics over the local database: the included receipts are
@@ -90,7 +92,7 @@ class AnalyticsRepositoryImpl @Inject constructor(
 
     override suspend fun getSummary(period: Period): Result<SpendingSummary> = compute {
         val currency = currency()
-        val previous = previousOf(period)
+        val previous = comparisonOf(period)
         SpendingSummary(
             currency = currency,
             current = totals(period.start, period.end, currency),
@@ -99,11 +101,11 @@ class AnalyticsRepositoryImpl @Inject constructor(
         )
     }
 
-    /** The period of equal length that ends the day before [period] starts. */
-    private fun previousOf(period: Period): Period.Range {
-        val last = period.start.minusDays(1)
-        val days = period.end.toEpochDay() - period.start.toEpochDay()
-        return Period.Range(last.minusDays(days), last)
+    /** The period [period] is compared with: the engine's rule for its [Period.step]. */
+    private fun comparisonOf(period: Period): Period.Range {
+        val days = DayRange(period.start, period.end)
+            .comparison(EngineStep.valueOf(period.step.name))
+        return Period.Range(days.first, days.last, period.step)
     }
 
     private suspend fun totals(first: LocalDate, last: LocalDate, currency: String): PeriodTotals {
@@ -182,7 +184,7 @@ class AnalyticsRepositoryImpl @Inject constructor(
         val start = period.start.toString()
         val end = period.end.toString()
         val current = categoryParts(categoryId, period, currency)
-        val previous = previousOf(period)
+        val previous = comparisonOf(period)
         val total = current.total
         CategoryDetail(
             category = category,
