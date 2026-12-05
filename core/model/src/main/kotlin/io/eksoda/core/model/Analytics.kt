@@ -7,7 +7,10 @@ import java.time.YearMonth
 // The results of the analytics queries.
 // Amounts are in the household's default currency.
 
-/** `summary()`: spending in a period and the change from the period of equal length before. */
+/**
+ * `summary()`: spending in a period and the change from the period it is compared with (one
+ * [Period.step] back).
+ */
 public data class SpendingSummary(
     val currency: String,
     val current: PeriodTotals,
@@ -79,7 +82,7 @@ public data class CategoryDetail(
     val total: BigDecimal,
     /** Percent of the period's spending, or null when there was none. */
     val share: BigDecimal?,
-    /** The category in the period of equal length before ([previousFrom] to [previousTo]). */
+    /** The category in the period compared with ([previousFrom] to [previousTo]). */
     val previousTotal: BigDecimal,
     val previousFrom: LocalDate,
     val previousTo: LocalDate,

@@ -84,10 +84,10 @@ class HomeViewModelTest {
         assertThat(state.waiting).isEqualTo(2)
         assertThat(state.budgetsOver).isEqualTo(2)
         assertThat(state.recent.map { it.id }).containsExactly("r1", "r2", "r3")
-        // The month is the 1st to today.
+        // The month is the 1st to today, compared with the same days of last month.
         assertThat(analytics.periods).containsExactly(
-            "summary Range(start=2026-11-01, end=2026-11-20)",
-            "categories Range(start=2026-11-01, end=2026-11-20)",
+            "summary Range(start=2026-11-01, end=2026-11-20, step=MONTH)",
+            "categories Range(start=2026-11-01, end=2026-11-20, step=MONTH)",
         )
     }
 

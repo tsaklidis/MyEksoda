@@ -528,7 +528,7 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
 - Insights cards fold to their title (`FoldableCard` in feature:insights, `SectionCard`'s
   `expanded`/`onToggleExpanded`): a chevron, and a tap on the title; the folded set is kept in
   `SettingsRepository.foldedInsightsCards`. The summary card at the top does not fold.
-- A category row in Insights opens `CategoryDetailDestination(categoryId, from, to)`
+- A category row in Insights opens `CategoryDetailDestination(categoryId, from, to, step)`
   (feature:insights `category/`): the category over that period by product and by shop, from
   `AnalyticsRepository.getCategoryDetail`. Its total equals the row's: product lines plus what
   the receipts of merchants whose default it is hold beyond their lines (`AnalyticsDao`
@@ -545,6 +545,13 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
 - **Periods:** `core:model` `PeriodPreset` (Today, This week from Monday, This month, Last month,
   3 months, This year) serves Insights (`soFar(today)`) and the receipt filter (`range(today)`,
   the whole calendar period). Custom ranges use `core:ui` `DateRangeDialog`.
+- **Comparisons:** a `Period` carries a `PeriodStep` (a preset's `step`; `Period.Month` is
+  `MONTH`, a custom `Period.Range` `SAME_LENGTH`). The summary and the category detail compare
+  with core:engine `Period.comparison(step)`: the same days one week, month, 3 months or year
+  back (days a shorter month lacks become its last day; a period ending on its month's last day
+  compares with a whole month), or the days of equal length just before. The engine's
+  `PeriodStep` mirrors the model's (core:data `PeriodStepTest`). Home's pace line compares the
+  same day of last month (`totalBySameDay`).
 - Screens without a `Scaffold` (Home, Insights) set `LocalContentColor` to `colors.ink`
   themselves, or plain `Text` draws black.
 - Strings: per module, every string in `values/`, `values-el/` and `values-en/` (lint fails

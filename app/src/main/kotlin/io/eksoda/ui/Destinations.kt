@@ -50,7 +50,13 @@ data object SyncDestination
 
 /**
  * One category of Insights over a period ([categoryId] null: the uncategorized products); [from]
- * and [to] are ISO dates, both included.
+ * and [to] are ISO dates, both included, and [step] the name of its `PeriodStep` (how far back
+ * its comparison lies).
  */
 @Serializable
-data class CategoryDetailDestination(val categoryId: String?, val from: String, val to: String)
+data class CategoryDetailDestination(
+    val categoryId: String?,
+    val from: String,
+    val to: String,
+    val step: String,
+)

@@ -6,15 +6,16 @@ import java.time.temporal.TemporalAdjusters
 
 /**
  * The ready-made periods offered by Insights and the receipt filter, so both mean the same
- * days. Weeks start on Monday, as in Greece.
+ * days. Weeks start on Monday, as in Greece. [step] is how far back its comparison lies: this
+ * month so far compares with the same days of last month.
  */
-public enum class PeriodPreset {
-    TODAY,
-    THIS_WEEK,
-    THIS_MONTH,
-    LAST_MONTH,
-    LAST_3_MONTHS,
-    THIS_YEAR,
+public enum class PeriodPreset(public val step: PeriodStep) {
+    TODAY(PeriodStep.SAME_LENGTH),
+    THIS_WEEK(PeriodStep.WEEK),
+    THIS_MONTH(PeriodStep.MONTH),
+    LAST_MONTH(PeriodStep.MONTH),
+    LAST_3_MONTHS(PeriodStep.QUARTER),
+    THIS_YEAR(PeriodStep.YEAR),
     ;
 
     /**
@@ -42,11 +43,11 @@ public enum class PeriodPreset {
 
     /**
      * The days of the period up to [today], for figures: "this month" is the 1st to today, so
-     * it compares with the same number of days before it.
+     * it compares with the 1st to the same day of last month.
      */
     public fun soFar(today: LocalDate): Period.Range {
         val range = range(today)
-        return Period.Range(range.start, minOf(range.endInclusive, today))
+        return Period.Range(range.start, minOf(range.endInclusive, today), step)
     }
 
     public companion object {
