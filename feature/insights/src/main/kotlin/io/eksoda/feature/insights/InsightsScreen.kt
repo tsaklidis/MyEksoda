@@ -76,6 +76,7 @@ import io.eksoda.core.model.Money
 import io.eksoda.core.model.MonthlyTrend
 import io.eksoda.core.model.Period
 import io.eksoda.core.model.PeriodPreset
+import io.eksoda.core.model.PeriodStep
 import io.eksoda.core.model.SpendingBucket
 import io.eksoda.core.model.SpendingBucketKind
 import io.eksoda.core.model.SpendingSummary
@@ -210,7 +211,7 @@ fun InsightsScreen(
                 Card(budgets, retry) { BudgetCard(it, onBudgetsClick) }
             }
             Card(state.categories, retry) {
-                if (it.buckets.isNotEmpty()) CategoryCard(it, onCategoryClick)
+                if (it.buckets.isNotEmpty()) CategoryCard(it, state.range, onCategoryClick)
             }
             Card(state.merchants, retry) {
                 if (it.isNotEmpty()) MerchantCard(it, currency, onMerchantsClick)
@@ -359,6 +360,7 @@ private fun SummaryCard(summary: SpendingSummary) {
                 HeroMoney(Money(summary.current.spending, currency))
                 ChangeLine(
                     percent = summary.changePercent,
+                    current = Period.Range(summary.current.from, summary.current.to),
                     previous = Period.Range(previous.from, previous.to),
                     previousAmount = Money(previous.spending, currency),
                 )
@@ -423,14 +425,33 @@ private fun SummaryCard(summary: SpendingSummary) {
 }
 
 /**
+ * The [previous] period's label in a change line: with its year when it lies in another year than
+ * the [current] one ("This year" compared with the same days of last year, January with December),
+ * so it never reads as the period shown.
+ */
+internal fun comparisonLabel(previous: Period, current: Period, locale: Locale): String =
+    rangeLabel(
+        previous,
+        locale,
+        withYear = previous.start.year != current.start.year ||
+            previous.end.year != current.end.year,
+    )
+
+/**
  * "▲ 12,5% more than 1–15 Oct (420 €)": the change in [percent] from the [previous] period, which
- * came to [previousAmount]; with no [percent] (nothing then), just that nothing was spent.
+ * came to [previousAmount]; with no [percent] (nothing then), just that nothing was spent. The
+ * [current] period decides whether the previous one is named with its year ([comparisonLabel]).
  */
 @Composable
-internal fun ChangeLine(percent: BigDecimal?, previous: Period, previousAmount: Money) {
+internal fun ChangeLine(
+    percent: BigDecimal?,
+    current: Period,
+    previous: Period,
+    previousAmount: Money,
+) {
     val colors = EksodaTheme.colors
     val locale = appLocale()
-    val previousRange = rangeLabel(previous, locale, withYear = false)
+    val previousRange = comparisonLabel(previous, current, locale)
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -473,9 +494,11 @@ private fun SpendingBucket.key(): String = kind.code + ":" + category?.id.orEmpt
 @Composable
 private fun CategoryCard(
     spending: CategorySpending,
+    // The period shown: a category opens over it and compares as it does (its step).
+    shown: Period?,
     onCategoryClick: (categoryId: String?, period: Period) -> Unit,
 ) {
-    val period = Period.Range(spending.from, spending.to)
+    val period = Period.Range(spending.from, spending.to, shown?.step ?: PeriodStep.SAME_LENGTH)
     val colors = EksodaTheme.colors
     val locale = appLocale()
     val byKey = spending.buckets.associateBy { it.key() }
