@@ -4,7 +4,8 @@
 # Robolectric), so no emulator is needed; tests tagged `live` (real network) are excluded by the
 # build unless -Plive is passed, and CI never passes it.
 #
-# The only secret is CODECOV_TOKEN, for the coverage upload. CI builds only the debug APK: release
+# The only secret is CODECOV_TOKEN, for the coverage upload. CI also builds the release APK, so R8
+# runs on every pull request, but signs it with the runner's debug key and keeps nothing: release
 # APKs are built and published locally (`make publish`) with the release key, which never leaves the
 # maintainer's machine.
 name: CI
@@ -54,6 +55,12 @@ jobs:
 
       - name: make check
         run: make check
+
+      # `make check` builds only the debug APK, which R8 does not touch. Merging to master is a
+      # release, so an R8 failure (a missing class, a keep rule a new library needs) is caught here
+      # rather than by `make publish` after the merge.
+      - name: Release build (R8)
+        run: ./gradlew :app:assembleRelease
 
       # `make check` only verifies coverage (the feature modules' ViewModel floors included); this
       # writes the core:engine and core:data reports Codecov tracks, reusing its test results.

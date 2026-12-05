@@ -10,6 +10,7 @@ import assertk.assertions.isNull
 import io.eksoda.core.model.MonthPace
 import io.eksoda.core.model.Period
 import io.eksoda.core.model.PeriodPreset
+import io.eksoda.core.model.PeriodStep
 import io.eksoda.core.testing.FakeAnalyticsRepository
 import io.eksoda.core.testing.FakeGoalsRepository
 import io.eksoda.core.testing.FakeHouseholdRepository
@@ -53,7 +54,8 @@ class InsightsViewModelTest {
         keepCollecting(viewModel.uiState)
         advanceUntilIdle()
         val state = viewModel.uiState.value
-        assertThat(state.range).isEqualTo(Period.Range(day("2026-11-01"), day("2026-11-20")))
+        assertThat(state.range)
+            .isEqualTo(Period.Range(day("2026-11-01"), day("2026-11-20"), PeriodStep.MONTH))
         assertThat(state.summary).isEqualTo(CardState.Ready(testSummary()))
         assertThat(state.categories).isEqualTo(CardState.Ready(testCategorySpending()))
         assertThat(state.budgets).isEqualTo(CardState.Ready(testMonthBudgets(over = 1)))
@@ -78,7 +80,8 @@ class InsightsViewModelTest {
         advanceUntilIdle()
         val state = viewModel.uiState.value
         assertThat(state.period).isEqualTo(InsightsPeriod.Preset(PeriodPreset.LAST_MONTH))
-        assertThat(state.range).isEqualTo(Period.Range(day("2026-10-01"), day("2026-10-31")))
+        assertThat(state.range)
+            .isEqualTo(Period.Range(day("2026-10-01"), day("2026-10-31"), PeriodStep.MONTH))
         assertThat(state.pace).isNull()
         assertThat(state.budgets).isNull()
         assertThat(state.summary).isInstanceOf<CardState.Ready<*>>()
@@ -86,8 +89,9 @@ class InsightsViewModelTest {
         val custom = InsightsPeriod.Custom(day("2026-03-02"), day("2026-03-09"))
         viewModel.onEvent(InsightsEvent.PeriodSelected(custom))
         advanceUntilIdle()
+        // A range picked by hand compares with the days of equal length just before.
         assertThat(viewModel.uiState.value.range)
-            .isEqualTo(Period.Range(day("2026-03-02"), day("2026-03-09")))
+            .isEqualTo(Period.Range(day("2026-03-02"), day("2026-03-09"), PeriodStep.SAME_LENGTH))
     }
 
     @Test

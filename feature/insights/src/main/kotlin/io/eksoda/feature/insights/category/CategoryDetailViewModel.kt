@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.eksoda.core.data.repository.AnalyticsRepository
 import io.eksoda.core.model.CategoryDetail
 import io.eksoda.core.model.Period
+import io.eksoda.core.model.PeriodStep
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,6 +42,7 @@ class CategoryDetailViewModel @Inject constructor(
     private val period = Period.Range(
         LocalDate.parse(checkNotNull(savedStateHandle[FROM])),
         LocalDate.parse(checkNotNull(savedStateHandle[TO])),
+        PeriodStep.valueOf(checkNotNull(savedStateHandle[STEP])),
     )
     private val attempts = MutableStateFlow(0)
 
@@ -68,6 +70,7 @@ class CategoryDetailViewModel @Inject constructor(
         const val CATEGORY_ID = "categoryId"
         const val FROM = "from"
         const val TO = "to"
+        const val STEP = "step"
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

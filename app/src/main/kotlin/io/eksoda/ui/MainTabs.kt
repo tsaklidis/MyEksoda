@@ -136,6 +136,7 @@ fun MainTabs(
                         onImportsClick = onImportsClick,
                         onReceiptClick = onReceiptClick,
                         onSettingsClick = onSettingsClick,
+                        onScanClick = onScanClick,
                         onManualExpenseClick = onManualExpenseClick,
                     )
 

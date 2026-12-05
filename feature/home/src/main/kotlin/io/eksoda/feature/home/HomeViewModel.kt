@@ -10,7 +10,7 @@ import io.eksoda.core.data.repository.ReceiptRepository
 import io.eksoda.core.model.CategorySpending
 import io.eksoda.core.model.HistoryEntry
 import io.eksoda.core.model.MonthPace
-import io.eksoda.core.model.Period
+import io.eksoda.core.model.PeriodPreset
 import io.eksoda.core.model.SpendingSummary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -104,7 +104,7 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun load(): Figures = coroutineScope {
         val today = analytics.today()
-        val soFar = Period.Range(today.withDayOfMonth(1), today)
+        val soFar = PeriodPreset.THIS_MONTH.soFar(today)
         val pace = async { analytics.getMonthPace() }
         val summary = async { analytics.getSummary(soFar) }
         val categories = async { analytics.getSpendingByCategory(soFar) }

@@ -195,8 +195,9 @@ class InsightsViewModel @Inject constructor(
 }
 
 /**
- * The days a chip covers: a preset up to [today], a custom range as picked. The comparison is
- * the period of equal length before.
+ * The days a chip covers: a preset up to [today], compared with the same days one week, month
+ * or year back ([PeriodPreset.step]); a custom range as picked, compared with the days of equal
+ * length just before.
  */
 internal fun rangeOf(period: InsightsPeriod, today: LocalDate): Period = when (period) {
     is InsightsPeriod.Preset -> period.preset.soFar(today)

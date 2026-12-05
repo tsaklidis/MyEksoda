@@ -205,6 +205,7 @@ private fun TotalCard(detail: CategoryDetail) {
             }
             ChangeLine(
                 percent = detail.changePercent,
+                current = Period.Range(detail.from, detail.to),
                 previous = Period.Range(detail.previousFrom, detail.previousTo),
                 previousAmount = Money(detail.previousTotal, detail.currency),
             )

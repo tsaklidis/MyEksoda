@@ -54,16 +54,23 @@ android {
             applicationIdSuffix = ".debug"
         }
         release {
-            // R8 and reproducible builds are not set up yet.
-            isMinifyEnabled = false
+            // R8: code and resource shrinking with the default Android rules. The libraries'
+            // own consumer rules cover what they need (SQLCipher and zxing-cpp JNI, Room, Hilt,
+            // WorkManager, kotlinx.serialization); app rules, if ever needed, go in
+            // src/main/keepRules/*.keep. R8 is deterministic: to retrace a stack trace, build
+            // the release's tag again and use its build/outputs/mapping/release/mapping.txt.
+            optimization {
+                enable = true
+            }
+            // Phones only: no x86 or x86_64 native libraries (SQLCipher, zxing-cpp), which only
+            // emulators on Intel hosts use. The debug build keeps them.
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
             // The release key when this machine has it. Without it, the debug key, for local
             // installs only: `make publish` refuses to publish such an APK.
             signingConfig =
                 signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro",
-            )
         }
     }
 

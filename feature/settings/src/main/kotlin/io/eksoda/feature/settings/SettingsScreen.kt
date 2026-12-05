@@ -27,14 +27,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Sync
@@ -333,6 +338,7 @@ fun SettingsScreen(
                 ValueRow(
                     stringResource(R.string.settings_version),
                     version,
+                    icon = Icons.Outlined.Info,
                     number = true,
                     onClick = { onEvent(SettingsEvent.CheckForUpdate) },
                     onClickLabel = stringResource(R.string.settings_update_check),
@@ -375,7 +381,7 @@ private fun PreferencesCard(
                 )
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(IconLabelGap),
         ) {
             RowIcon(Icons.Outlined.Notifications)
             Column(modifier = Modifier.weight(1f)) {
@@ -436,6 +442,9 @@ private fun Hint(text: String) {
     )
 }
 
+/** Between a row's 24 dp icon and its label, in every row, so all the labels line up. */
+private val IconLabelGap = 16.dp
+
 /** The leading icon of a row: decorative, the row's text says what it is. */
 @Composable
 private fun RowIcon(icon: ImageVector) {
@@ -453,16 +462,23 @@ private fun RowIcon(icon: ImageVector) {
 private fun Credits() {
     val colors = EksodaTheme.colors
     val open = rememberLinkOpener()
-    Column(
+    Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(IconLabelGap),
     ) {
-        Text(
-            stringResource(R.string.settings_made_by),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.ink2,
-        )
-        Text(stringResource(R.string.settings_author), style = MaterialTheme.typography.bodyLarge)
+        RowIcon(Icons.Outlined.Person)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                stringResource(R.string.settings_made_by),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.ink2,
+            )
+            Text(
+                stringResource(R.string.settings_author),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
     }
     LinkRow(
         label = stringResource(R.string.settings_github),
@@ -537,7 +553,7 @@ private fun LinkRow(
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(IconLabelGap),
     ) {
         RowIcon(icon)
         Column(modifier = Modifier.weight(1f)) {
@@ -571,13 +587,16 @@ private fun LinkRow(
 }
 
 /**
- * A label and its value; with [onClick], the row opens something and ends with a chevron. While
- * [busy], a progress indicator stands in for the chevron and taps are off.
+ * An icon, a label and its value; with [onClick], the row opens something and ends with a
+ * chevron. While [busy], a progress indicator stands in for the chevron and taps are off. The
+ * icon keeps the label in line with the [LinkRow]s around it.
  */
+@Suppress("LongParameterList")
 @Composable
 private fun ValueRow(
     label: String,
     value: String,
+    icon: ImageVector,
     number: Boolean = false,
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
@@ -603,7 +622,15 @@ private fun ValueRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        // The icon and the label as in a LinkRow, so the labels line up.
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(IconLabelGap),
+        ) {
+            RowIcon(icon)
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+        }
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium.let { if (number) it.tabular() else it },
@@ -637,14 +664,23 @@ private fun HouseholdCard(
     var editingIncome by rememberSaveable { mutableStateOf(false) }
     val income = household.annualIncome
     SectionCard(title = stringResource(R.string.settings_household)) {
-        ValueRow(stringResource(R.string.settings_household_name), household.name)
+        ValueRow(
+            stringResource(R.string.settings_household_name),
+            household.name,
+            icon = Icons.Outlined.Home,
+        )
         HorizontalDivider(color = colors.line)
-        ValueRow(stringResource(R.string.settings_currency), household.defaultCurrency)
+        ValueRow(
+            stringResource(R.string.settings_currency),
+            household.defaultCurrency,
+            icon = Icons.Outlined.Payments,
+        )
         // The time zone is not shown: every household is Europe/Athens for now
         // (OnboardingViewModel.DEFAULT_TIMEZONE, HouseholdZone.DEFAULT).
         HorizontalDivider(color = colors.line)
         ValueRow(
             label = stringResource(R.string.settings_income),
+            icon = Icons.Outlined.AccountBalanceWallet,
             value = income?.let { formatMoney(Money(it, household.defaultCurrency), locale) }
                 ?: stringResource(R.string.settings_income_none),
             number = income != null,
