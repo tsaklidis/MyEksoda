@@ -1,9 +1,11 @@
 package io.eksoda.feature.insights.category
 
 import androidx.lifecycle.SavedStateHandle
+import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
 import io.eksoda.core.model.CategoryDetail
 import io.eksoda.core.testing.FakeAnalyticsRepository
 import io.eksoda.core.testing.MainDispatcherRule
@@ -21,16 +23,23 @@ class CategoryDetailViewModelTest {
 
     private val analytics = FakeAnalyticsRepository()
 
-    private fun viewModel(categoryId: String?) = CategoryDetailViewModel(
+    private fun viewModel(categoryId: String?, step: String? = "MONTH") = CategoryDetailViewModel(
         analytics,
         SavedStateHandle(
             mapOf(
                 "categoryId" to categoryId,
                 "from" to "2026-11-01",
                 "to" to "2026-11-20",
+                "step" to step,
             ),
         ),
     )
+
+    @Test
+    fun `a destination without its comparison step is refused`() {
+        assertFailure { viewModel("groceries", step = null) }
+            .isInstanceOf<IllegalStateException>()
+    }
 
     @Test
     fun `the category is loaded over the period it was opened with`() = runTest {
@@ -39,15 +48,16 @@ class CategoryDetailViewModelTest {
         keepCollecting(viewModel.state)
         assertThat(viewModel.state.value).isEqualTo(CategoryDetailUiState.Loaded(detail()))
         assertThat(analytics.periods)
-            .containsExactly("detail groceries Range(start=2026-11-01, end=2026-11-20)")
+            .containsExactly("detail groceries Range(start=2026-11-01, end=2026-11-20, step=MONTH)")
     }
 
     @Test
     fun `the uncategorized row asks for no category`() = runTest {
         analytics.categoryDetail = Result.success(detail())
-        keepCollecting(viewModel(null).state)
-        assertThat(analytics.periods)
-            .containsExactly("detail null Range(start=2026-11-01, end=2026-11-20)")
+        keepCollecting(viewModel(null, step = "SAME_LENGTH").state)
+        assertThat(analytics.periods).containsExactly(
+            "detail null Range(start=2026-11-01, end=2026-11-20, step=SAME_LENGTH)",
+        )
     }
 
     @Test

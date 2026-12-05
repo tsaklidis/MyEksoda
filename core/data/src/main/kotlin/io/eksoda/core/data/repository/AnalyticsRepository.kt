@@ -19,6 +19,7 @@ interface AnalyticsRepository {
     /** Today in the household's timezone. */
     suspend fun today(): LocalDate
 
+    /** [period] and the period it is compared with, one [Period.step] back. */
     suspend fun getSummary(period: Period): Result<SpendingSummary>
 
     /** [months] calendar months ending with the current one. */
@@ -28,7 +29,8 @@ interface AnalyticsRepository {
 
     /**
      * One category of [getSpendingByCategory] (its total is the same) by product and by shop, with
-     * the period of equal length before; a null [categoryId] is the uncategorized bucket. Fails
+     * the period it is compared with (one [Period.step] back); a null [categoryId] is the
+     * uncategorized bucket. Fails
      * when the category does not exist.
      */
     suspend fun getCategoryDetail(categoryId: String?, period: Period): Result<CategoryDetail>

@@ -6,7 +6,9 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import io.eksoda.core.data.imports.ImportHarness
 import io.eksoda.core.model.Period
+import io.eksoda.core.model.PeriodPreset
 import io.eksoda.core.model.PeriodTotals
+import io.eksoda.core.model.SpendingSummary
 import io.eksoda.engine.mydata.DocumentKind
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -69,6 +71,10 @@ class AnalyticsBoundariesTest {
     private fun cents(values: List<BigDecimal?>): List<String?> =
         values.map { it?.setScale(2)?.toPlainString() }
 
+    /** The period's spending and the spending of the period it is compared with. */
+    private fun SpendingSummary.amounts(): List<String> =
+        listOf(current.spending, previous.spending).map { it.toPlainString() }
+
     private fun year(year: Int) = Period.Range(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31))
 
     /** The last twelve months' totals, December 2025 to November 2026, by month. */
@@ -121,6 +127,61 @@ class AnalyticsBoundariesTest {
             .isEqualTo(LocalDate.of(2025, 1, 1) to LocalDate.of(2025, 12, 31))
         assertThat(summary.previous.spending.toPlainString()).isEqualTo("5.00")
         assertThat(trend()).isEqualTo(trendWith("2025-12" to "5.00", "2026-01" to "7.00"))
+    }
+
+    @Test
+    fun `this month so far compares with the same days of last month`() = runTest {
+        made.store("2026-10-04T10:00:00Z", total = "4.00") // in October 1–22
+        made.store("2026-10-25T10:00:00Z", total = "8.00") // in the 22 days just before November
+        made.store("2026-11-03T10:00:00Z", total = "1.00")
+
+        val month = analytics.getSummary(PeriodPreset.THIS_MONTH.soFar(analytics.today()))
+            .getOrThrow()
+        assertThat(month.previous.from to month.previous.to)
+            .isEqualTo(LocalDate.of(2026, 10, 1) to LocalDate.of(2026, 10, 22))
+        assertThat(month.amounts()).isEqualTo(listOf("1.00", "4.00"))
+        // The same days picked by hand compare with the 22 days just before: October 10–31.
+        val byHand = analytics.getSummary(Period.Range(month.current.from, month.current.to))
+            .getOrThrow()
+        assertThat(byHand.previous.from to byHand.previous.to)
+            .isEqualTo(LocalDate.of(2026, 10, 10) to LocalDate.of(2026, 10, 31))
+        assertThat(byHand.previous.spending.toPlainString()).isEqualTo("8.00")
+    }
+
+    @Test
+    fun `last month compares with the whole month before, both its ends included`() = runTest {
+        made.store("2026-09-30T20:59:59Z", total = "1.00") // September 30, 23:59:59 (UTC+3)
+        made.store("2026-09-30T21:00:00Z", total = "2.00") // October 1, 00:00
+        made.store("2026-10-31T21:59:59Z", total = "4.00") // October 31, 23:59:59 (UTC+2)
+        made.store("2026-10-31T22:00:00Z", total = "8.00") // November 1, 00:00
+
+        // Today is November 22: last month is October, compared with September.
+        val october = analytics.getSummary(PeriodPreset.LAST_MONTH.soFar(analytics.today()))
+            .getOrThrow()
+        assertThat(october.previous.from to october.previous.to)
+            .isEqualTo(LocalDate.of(2026, 9, 1) to LocalDate.of(2026, 9, 30))
+        assertThat(october.amounts()).isEqualTo(listOf("6.00", "1.00"))
+        // November (30 days) with all 31 days of October.
+        val november = analytics.getSummary(Period.Month(YearMonth.of(2026, 11))).getOrThrow()
+        assertThat(november.previous.from to november.previous.to)
+            .isEqualTo(LocalDate.of(2026, 10, 1) to LocalDate.of(2026, 10, 31))
+        assertThat(november.previous.spending.toPlainString()).isEqualTo("6.00")
+    }
+
+    @Test
+    fun `a week with the change to winter time compares with the week before`() = runTest {
+        // Monday 19 to Sunday 25 October 2026; winter time from 04:00 on the 25th.
+        made.store("2026-10-25T21:59:59Z", total = "1.00") // Sunday 25, 23:59:59 (UTC+2)
+        made.store("2026-10-18T21:00:00Z", total = "2.00") // Monday 19, 00:00 (UTC+3)
+        made.store("2026-10-18T20:59:59Z", total = "4.00") // Sunday 18, 23:59:59
+        made.store("2026-10-11T21:00:00Z", total = "8.00") // Monday 12, 00:00
+        made.store("2026-10-11T20:59:59Z", total = "16.00") // Sunday 11, 23:59:59: neither week
+
+        val week = analytics.getSummary(PeriodPreset.THIS_WEEK.soFar(LocalDate.of(2026, 10, 25)))
+            .getOrThrow()
+        assertThat(week.previous.from to week.previous.to)
+            .isEqualTo(LocalDate.of(2026, 10, 12) to LocalDate.of(2026, 10, 18))
+        assertThat(week.amounts()).isEqualTo(listOf("3.00", "12.00"))
     }
 
     @Test
