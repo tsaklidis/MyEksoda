@@ -43,6 +43,7 @@
 
     <string name="home_empty_title">Καμία απόδειξη ακόμη</string>
     <string name="home_empty_body">Σαρώστε τον κωδικό QR στο κάτω μέρος μιας απόδειξης για να ξεκινήσετε.</string>
+    <string name="home_empty_scan">Σάρωση απόδειξης</string>
     <string name="home_failed">Ορισμένα στοιχεία δεν φόρτωσαν.</string>
     <string name="home_retry">Δοκιμάστε ξανά</string>
 </resources>

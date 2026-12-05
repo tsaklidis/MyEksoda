@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -23,16 +24,13 @@ import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -44,7 +42,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -64,6 +60,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
+import io.eksoda.core.designsystem.component.TabHeader
+import io.eksoda.core.designsystem.component.TooltipIconButton
 import io.eksoda.core.designsystem.theme.EksodaTheme
 import io.eksoda.core.model.DocumentKind
 import io.eksoda.core.model.Money
@@ -146,7 +144,6 @@ fun ReceiptListRoute(
  * Receipts with search and filters. Scan is the raised button in
  * the app's bottom bar (docs/design/ui-redesign.md §3), so the list has no Scan button of its own.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReceiptListScreen(
     state: ReceiptListUiState,
@@ -174,31 +171,33 @@ fun ReceiptListScreen(
     }
     val listState = rememberLazyListState()
     val filter = state.filter
-    // A large title that collapses as the list scrolls up.
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
-                title = { Text(stringResource(R.string.receipts_title)) },
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    SortMenu(filter.ordering) { onEvent(ReceiptListEvent.OrderingChanged(it)) }
-                    val dot = EksodaTheme.colors.spend
-                    IconButton(onClick = { sheetOpen = true }) {
-                        BadgedBox(badge = { if (filter.hasFilters) Badge(containerColor = dot) }) {
-                            Icon(Icons.Default.FilterList, stringResource(R.string.filter_title))
-                        }
-                    }
-                    IconButton(onClick = onAddManualClick) {
-                        Icon(Icons.Default.PostAdd, stringResource(R.string.manual_add))
-                    }
-                    IconButton(onClick = onImportsClick) {
-                        Icon(Icons.Default.History, stringResource(R.string.receipts_imports))
-                    }
-                },
-            )
+            // The same header as the other tabs: the title at the top, the actions beside it.
+            TabHeader(
+                title = stringResource(R.string.receipts_title),
+                modifier = Modifier.statusBarsPadding(),
+            ) {
+                SortMenu(filter.ordering) { onEvent(ReceiptListEvent.OrderingChanged(it)) }
+                val dot = EksodaTheme.colors.spend
+                TooltipIconButton(
+                    Icons.Default.FilterList,
+                    stringResource(R.string.filter_title),
+                    onClick = { sheetOpen = true },
+                    badge = { if (filter.hasFilters) Badge(containerColor = dot) },
+                )
+                TooltipIconButton(
+                    Icons.Default.PostAdd,
+                    stringResource(R.string.manual_add),
+                    onClick = onAddManualClick,
+                )
+                TooltipIconButton(
+                    Icons.Default.History,
+                    stringResource(R.string.receipts_imports),
+                    onClick = onImportsClick,
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
@@ -537,9 +536,11 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 private fun SortMenu(selected: ReceiptOrdering, onSelect: (ReceiptOrdering) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort_title))
-        }
+        TooltipIconButton(
+            Icons.AutoMirrored.Filled.Sort,
+            stringResource(R.string.sort_title),
+            onClick = { open = true },
+        )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             ReceiptOrdering.entries.forEach { ordering ->
                 DropdownMenuItem(

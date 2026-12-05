@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,15 +27,11 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -43,10 +40,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,7 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -65,6 +59,8 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
+import io.eksoda.core.designsystem.component.TabHeader
+import io.eksoda.core.designsystem.component.TooltipIconButton
 import io.eksoda.core.designsystem.theme.EksodaTheme
 import io.eksoda.core.model.Category
 import io.eksoda.core.model.Merchant
@@ -131,8 +127,10 @@ fun ProductListRoute(
     }
 }
 
-/** Every product, with price history one tap away. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Every product, with price history one tap away. "New product" is a header action, not a
+ * floating button: Scan, the raised button in the bottom bar, is the one primary action there.
+ */
 @Composable
 fun ProductListScreen(
     state: ProductListUiState,
@@ -148,44 +146,35 @@ fun ProductListScreen(
     var query by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) { onEvent(ProductListEvent.QueryChanged(query)) }
     val listState = rememberLazyListState()
-    val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val filter = state.filter
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
-                title = { Text(stringResource(R.string.products_title)) },
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    // Items to match are attention items: terracotta, never red (ui-redesign.md §1).
-                    val badgeColor = EksodaTheme.colors.spend
-                    IconButton(onClick = onReviewClick) {
-                        BadgedBox(
-                            badge = {
-                                if (state.reviewCount > 0) {
-                                    Badge(containerColor = badgeColor) {
-                                        Text("${state.reviewCount}")
-                                    }
-                                }
-                            },
-                        ) {
-                            Icon(Icons.Outlined.RateReview, stringResource(R.string.review_title))
+            // The same header as the other tabs: the title at the top, the actions beside it.
+            TabHeader(
+                title = stringResource(R.string.products_title),
+                modifier = Modifier.statusBarsPadding(),
+            ) {
+                // Items to match are attention items: terracotta, never red (ui-redesign.md §1).
+                val badgeColor = EksodaTheme.colors.spend
+                TooltipIconButton(
+                    Icons.Outlined.RateReview,
+                    stringResource(R.string.review_title),
+                    onClick = onReviewClick,
+                    badge = {
+                        if (state.reviewCount > 0) {
+                            Badge(containerColor = badgeColor) { Text("${state.reviewCount}") }
                         }
-                    }
-                    SortMenu(filter.ordering) { onEvent(ProductListEvent.OrderingChanged(it)) }
-                    OverflowMenu(onCategoriesClick, onMerchantsClick)
-                },
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onCreateClick,
-                expanded = fabExpanded,
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.product_new)) },
-            )
+                    },
+                )
+                SortMenu(filter.ordering) { onEvent(ProductListEvent.OrderingChanged(it)) }
+                TooltipIconButton(
+                    Icons.Default.Add,
+                    stringResource(R.string.product_new),
+                    onClick = onCreateClick,
+                )
+                OverflowMenu(onCategoriesClick, onMerchantsClick)
+            }
         },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -206,6 +195,7 @@ fun ProductListScreen(
                 filtered = query.isNotBlank() || filter.category != null || filter.merchant != null,
                 listState = listState,
                 onProductClick = onProductClick,
+                onCreateClick = onCreateClick,
                 onClearFilters = {
                     query = ""
                     onEvent(ProductListEvent.QueryChanged(""))
@@ -223,6 +213,7 @@ private fun ProductListContent(
     filtered: Boolean,
     listState: LazyListState,
     onProductClick: (String) -> Unit,
+    onCreateClick: () -> Unit,
     onClearFilters: () -> Unit,
 ) {
     val refresh = items.loadState.refresh
@@ -243,11 +234,13 @@ private fun ProductListContent(
                 title = stringResource(R.string.products_empty_title),
                 description = stringResource(R.string.products_empty_body),
                 icon = Icons.Outlined.Inventory2,
+                actionText = stringResource(R.string.product_new),
+                onActionClick = onCreateClick,
             )
 
             else -> LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(bottom = 88.dp),
+                contentPadding = PaddingValues(bottom = 16.dp),
             ) {
                 items(
                     count = items.itemCount,
@@ -355,9 +348,11 @@ private fun <T> MenuChip(
 private fun SortMenu(selected: ProductOrdering, onSelect: (ProductOrdering) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort_title))
-        }
+        TooltipIconButton(
+            Icons.AutoMirrored.Filled.Sort,
+            stringResource(R.string.sort_title),
+            onClick = { open = true },
+        )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             ProductOrdering.entries.forEach { ordering ->
                 DropdownMenuItem(
@@ -386,9 +381,11 @@ private fun SortMenu(selected: ProductOrdering, onSelect: (ProductOrdering) -> U
 private fun OverflowMenu(onCategoriesClick: () -> Unit, onMerchantsClick: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Default.MoreVert, stringResource(R.string.more_options))
-        }
+        TooltipIconButton(
+            Icons.Default.MoreVert,
+            stringResource(R.string.more_options),
+            onClick = { open = true },
+        )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.categories_title)) },

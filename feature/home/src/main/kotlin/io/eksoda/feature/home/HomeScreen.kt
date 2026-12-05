@@ -1,6 +1,5 @@
 package io.eksoda.feature.home
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,8 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,7 +30,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,9 +51,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.eksoda.core.designsystem.component.CategoryTile
 import io.eksoda.core.designsystem.component.ChangeBadge
 import io.eksoda.core.designsystem.component.ChangeDirection
+import io.eksoda.core.designsystem.component.HeaderTileButton
 import io.eksoda.core.designsystem.component.MerchantAvatar
-import io.eksoda.core.designsystem.component.OverlineText
 import io.eksoda.core.designsystem.component.SectionCard
+import io.eksoda.core.designsystem.component.TabHeader
 import io.eksoda.core.designsystem.text.monoNumbers
 import io.eksoda.core.designsystem.theme.EksodaTheme
 import io.eksoda.core.model.CategorySpending
@@ -93,6 +94,7 @@ fun HomeRoute(
     onImportsClick: () -> Unit,
     onReceiptClick: (String) -> Unit,
     onSettingsClick: () -> Unit,
+    onScanClick: () -> Unit,
     onManualExpenseClick: (String) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -108,6 +110,7 @@ fun HomeRoute(
             onImportsClick = onImportsClick,
             onReceiptClick = onReceiptClick,
             onSettingsClick = onSettingsClick,
+            onScanClick = onScanClick,
             onRetry = viewModel::retry,
             onManualExpenseClick = onManualExpenseClick,
         )
@@ -125,6 +128,8 @@ fun HomeScreen(
     onImportsClick: () -> Unit,
     onReceiptClick: (String) -> Unit,
     onSettingsClick: () -> Unit,
+    // The first thing a new user sees: its empty state offers the scan.
+    onScanClick: () -> Unit,
     onRetry: () -> Unit,
     onManualExpenseClick: (String) -> Unit = {},
 ) {
@@ -138,6 +143,7 @@ fun HomeScreen(
             .padding(bottom = 20.dp),
     ) {
         Header(state.greeting, today, onSettingsClick)
+        Spacer(Modifier.height(6.dp))
         Column(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -159,6 +165,8 @@ fun HomeScreen(
                     title = stringResource(R.string.home_empty_title),
                     description = stringResource(R.string.home_empty_body),
                     icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                    actionText = stringResource(R.string.home_empty_scan),
+                    onActionClick = onScanClick,
                 )
             }
             state.categories?.let { categories ->
@@ -192,50 +200,25 @@ fun HomeScreen(
 
 @Composable
 private fun Header(greeting: Greeting, today: LocalDate?, onSettingsClick: () -> Unit) {
-    val colors = EksodaTheme.colors
     val locale = appLocale()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    TabHeader(
+        // The month's name; empty for the moment before the first state arrives.
+        title = today?.format(dateFormatter("LLLL", locale))
+            ?.replaceFirstChar { it.titlecase(locale) }
+            .orEmpty(),
+        overline = stringResource(
+            when (greeting) {
+                Greeting.MORNING -> R.string.home_greeting_morning
+                Greeting.DAY -> R.string.home_greeting_day
+                Greeting.EVENING -> R.string.home_greeting_evening
+            },
+        ),
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            OverlineText(
-                stringResource(
-                    when (greeting) {
-                        Greeting.MORNING -> R.string.home_greeting_morning
-                        Greeting.DAY -> R.string.home_greeting_day
-                        Greeting.EVENING -> R.string.home_greeting_evening
-                    },
-                ),
-            )
-            if (today != null) {
-                Text(
-                    text = today.format(dateFormatter("LLLL", locale))
-                        .replaceFirstChar { it.titlecase(locale) },
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = colors.ink,
-                    modifier = Modifier.semantics { heading() },
-                )
-            }
-        }
-        Surface(
+        HeaderTileButton(
+            Icons.Outlined.Settings,
+            stringResource(R.string.home_settings),
             onClick = onSettingsClick,
-            shape = RoundedCornerShape(12.dp),
-            color = colors.panel,
-            border = BorderStroke(1.dp, colors.line),
-            modifier = Modifier.size(44.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Outlined.Settings,
-                    contentDescription = stringResource(R.string.home_settings),
-                    tint = colors.ink2,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
+        )
     }
 }
 
@@ -272,6 +255,8 @@ private fun PaceChange(pace: MonthPace, sameDay: LocalDate) {
     val percent = pace.changePercent
     val dayText = sameDay.format(dateFormatter("d MMM", locale))
     val previous = formatMoney(Money(pace.previousBySameDay, pace.currency), locale)
+    val line = paceLine(pace)
+    if (line == PaceLine.HIDDEN) return
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -281,7 +266,7 @@ private fun PaceChange(pace: MonthPace, sameDay: LocalDate) {
             ChangeBadge(ChangeDirection.NONE, "")
             Text(
                 monoNumbers(
-                    if (pace.previousTotal.signum() == 0) {
+                    if (line == PaceLine.FIRST_MONTH) {
                         stringResource(R.string.home_change_first)
                     } else {
                         stringResource(R.string.home_change_nothing_before, dayText)

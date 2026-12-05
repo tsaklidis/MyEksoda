@@ -14,11 +14,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -27,14 +29,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Sync
@@ -333,6 +340,7 @@ fun SettingsScreen(
                 ValueRow(
                     stringResource(R.string.settings_version),
                     version,
+                    icon = Icons.Outlined.Info,
                     number = true,
                     onClick = { onEvent(SettingsEvent.CheckForUpdate) },
                     onClickLabel = stringResource(R.string.settings_update_check),
@@ -453,16 +461,23 @@ private fun RowIcon(icon: ImageVector) {
 private fun Credits() {
     val colors = EksodaTheme.colors
     val open = rememberLinkOpener()
-    Column(
+    Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            stringResource(R.string.settings_made_by),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.ink2,
-        )
-        Text(stringResource(R.string.settings_author), style = MaterialTheme.typography.bodyLarge)
+        RowIcon(Icons.Outlined.Person)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                stringResource(R.string.settings_made_by),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.ink2,
+            )
+            Text(
+                stringResource(R.string.settings_author),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
     }
     LinkRow(
         label = stringResource(R.string.settings_github),
@@ -571,13 +586,16 @@ private fun LinkRow(
 }
 
 /**
- * A label and its value; with [onClick], the row opens something and ends with a chevron. While
- * [busy], a progress indicator stands in for the chevron and taps are off.
+ * An icon, a label and its value; with [onClick], the row opens something and ends with a
+ * chevron. While [busy], a progress indicator stands in for the chevron and taps are off. The
+ * icon keeps the label in line with the [LinkRow]s around it.
  */
+@Suppress("LongParameterList")
 @Composable
 private fun ValueRow(
     label: String,
     value: String,
+    icon: ImageVector,
     number: Boolean = false,
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
@@ -603,6 +621,10 @@ private fun ValueRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        RowIcon(icon)
+        // With the 4 dp spacing on both sides, the label starts where a LinkRow's does (16 dp
+        // after the icon).
+        Spacer(Modifier.width(8.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Text(
             value,
@@ -637,14 +659,23 @@ private fun HouseholdCard(
     var editingIncome by rememberSaveable { mutableStateOf(false) }
     val income = household.annualIncome
     SectionCard(title = stringResource(R.string.settings_household)) {
-        ValueRow(stringResource(R.string.settings_household_name), household.name)
+        ValueRow(
+            stringResource(R.string.settings_household_name),
+            household.name,
+            icon = Icons.Outlined.Home,
+        )
         HorizontalDivider(color = colors.line)
-        ValueRow(stringResource(R.string.settings_currency), household.defaultCurrency)
+        ValueRow(
+            stringResource(R.string.settings_currency),
+            household.defaultCurrency,
+            icon = Icons.Outlined.Payments,
+        )
         // The time zone is not shown: every household is Europe/Athens for now
         // (OnboardingViewModel.DEFAULT_TIMEZONE, HouseholdZone.DEFAULT).
         HorizontalDivider(color = colors.line)
         ValueRow(
             label = stringResource(R.string.settings_income),
+            icon = Icons.Outlined.AccountBalanceWallet,
             value = income?.let { formatMoney(Money(it, household.defaultCurrency), locale) }
                 ?: stringResource(R.string.settings_income_none),
             number = income != null,

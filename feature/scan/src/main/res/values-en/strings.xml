@@ -42,7 +42,7 @@
     <string name="imports_filter_importing">Importing</string>
     <string name="imports_filter_failed">Failed</string>
     <string name="imports_filter_done">Done</string>
-    <string name="imports_empty">Nothing importing right now.</string>
+    <string name="imports_empty">Nothing importing right now</string>
     <string name="imports_importing">Importing…</string>
     <string name="imports_retrying">Retrying at %1$s: %2$s</string>
     <string name="imports_retrying_tomorrow">Retrying tomorrow at %1$s: %2$s</string>

@@ -554,6 +554,15 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   same day of last month (`totalBySameDay`).
 - Screens without a `Scaffold` (Home, Insights) set `LocalContentColor` to `colors.ink`
   themselves, or plain `Text` draws black.
+- **Top-level tabs share one header:** core:designsystem `TabHeader` (optional overline, the
+  title as a heading, actions on the same line; they move above the title when both do not
+  fit). Home and Insights put it at the top of their scroll, Receipts and Products in the
+  `Scaffold`'s `topBar` with `statusBarsPadding()`. A single action is a `HeaderTileButton`,
+  several are `TooltipIconButton`s. Every icon-only action has a tooltip with its label
+  (`TooltipIconButton`, or `LabelTooltip` around another anchor). Scan, the raised bottom-bar
+  button, is the only primary action: no FAB on a tab (Products' "New product" is a header
+  action). Empty states: a title without a final period, and the action that fills the screen
+  (Scan, New product) wherever the user can act.
 - Strings: per module, every string in `values/`, `values-el/` and `values-en/` (lint fails
   otherwise). Plurals for counts. The app's language is chosen in Settings
   (`core:ui` `AppLanguage`: `LocaleManager` on 13+, `wrap()` in `attachBaseContext` before).
