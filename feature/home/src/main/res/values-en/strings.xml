@@ -43,6 +43,7 @@
 
     <string name="home_empty_title">No receipts yet</string>
     <string name="home_empty_body">Scan the QR code at the bottom of a receipt to start.</string>
+    <string name="home_empty_scan">Scan a receipt</string>
     <string name="home_failed">Some figures could not be loaded.</string>
     <string name="home_retry">Try again</string>
 </resources>

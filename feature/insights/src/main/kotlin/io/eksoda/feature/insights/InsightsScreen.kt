@@ -1,6 +1,5 @@
 package io.eksoda.feature.insights
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,7 +29,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,8 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -63,12 +59,14 @@ import io.eksoda.core.designsystem.chart.ShareBar
 import io.eksoda.core.designsystem.chart.rankByValue
 import io.eksoda.core.designsystem.component.ChangeBadge
 import io.eksoda.core.designsystem.component.ChangeDirection
+import io.eksoda.core.designsystem.component.HeaderTileButton
 import io.eksoda.core.designsystem.component.OverlineText
 import io.eksoda.core.designsystem.component.PeriodSelector
 import io.eksoda.core.designsystem.component.SectionCard
 import io.eksoda.core.designsystem.component.SegmentedToggle
 import io.eksoda.core.designsystem.component.StatItem
 import io.eksoda.core.designsystem.component.StatRow
+import io.eksoda.core.designsystem.component.TabHeader
 import io.eksoda.core.designsystem.text.monoNumbers
 import io.eksoda.core.designsystem.theme.EksodaTheme
 import io.eksoda.core.designsystem.theme.tabular
@@ -310,47 +308,18 @@ private fun <T> Card(card: CardState<T>, onRetry: () -> Unit, content: @Composab
 
 @Composable
 private fun Header(range: Period?, summary: CardState<SpendingSummary>, onHelp: () -> Unit) {
-    val colors = EksodaTheme.colors
     val locale = appLocale()
     val currency = (summary as? CardState.Ready)?.value?.currency
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.Top,
+    TabHeader(
+        title = stringResource(R.string.insights_title),
+        overline = listOfNotNull(range?.let { rangeLabel(it, locale, withYear = true) }, currency)
+            .joinToString(" · "),
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val overline = listOfNotNull(
-                range?.let {
-                    rangeLabel(it, locale, withYear = true)
-                },
-                currency,
-            )
-                .joinToString(" · ")
-            OverlineText(overline)
-            Text(
-                stringResource(R.string.insights_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = colors.ink,
-                modifier = Modifier.semantics { heading() },
-            )
-        }
-        Surface(
+        HeaderTileButton(
+            Icons.Outlined.Info,
+            stringResource(R.string.insights_help_title),
             onClick = onHelp,
-            shape = RoundedCornerShape(12.dp),
-            color = colors.panel,
-            border = BorderStroke(1.dp, colors.line),
-            modifier = Modifier.size(44.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Outlined.Info,
-                    contentDescription = stringResource(R.string.insights_help_title),
-                    tint = colors.ink2,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
+        )
     }
 }
 

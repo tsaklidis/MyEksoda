@@ -42,7 +42,7 @@
     <string name="imports_filter_importing">Σε εξέλιξη</string>
     <string name="imports_filter_failed">Απέτυχαν</string>
     <string name="imports_filter_done">Ολοκληρώθηκαν</string>
-    <string name="imports_empty">Καμία εισαγωγή σε εξέλιξη.</string>
+    <string name="imports_empty">Καμία εισαγωγή σε εξέλιξη</string>
     <string name="imports_importing">Γίνεται εισαγωγή…</string>
     <string name="imports_retrying">Νέα προσπάθεια στις %1$s: %2$s</string>
     <string name="imports_retrying_tomorrow">Νέα προσπάθεια αύριο στις %1$s: %2$s</string>
