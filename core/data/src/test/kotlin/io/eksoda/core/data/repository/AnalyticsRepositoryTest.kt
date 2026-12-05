@@ -11,7 +11,9 @@ import io.eksoda.core.data.imports.ImportHarness.Companion.KOGIMOU
 import io.eksoda.core.data.imports.ImportHarness.Companion.LIDL
 import io.eksoda.core.data.imports.ImportHarness.Companion.METRO_SAMPLE
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
+import io.eksoda.core.model.CategoryDetail
 import io.eksoda.core.model.Period
+import io.eksoda.core.model.PeriodStep
 import io.eksoda.core.model.SpendingBucketKind
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -76,8 +78,9 @@ class AnalyticsRepositoryTest {
         // 53.15 / 3 = 17.716…
         assertThat(current.averageSale?.toPlainString()).isEqualTo("17.72")
         assertThat(current.creditNotesTotal.toPlainString()).isEqualTo("0.00")
-        // The 30 days before November: no receipts.
-        assertThat(summary.previous.from).isEqualTo(LocalDate.of(2026, 10, 2))
+        // November compares with all of October: no receipts.
+        assertThat(summary.previous.from to summary.previous.to)
+            .isEqualTo(LocalDate.of(2026, 10, 1) to LocalDate.of(2026, 10, 31))
         assertThat(summary.previous.spending.toPlainString()).isEqualTo("0.00")
         assertThat(summary.previous.averageSale).isNull()
     }
@@ -124,15 +127,47 @@ class AnalyticsRepositoryTest {
             assertThat(detail.total.compareTo(bucket.total), name = bucket.toString()).isEqualTo(0)
             val shops = detail.shops.fold(BigDecimal.ZERO) { total, shop -> total + shop.total }
             assertThat(shops.compareTo(detail.total), name = bucket.toString()).isEqualTo(0)
-            // Nothing then: no shops, and no manual expenses (0, in cents).
+            // All of October, with nothing then: no shops, and no manual expenses (0, in cents).
+            assertThat(detail.previousFrom to detail.previousTo)
+                .isEqualTo(LocalDate.of(2026, 10, 1) to LocalDate.of(2026, 10, 31))
             assertThat(detail.previousTotal.toPlainString()).isEqualTo("0.00")
         }
     }
 
     @Test
-    fun `an unknown category is an error, not a crash`() = runTest {
-        assertThat(analytics.getCategoryDetail("no-such-category", november).isFailure).isTrue()
-    }
+    fun `a category detail compares with its step back, and an unknown one is an error`() =
+        runTest {
+            val bucket = analytics.getSpendingByCategory(november).getOrThrow().buckets
+                .first { it.kind == SpendingBucketKind.CATEGORY }
+            val id = bucket.category?.id
+
+            // The category's bucket over the days a detail was compared with.
+            suspend fun bucketIn(detail: CategoryDetail): BigDecimal = analytics
+                .getSpendingByCategory(Period.Range(detail.previousFrom, detail.previousTo))
+                .getOrThrow().buckets.firstOrNull { it.category?.id == id }?.total
+                ?: BigDecimal.ZERO
+
+            // December 1–21 against November 1–21...
+            val december = LocalDate.of(2026, 12, 1)..LocalDate.of(2026, 12, 21)
+            val byMonth = analytics.getCategoryDetail(
+                id,
+                Period.Range(december.start, december.endInclusive, PeriodStep.MONTH),
+            ).getOrThrow()
+            assertThat(byMonth.previousFrom to byMonth.previousTo)
+                .isEqualTo(LocalDate.of(2026, 11, 1) to LocalDate.of(2026, 11, 21))
+            assertThat(byMonth.previousTotal.compareTo(bucketIn(byMonth))).isEqualTo(0)
+            // ...a range picked by hand against the 21 days just before: November 10–30.
+            val byHand = analytics.getCategoryDetail(
+                id,
+                Period.Range(december.start, december.endInclusive),
+            ).getOrThrow()
+            assertThat(byHand.previousFrom to byHand.previousTo)
+                .isEqualTo(LocalDate.of(2026, 11, 10) to LocalDate.of(2026, 11, 30))
+            assertThat(byHand.previousTotal.compareTo(bucketIn(byHand))).isEqualTo(0)
+            // An unknown category is an error, not a crash.
+            assertThat(analytics.getCategoryDetail("no-such-category", november).isFailure)
+                .isTrue()
+        }
 
     @Test
     fun `top products are the period's largest spends, by amount or by receipts`() = runTest {

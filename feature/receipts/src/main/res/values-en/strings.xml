@@ -2,9 +2,9 @@
 <resources>
     <!-- List -->
     <string name="receipts_search">Search receipts</string>
-    <string name="receipts_scan">Scan</string>
+    <string name="receipts_scan">Scan a receipt</string>
     <string name="receipts_imports">Imports</string>
-    <string name="receipts_empty">No receipts yet.</string>
+    <string name="receipts_empty">No receipts yet</string>
     <string name="receipts_no_match">No receipts match these filters</string>
     <string name="receipts_load_failed">The receipts couldn\'t be loaded.</string>
     <string name="retry">Retry</string>

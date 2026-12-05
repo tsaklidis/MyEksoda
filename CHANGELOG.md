@@ -3,6 +3,31 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.22 - A smaller, faster app and fairer comparisons
+
+Install it over 0.3.21 as usual: your data stays.
+
+### Improved
+
+- **A much smaller download.** The app file is about 11 MB instead of 36 MB, and it starts a
+  little faster. Nothing changes in what the app does or in what it connects to.
+- **Clearer screens.** The tabs share one header that never cuts off its title, every icon
+  button shows its name when you press and hold it, and Settings lines up its labels.
+- **Empty screens tell you what to do.** With no receipts yet, Home and Receipts offer "Scan a
+  receipt" and Products offers "New product". Home no longer shows a comparison with last month
+  before you have spent anything.
+- **New product moved.** On Products, "New product" is now the + at the top, so the Scan button
+  is the only large button on the tab.
+
+### Fixed
+
+- **Insights compares like with like.** "This month" is now compared with the same days of last
+  month (1–4 December with 1–4 November), "this week" with the same days of last week and "this
+  year" with the same days of last year. Before, it was compared with the days just before it.
+  A category opened from Insights compares the same way.
+- **Period chips.** In Insights, the chosen period is always scrolled into view, and the chips
+  scroll to the edge of the screen instead of being cut off at the margin.
+
 ## 0.3.21 - iView receipts without a series
 
 Install it over 0.3.20 as usual: your data stays.

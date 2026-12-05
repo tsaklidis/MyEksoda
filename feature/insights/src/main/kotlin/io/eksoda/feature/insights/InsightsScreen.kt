@@ -1,6 +1,5 @@
 package io.eksoda.feature.insights
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +29,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,8 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -62,12 +59,14 @@ import io.eksoda.core.designsystem.chart.ShareBar
 import io.eksoda.core.designsystem.chart.rankByValue
 import io.eksoda.core.designsystem.component.ChangeBadge
 import io.eksoda.core.designsystem.component.ChangeDirection
+import io.eksoda.core.designsystem.component.HeaderTileButton
 import io.eksoda.core.designsystem.component.OverlineText
 import io.eksoda.core.designsystem.component.PeriodSelector
 import io.eksoda.core.designsystem.component.SectionCard
 import io.eksoda.core.designsystem.component.SegmentedToggle
 import io.eksoda.core.designsystem.component.StatItem
 import io.eksoda.core.designsystem.component.StatRow
+import io.eksoda.core.designsystem.component.TabHeader
 import io.eksoda.core.designsystem.text.monoNumbers
 import io.eksoda.core.designsystem.theme.EksodaTheme
 import io.eksoda.core.designsystem.theme.tabular
@@ -77,6 +76,7 @@ import io.eksoda.core.model.Money
 import io.eksoda.core.model.MonthlyTrend
 import io.eksoda.core.model.Period
 import io.eksoda.core.model.PeriodPreset
+import io.eksoda.core.model.PeriodStep
 import io.eksoda.core.model.SpendingBucket
 import io.eksoda.core.model.SpendingBucketKind
 import io.eksoda.core.model.SpendingSummary
@@ -195,7 +195,8 @@ fun InsightsScreen(
                     pickingDates = true
                 }
             },
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp),
+            modifier = Modifier.padding(top = 10.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
         )
         Column(
             modifier = Modifier.padding(horizontal = 16.dp),
@@ -210,7 +211,7 @@ fun InsightsScreen(
                 Card(budgets, retry) { BudgetCard(it, onBudgetsClick) }
             }
             Card(state.categories, retry) {
-                if (it.buckets.isNotEmpty()) CategoryCard(it, onCategoryClick)
+                if (it.buckets.isNotEmpty()) CategoryCard(it, state.range, onCategoryClick)
             }
             Card(state.merchants, retry) {
                 if (it.isNotEmpty()) MerchantCard(it, currency, onMerchantsClick)
@@ -308,47 +309,18 @@ private fun <T> Card(card: CardState<T>, onRetry: () -> Unit, content: @Composab
 
 @Composable
 private fun Header(range: Period?, summary: CardState<SpendingSummary>, onHelp: () -> Unit) {
-    val colors = EksodaTheme.colors
     val locale = appLocale()
     val currency = (summary as? CardState.Ready)?.value?.currency
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.Top,
+    TabHeader(
+        title = stringResource(R.string.insights_title),
+        overline = listOfNotNull(range?.let { rangeLabel(it, locale, withYear = true) }, currency)
+            .joinToString(" · "),
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val overline = listOfNotNull(
-                range?.let {
-                    rangeLabel(it, locale, withYear = true)
-                },
-                currency,
-            )
-                .joinToString(" · ")
-            OverlineText(overline)
-            Text(
-                stringResource(R.string.insights_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = colors.ink,
-                modifier = Modifier.semantics { heading() },
-            )
-        }
-        Surface(
+        HeaderTileButton(
+            Icons.Outlined.Info,
+            stringResource(R.string.insights_help_title),
             onClick = onHelp,
-            shape = RoundedCornerShape(12.dp),
-            color = colors.panel,
-            border = BorderStroke(1.dp, colors.line),
-            modifier = Modifier.size(44.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Outlined.Info,
-                    contentDescription = stringResource(R.string.insights_help_title),
-                    tint = colors.ink2,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
+        )
     }
 }
 
@@ -388,6 +360,7 @@ private fun SummaryCard(summary: SpendingSummary) {
                 HeroMoney(Money(summary.current.spending, currency))
                 ChangeLine(
                     percent = summary.changePercent,
+                    current = Period.Range(summary.current.from, summary.current.to),
                     previous = Period.Range(previous.from, previous.to),
                     previousAmount = Money(previous.spending, currency),
                 )
@@ -452,14 +425,33 @@ private fun SummaryCard(summary: SpendingSummary) {
 }
 
 /**
+ * The [previous] period's label in a change line: with its year when it lies in another year than
+ * the [current] one ("This year" compared with the same days of last year, January with December),
+ * so it never reads as the period shown.
+ */
+internal fun comparisonLabel(previous: Period, current: Period, locale: Locale): String =
+    rangeLabel(
+        previous,
+        locale,
+        withYear = previous.start.year != current.start.year ||
+            previous.end.year != current.end.year,
+    )
+
+/**
  * "▲ 12,5% more than 1–15 Oct (420 €)": the change in [percent] from the [previous] period, which
- * came to [previousAmount]; with no [percent] (nothing then), just that nothing was spent.
+ * came to [previousAmount]; with no [percent] (nothing then), just that nothing was spent. The
+ * [current] period decides whether the previous one is named with its year ([comparisonLabel]).
  */
 @Composable
-internal fun ChangeLine(percent: BigDecimal?, previous: Period, previousAmount: Money) {
+internal fun ChangeLine(
+    percent: BigDecimal?,
+    current: Period,
+    previous: Period,
+    previousAmount: Money,
+) {
     val colors = EksodaTheme.colors
     val locale = appLocale()
-    val previousRange = rangeLabel(previous, locale, withYear = false)
+    val previousRange = comparisonLabel(previous, current, locale)
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -502,9 +494,11 @@ private fun SpendingBucket.key(): String = kind.code + ":" + category?.id.orEmpt
 @Composable
 private fun CategoryCard(
     spending: CategorySpending,
+    // The period shown: a category opens over it and compares as it does (its step).
+    shown: Period?,
     onCategoryClick: (categoryId: String?, period: Period) -> Unit,
 ) {
-    val period = Period.Range(spending.from, spending.to)
+    val period = Period.Range(spending.from, spending.to, shown?.step ?: PeriodStep.SAME_LENGTH)
     val colors = EksodaTheme.colors
     val locale = appLocale()
     val byKey = spending.buckets.associateBy { it.key() }

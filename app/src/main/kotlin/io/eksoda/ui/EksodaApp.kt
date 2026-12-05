@@ -101,6 +101,7 @@ private fun MainNavHost(launch: AppLaunch?, onLaunchHandled: () -> Unit) {
                                         categoryId = categoryId,
                                         from = period.start.toString(),
                                         to = period.end.toString(),
+                                        step = period.step.name,
                                     ),
                                 )
                             },

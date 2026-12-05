@@ -21,8 +21,8 @@ Data is in a SQLCipher database; Android cloud backup is off (`allowBackup=false
 `dataExtractionRules`); the user's own encrypted export is the only backup.
 
 Not built yet: backup reminder, restore from onboarding, app lock, hide content
-(`FLAG_SECURE`), delete all data, light theme, R8 and a baseline profile for the release build
-(it is signed and published, but not minified). What is
+(`FLAG_SECURE`), delete all data, light theme, the app's own baseline profile and a
+macrobenchmark (the release build is minified and carries the libraries' profiles). What is
 left of household sync is under "Not built yet" in `docs/design/household-sync.md`.
 
 ## Modules and dependency rules
@@ -528,7 +528,7 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
 - Insights cards fold to their title (`FoldableCard` in feature:insights, `SectionCard`'s
   `expanded`/`onToggleExpanded`): a chevron, and a tap on the title; the folded set is kept in
   `SettingsRepository.foldedInsightsCards`. The summary card at the top does not fold.
-- A category row in Insights opens `CategoryDetailDestination(categoryId, from, to)`
+- A category row in Insights opens `CategoryDetailDestination(categoryId, from, to, step)`
   (feature:insights `category/`): the category over that period by product and by shop, from
   `AnalyticsRepository.getCategoryDetail`. Its total equals the row's: product lines plus what
   the receipts of merchants whose default it is hold beyond their lines (`AnalyticsDao`
@@ -545,8 +545,25 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
 - **Periods:** `core:model` `PeriodPreset` (Today, This week from Monday, This month, Last month,
   3 months, This year) serves Insights (`soFar(today)`) and the receipt filter (`range(today)`,
   the whole calendar period). Custom ranges use `core:ui` `DateRangeDialog`.
+- **Comparisons:** a `Period` carries a `PeriodStep` (a preset's `step`; `Period.Month` is
+  `MONTH`, a custom `Period.Range` `SAME_LENGTH`). The summary and the category detail compare
+  with core:engine `Period.comparison(step)`: the same days one week, month, 3 months or year
+  back (days a shorter month lacks become its last day; a period ending on its month's last day
+  compares with a whole month), or the days of equal length just before. The engine's
+  `PeriodStep` mirrors the model's (core:data `PeriodStepTest`). Home's pace line compares the
+  same day of last month (`totalBySameDay`).
 - Screens without a `Scaffold` (Home, Insights) set `LocalContentColor` to `colors.ink`
   themselves, or plain `Text` draws black.
+- **Top-level tabs share one header:** core:designsystem `TabHeader` (optional overline, the
+  title as a heading, actions on the same line; they move above the title when both do not
+  fit). Home and Insights put it at the top of their scroll, Receipts and Products in the
+  `Scaffold`'s `topBar` with `windowInsetsPadding(TopAppBarDefaults.windowInsets)`. A single
+  action is a `HeaderTileButton`, several are `TooltipIconButton`s. Every icon-only header
+  action has a tooltip with its label (`TooltipIconButton`, or `LabelTooltip` around another
+  anchor); new icon-only actions elsewhere should use them too. Scan, the raised bottom-bar
+  button, is the only primary action: no FAB on a tab (Products' "New product" is a header
+  action). Empty states: a title without a final period, and the action that fills the screen
+  (Scan, New product) wherever the user can act.
 - Strings: per module, every string in `values/`, `values-el/` and `values-en/` (lint fails
   otherwise). Plurals for counts. The app's language is chosen in Settings
   (`core:ui` `AppLanguage`: `LocaleManager` on 13+, `wrap()` in `attachBaseContext` before).
@@ -575,6 +592,15 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   in nav args or the clipboard. Log host + `fingerprint(url).take(12)` only.
 - OkHttp only in `core:engine` (configuration fails elsewhere). No Firebase/ML Kit/GMS
   (`:app:checkNoTelemetry`).
+- The release build is optimized by R8 (`optimization { enable = true }` in
+  `app/build.gradle.kts`: code and resource shrinking, obfuscation) and ships arm ABIs only;
+  debug builds and all tests are not minified. In release, class names read at runtime
+  (`::class.simpleName`, `javaClass.name`, reflection) are obfuscated: a class looked up or
+  stored by name needs a keep rule in `app/src/main/keepRules/*.keep` (none are needed today;
+  the libraries' consumer rules keep `ImportWorker`, whose name WorkManager stores, and the
+  SQLCipher and zxing-cpp JNI classes). Try a release-only change on a device with
+  `make install_rc`. Stack traces from a release are retraced with the `mapping.txt` of the
+  same tag built again (R8 output is deterministic).
 - Tests: JUnit 5 + AssertK in `core:engine` (fixtures in `testdata/fixtures/`); JUnit 4 +
   Robolectric in Android modules (in-memory Room). Every change ships with tests for its new
   paths, warning and error paths included. Coverage (Kover, in `make check`): `core:engine`

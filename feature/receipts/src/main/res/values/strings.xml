@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="receipts_search">Αναζήτηση αποδείξεων</string>
-    <string name="receipts_scan">Σάρωση</string>
+    <string name="receipts_scan">Σάρωση απόδειξης</string>
     <string name="receipts_imports">Εισαγωγές</string>
-    <string name="receipts_empty">Δεν υπάρχουν αποδείξεις ακόμη.</string>
+    <string name="receipts_empty">Δεν υπάρχουν αποδείξεις ακόμη</string>
     <string name="receipts_no_match">Καμία απόδειξη δεν ταιριάζει με αυτά τα φίλτρα</string>
     <string name="receipts_load_failed">Δεν ήταν δυνατή η φόρτωση των αποδείξεων.</string>
     <string name="retry">Επανάληψη</string>
