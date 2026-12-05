@@ -8,11 +8,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -92,7 +92,15 @@ fun PeriodSelector(
 private fun PeriodSelectorPreview() {
     EksodaTheme {
         PeriodSelector(
-            labels = listOf("Σήμερα", "Αυτή η εβδομάδα", "Αυτός ο μήνας", "Προηγούμενος μήνας", "3 μήνες", "Φέτος", "Προσαρμοσμένο εύρος"),
+            labels = listOf(
+                "Σήμερα",
+                "Αυτή η εβδομάδα",
+                "Αυτός ο μήνας",
+                "Προηγούμενος μήνας",
+                "3 μήνες",
+                "Φέτος",
+                "Προσαρμοσμένο εύρος",
+            ),
             selectedIndex = 0,
             onSelect = {},
             contentPadding = PaddingValues(horizontal = 16.dp),
