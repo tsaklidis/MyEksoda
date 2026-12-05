@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -195,7 +196,8 @@ fun InsightsScreen(
                     pickingDates = true
                 }
             },
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp),
+            modifier = Modifier.padding(top = 10.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
         )
         Column(
             modifier = Modifier.padding(horizontal = 16.dp),
