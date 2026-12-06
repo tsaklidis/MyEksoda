@@ -67,7 +67,8 @@ class ImportScheduler(private val workManager: WorkManager, private val sdkInt: 
             .setConstraints(
                 Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
             )
-        // Expedited work cannot be delayed; retries are delayed and never expedited.
+        // Expedited work cannot be delayed. This branch also takes a run the user asked for
+        // below Android 12 (delay 0), not only delayed retries: keep it free of retry-only rules.
         if (expedited && sdkInt >= Build.VERSION_CODES.S) {
             builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
         } else {

@@ -3,8 +3,8 @@
 
     <!-- NetworkMonitor: "Saved, will import when online". -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Expedited imports below Android 12 run as a WorkManager foreground service: only
-         a run an older version queued as expedited (ImportScheduler). -->
+    <!-- Expedited imports below Android 12 run as a WorkManager foreground service
+         (see ImportScheduler). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
 </manifest>

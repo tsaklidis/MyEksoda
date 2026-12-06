@@ -1,23 +1,20 @@
 package io.eksoda.core.data.imports
 
-import android.annotation.SuppressLint
-import android.content.Context
 import android.os.Build
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.work.Configuration
-import androidx.work.WorkManager
-import androidx.work.impl.WorkManagerImpl
-import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isTrue
+import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.util.ReflectionHelpers
 
 /**
  * Which runs are expedited. Below Android 12 an expedited run is a WorkManager foreground
@@ -25,41 +22,49 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class ImportSchedulerTest {
-    private val context: Context = ApplicationProvider.getApplicationContext()
-    private lateinit var workManager: WorkManager
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private lateinit var app: ImportHarness
 
     @Before
     fun setUp() {
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
-            Configuration.Builder().setExecutor(SynchronousExecutor()).build(),
-        )
-        workManager = WorkManager.getInstance(context)
+        // The phone of the report: Android 11.
+        app = ImportHarness(folder.root, Build.VERSION_CODES.R)
+        app.fetcher.serve(MYMARKET)
     }
 
     @After
     fun tearDown() {
-        WorkManagerTestInitHelper.closeWorkDatabase()
+        // A failed setUp keeps its own error.
+        if (::app.isInitialized) app.close()
     }
 
-    private class Run(val expedited: Boolean, val delayMillis: Long)
+    /** The scheduler the app injects, made while the phone runs [sdkInt]. */
+    private fun injectedOn(sdkInt: Int): ImportScheduler {
+        val phone = Build.VERSION.SDK_INT
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", sdkInt)
+        return try {
+            ImportScheduler(app.workManager)
+        } finally {
+            ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", phone)
+        }
+    }
 
-    /** The one queued run of [jobId], as WorkManager stored it. */
-    @SuppressLint("RestrictedApi") // WorkInfo does not tell whether a run is expedited.
-    private fun run(jobId: String): Run {
-        val id = workManager.getWorkInfosForUniqueWork("import-$jobId").get().single().id
-        val spec = checkNotNull(
-            (workManager as WorkManagerImpl).workDatabase.workSpecDao().getWorkSpec(id.toString()),
-        )
-        return Run(spec.expedited, spec.initialDelay)
+    @Test
+    fun `below Android 12 a scanned link's import starts at once, not expedited`() = runTest {
+        val jobId = app.queue(MYMARKET)
+        val run = app.queuedRun(jobId)
+        assertThat(run.expedited).isFalse()
+        assertThat(run.delayMillis).isEqualTo(0)
     }
 
     @Test
     fun `below Android 12 a run the user asked for starts at once, not expedited`() {
-        val scheduler = ImportScheduler(workManager, Build.VERSION_CODES.R)
+        val scheduler = ImportScheduler(app.workManager, Build.VERSION_CODES.R)
         scheduler.enqueue("scanned", userInitiated = true)
         scheduler.runNow("tried-now")
-        listOf("scanned", "tried-now").map(::run).forEach {
+        listOf("scanned", "tried-now").map(app::queuedRun).forEach {
             assertThat(it.expedited).isFalse()
             assertThat(it.delayMillis).isEqualTo(0)
         }
@@ -67,10 +72,10 @@ class ImportSchedulerTest {
 
     @Test
     fun `from Android 12 a run the user asked for is expedited`() {
-        val scheduler = ImportScheduler(workManager, Build.VERSION_CODES.S)
+        val scheduler = ImportScheduler(app.workManager, Build.VERSION_CODES.S)
         scheduler.enqueue("scanned", userInitiated = true)
         scheduler.runNow("tried-now")
-        listOf("scanned", "tried-now").map(::run).forEach {
+        listOf("scanned", "tried-now").map(app::queuedRun).forEach {
             assertThat(it.expedited).isTrue()
             assertThat(it.delayMillis).isEqualTo(0)
         }
@@ -78,18 +83,19 @@ class ImportSchedulerTest {
 
     @Test
     fun `a run the user did not ask for, or a retry, is never expedited`() {
-        val scheduler = ImportScheduler(workManager, Build.VERSION_CODES.S)
+        val scheduler = ImportScheduler(app.workManager, Build.VERSION_CODES.S)
         scheduler.enqueue("at-startup")
         scheduler.enqueueRetry("retry", delayMillis = 60_000)
-        assertThat(run("at-startup").expedited).isFalse()
-        assertThat(run("retry").expedited).isFalse()
-        assertThat(run("retry").delayMillis).isEqualTo(60_000)
+        assertThat(app.queuedRun("at-startup").expedited).isFalse()
+        assertThat(app.queuedRun("retry").expedited).isFalse()
+        assertThat(app.queuedRun("retry").delayMillis).isEqualTo(60_000)
     }
 
     @Test
-    fun `the app's scheduler follows the phone's Android version`() {
-        ImportScheduler(workManager).enqueue("scanned", userInitiated = true)
-        assertThat(run("scanned").expedited)
-            .isEqualTo(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+    fun `the injected scheduler reads the phone's Android version`() {
+        injectedOn(Build.VERSION_CODES.R).enqueue("on-android-11", userInitiated = true)
+        injectedOn(Build.VERSION_CODES.S).enqueue("on-android-12", userInitiated = true)
+        assertThat(app.queuedRun("on-android-11").expedited).isFalse()
+        assertThat(app.queuedRun("on-android-12").expedited).isTrue()
     }
 }

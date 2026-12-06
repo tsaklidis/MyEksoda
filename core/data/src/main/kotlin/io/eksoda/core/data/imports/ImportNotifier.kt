@@ -74,8 +74,8 @@ class ImportNotifier @Inject constructor(
 
     /**
      * The quiet notification of an expedited import below Android 12, where it runs as a
-     * foreground service (ImportWorker.getForegroundInfo). It shows no merchant and no URL.
-     * Only a run queued as expedited by an older version gets here (ImportScheduler).
+     * foreground service (ImportWorker.getForegroundInfo; see ImportScheduler). It shows no
+     * merchant and no URL.
      */
     fun progress(): ForegroundInfo {
         ensureChannel(PROGRESS_CHANNEL_ID, R.string.import_progress_channel, IMPORTANCE_PROGRESS)
