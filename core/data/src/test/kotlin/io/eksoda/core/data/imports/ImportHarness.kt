@@ -1,6 +1,8 @@
 package io.eksoda.core.data.imports
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -11,6 +13,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
+import androidx.work.impl.WorkManagerImpl
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -186,9 +189,10 @@ internal class FixtureFetcher : Fetcher {
 /**
  * The import pipeline as the app wires it (ImportService → WorkManager → ImportWorker →
  * Persister → ReceiptRepositoryImpl) on an in-memory database seeded like the real one, with
- * [fetcher] in place of the network.
+ * [fetcher] in place of the network. [sdkInt]: the phone's Android version, as ImportScheduler
+ * sees it.
  */
-internal class ImportHarness(folder: File) : AutoCloseable {
+internal class ImportHarness(folder: File, sdkInt: Int = Build.VERSION.SDK_INT) : AutoCloseable {
     val context: Context = ApplicationProvider.getApplicationContext()
 
     /** Set up first: if it fails, nothing is open yet. [close] releases what follows. */
@@ -242,7 +246,7 @@ internal class ImportHarness(folder: File) : AutoCloseable {
     )
 
     init {
-        scheduler = ImportScheduler(workManager)
+        scheduler = ImportScheduler(workManager, sdkInt)
         service = ImportService(engine, jobs, coordinator, scheduler, clock)
         repository = ReceiptRepositoryImpl(
             database.receiptDao(),
@@ -255,6 +259,19 @@ internal class ImportHarness(folder: File) : AutoCloseable {
             clock,
             dispatcher,
         )
+    }
+
+    /** How WorkManager stored a queued run: whether it is expedited, and its delay. */
+    class QueuedRun(val expedited: Boolean, val delayMillis: Long)
+
+    /** The one queued run of [jobId]. */
+    @SuppressLint("RestrictedApi") // WorkInfo does not tell whether a run is expedited.
+    fun queuedRun(jobId: String): QueuedRun {
+        val id = workManager.getWorkInfosForUniqueWork("import-$jobId").get().single().id
+        val spec = checkNotNull(
+            (workManager as WorkManagerImpl).workDatabase.workSpecDao().getWorkSpec(id.toString()),
+        )
+        return QueuedRun(spec.expedited, spec.initialDelay)
     }
 
     /** One run of the import worker for [jobId], as WorkManager would start it. */
