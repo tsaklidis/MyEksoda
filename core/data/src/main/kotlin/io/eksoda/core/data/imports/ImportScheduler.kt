@@ -1,5 +1,6 @@
 package io.eksoda.core.data.imports
 
+import android.os.Build
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -14,14 +15,24 @@ import javax.inject.Singleton
 /**
  * Enqueues one ImportWorker run per job as unique work "import-<jobId>", needing a network
  * connection. A job waits in `pending` while the phone is offline.
+ *
+ * A run the user asked for is expedited only from Android 12 ([sdkInt] 31). Below it
+ * WorkManager runs expedited work in a foreground service of its own with a notification, and
+ * on some phones (MIUI on Android 11) that service and its "Importing receipt…" notification
+ * outlive the import and stay until the app is killed. There a normal run starts at once while
+ * the app is open (WorkManager runs work whose network is there in the app's process), and
+ * otherwise when the system's job scheduler gets to it; the job is stored either way.
  */
 @Singleton
-class ImportScheduler @Inject constructor(private val workManager: WorkManager) {
+class ImportScheduler(private val workManager: WorkManager, private val sdkInt: Int) {
+    @Inject
+    constructor(workManager: WorkManager) : this(workManager, Build.VERSION.SDK_INT)
+
     /**
      * A new or requeued job: runs now. An already queued run is kept. [userInitiated]: the user
-     * just scanned, pasted, shared or retried it, so the run is expedited and starts at once
-     * instead of whenever the scheduler gets to it. Without expedited quota it runs as
-     * normal work.
+     * just scanned, pasted, shared or retried it, so from Android 12 the run is expedited and
+     * starts at once instead of whenever the scheduler gets to it. Without expedited quota it
+     * runs as normal work.
      */
     fun enqueue(jobId: String, userInitiated: Boolean = false) =
         enqueue(jobId, delayMillis = 0, ExistingWorkPolicy.KEEP, expedited = userInitiated)
@@ -35,7 +46,7 @@ class ImportScheduler @Inject constructor(private val workManager: WorkManager) 
 
     /**
      * The user asked a job waiting for its next attempt to try now: its delayed run (and a run
-     * in progress) is replaced by one that starts at once, expedited.
+     * in progress) is replaced by one that starts at once, expedited from Android 12.
      */
     fun runNow(jobId: String) =
         enqueue(jobId, delayMillis = 0, ExistingWorkPolicy.REPLACE, expedited = true)
@@ -57,7 +68,7 @@ class ImportScheduler @Inject constructor(private val workManager: WorkManager) 
                 Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
             )
         // Expedited work cannot be delayed; retries are delayed and never expedited.
-        if (expedited) {
+        if (expedited && sdkInt >= Build.VERSION_CODES.S) {
             builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
         } else {
             builder.setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)

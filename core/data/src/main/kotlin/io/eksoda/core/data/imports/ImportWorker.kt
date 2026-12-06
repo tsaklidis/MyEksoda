@@ -51,7 +51,9 @@ class ImportWorker @AssistedInject constructor(
 
     /**
      * Below Android 12 WorkManager runs expedited work as a foreground service, which needs a
-     * notification ("Importing receipt…", never the URL). Android 12+ does not call this.
+     * notification ("Importing receipt…", never the URL). Android 12+ does not call this, and
+     * ImportScheduler no longer expedites below it; this stays for a run an older version
+     * queued as expedited, which WorkManager still starts that way after the update.
      */
     override suspend fun getForegroundInfo(): ForegroundInfo = notifier.progress()
 
