@@ -100,7 +100,7 @@ Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link alr
      upsert import_job by (provider_code, url_identity) under WriteCoordinator
      → ImportSubmission.Queued / AlreadyImported / AlreadyPending / Rejected
      ImportScheduler.enqueue(jobId, userInitiated)  unique work "import-<id>", KEEP, network
-     CONNECTED; user-started runs are expedited (foreground notification below Android 12)
+     CONNECTED; user-started runs are expedited from Android 12 only (why: ImportScheduler)
  → ImportWorker (HiltWorker)                          core:data/imports/ImportWorker
      claim → engine.read(link) [fetch → parse → validate] → Persister.persist + complete
      (one transaction: all of it or none). A receipt deleted after the job's requested_at

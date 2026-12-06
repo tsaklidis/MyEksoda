@@ -3,6 +3,20 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.23 - No stuck import notification on older phones
+
+Install it over 0.3.22 as usual: your data stays.
+
+### Fixed
+
+- **The "Importing receipt…" notification no longer stays forever.** On some phones with
+  Android 11 or older (such as Xiaomi phones with MIUI), the notification shown while a receipt
+  was imported could stay after the import had finished, and it could not be swiped away. On
+  these phones imports now run without that notification. A receipt scanned or shared with the
+  app open still imports at once. If you leave the app right away, it can take a little longer,
+  but it is never lost. A notification that is already stuck goes away when you install this
+  update. Android 12 and newer work as before.
+
 ## 0.3.22 - A smaller, faster app and fairer comparisons
 
 Install it over 0.3.21 as usual: your data stays.
