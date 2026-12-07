@@ -8,6 +8,7 @@
     <string name="home_spent_so_far">Δαπάνες %1$s μέχρι σήμερα</string>
     <string name="home_change_less">%1$s λιγότερα</string>
     <string name="home_change_more">%1$s περισσότερα</string>
+    <string name="home_change_times">%1$s φορές περισσότερα</string>
     <string name="home_change_same">Ίδια ποσά</string>
     <string name="home_change_than">σε σχέση με το διάστημα ως τις %1$s (%2$s)</string>
     <string name="home_change_first">Πρώτος μήνας με αποδείξεις</string>

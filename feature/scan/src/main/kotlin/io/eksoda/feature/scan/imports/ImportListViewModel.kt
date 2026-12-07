@@ -34,12 +34,26 @@ sealed interface ImportListEvent {
 
     /** Remove a failed import (the screen has asked the user to confirm). */
     data class Dismiss(val jobId: String) : ImportListEvent
+
+    /** Open an import not done yet in the browser, to see which receipt it is (confirmed). */
+    data class OpenLink(val jobId: String) : ImportListEvent
 }
 
 sealed interface ImportListEffect {
     data object RetryFailed : ImportListEffect
 
     data object DismissFailed : ImportListEffect
+
+    /** Open the receipt link in a Custom Tab. The link is a credential: never log or share it. */
+    class OpenLink(val link: String) : ImportListEffect {
+        override fun toString(): String = "OpenLink(<link>)"
+    }
+
+    /** Imported (its receipt is in the list) or removed while the user confirmed: no link now. */
+    data object LinkGone : ImportListEffect
+
+    /** The link could not be read from the database. */
+    data object OpenFailed : ImportListEffect
 }
 
 /**
@@ -74,6 +88,16 @@ class ImportListViewModel @Inject constructor(private val receipts: ImportReposi
                 if (receipts.dismissImport(event.jobId).isFailure) {
                     _effects.send(ImportListEffect.DismissFailed)
                 }
+            }
+
+            is ImportListEvent.OpenLink -> viewModelScope.launch {
+                val effect = runCatching { receipts.pendingImportLink(event.jobId) }.fold(
+                    onSuccess = { link ->
+                        link?.let(ImportListEffect::OpenLink) ?: ImportListEffect.LinkGone
+                    },
+                    onFailure = { ImportListEffect.OpenFailed },
+                )
+                _effects.send(effect)
             }
         }
     }

@@ -8,6 +8,7 @@
     <string name="home_spent_so_far">Spent in %1$s so far</string>
     <string name="home_change_less">%1$s less</string>
     <string name="home_change_more">%1$s more</string>
+    <string name="home_change_times">%1$s times as much</string>
     <string name="home_change_same">The same</string>
     <string name="home_change_than">than by %1$s (%2$s)</string>
     <string name="home_change_first">First month with receipts</string>

@@ -106,19 +106,24 @@ fun MainTabs(
     // The tabs visited before this one, most recent last: Back returns to them in turn, then to
     // Home, and only leaves the app from Home.
     var history by rememberSaveable { mutableStateOf(listOf<Tab>()) }
+    // Home's budget alert opens Insights on "This month", whatever period was chosen there before.
+    var insightsThisMonth by rememberSaveable { mutableStateOf(false) }
+    // Home's "Where it went" also scrolls Insights to its categories card.
+    var insightsCategories by rememberSaveable { mutableStateOf(false) }
     val select: (Tab) -> Unit = { entry ->
+        // Left before Insights got there: not a scroll to make on a later visit.
+        if (entry != Tab.INSIGHTS) insightsCategories = false
         if (entry != tab) {
             // Home starts the history again: Back on Home always leaves the app.
             history = if (entry == Tab.HOME) emptyList() else (history - entry) + tab
             tab = entry
         }
     }
-    // Home's budget alert opens Insights on "This month", whatever period was chosen there before.
-    var insightsThisMonth by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = tab != Tab.HOME) {
         val previous = history.lastOrNull() ?: Tab.HOME
         history = history.dropLast(1)
         tab = previous
+        insightsCategories = false
     }
     val tabStates = rememberSaveableStateHolder()
     val content = @Composable { modifier: Modifier ->
@@ -138,6 +143,11 @@ fun MainTabs(
                         onSettingsClick = onSettingsClick,
                         onScanClick = onScanClick,
                         onManualExpenseClick = onManualExpenseClick,
+                        onCategoriesClick = {
+                            insightsThisMonth = true
+                            insightsCategories = true
+                            select(Tab.INSIGHTS)
+                        },
                     )
 
                     Tab.RECEIPTS -> ReceiptListRoute(
@@ -155,6 +165,8 @@ fun MainTabs(
                         onCategoryClick = onCategoryClick,
                         showThisMonth = insightsThisMonth,
                         onThisMonthShown = { insightsThisMonth = false },
+                        showCategories = insightsCategories,
+                        onCategoriesShown = { insightsCategories = false },
                     )
 
                     Tab.PRODUCTS -> ProductListRoute(

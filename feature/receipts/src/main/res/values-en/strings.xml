@@ -139,9 +139,6 @@
     <string name="detail_parser_version">Parser version</string>
     <string name="detail_open_original">Open original receipt</string>
     <string name="detail_open_original_title">Open the original receipt?</string>
-    <string name="detail_open_original_body">The receipt link works like a password: anyone who has it can see this receipt. Eksoda opens it in your browser and never copies or shares it.</string>
-    <string name="detail_open_original_confirm">Open</string>
-    <string name="detail_no_browser">No browser is available to open the receipt.</string>
     <string name="detail_delete">Delete receipt</string>
     <string name="detail_delete_title">Delete this receipt?</string>
     <string name="detail_delete_body">Its items leave your price history. You can import it again by scanning the QR code.</string>

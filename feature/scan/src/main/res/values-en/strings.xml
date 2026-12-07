@@ -6,8 +6,8 @@
     <string name="scan_torch_on">Turn the flashlight on</string>
     <string name="scan_torch_off">Turn the flashlight off</string>
     <string name="scan_paste">Paste a link</string>
-    <string name="scan_photo">Import from a photo</string>
-    <string name="scan_manual">Enter without a receipt</string>
+    <string name="scan_photo">From a photo</string>
+    <string name="scan_manual">Without a receipt</string>
     <string name="scan_done">Done</string>
     <string name="scan_done_count">Done (%1$d)</string>
     <string name="scan_cancel">Cancel</string>
@@ -65,4 +65,9 @@
     <string name="imports_remove_failed">The import couldn\'t be removed.</string>
     <string name="imports_empty_hint">Receipts you scan, paste or share show up here while they import.</string>
     <string name="scan_camera_settings">Open settings</string>
+    <string name="imports_added_at">Added: %1$s</string>
+    <string name="imports_open">Open receipt page</string>
+    <string name="imports_open_title">Open the receipt page?</string>
+    <string name="imports_link_gone">This import has already finished or been removed.</string>
+    <string name="imports_open_failed">The receipt page couldn\'t be opened.</string>
 </resources>

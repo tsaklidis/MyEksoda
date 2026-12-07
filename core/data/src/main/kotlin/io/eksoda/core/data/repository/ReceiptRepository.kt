@@ -39,6 +39,13 @@ interface ImportRepository {
      * no receipt is ever deleted here.
      */
     suspend fun dismissImport(id: String): Result<Unit>
+
+    /**
+     * The link of an import not done yet (pending or failed), so the user can see which receipt
+     * it is: null for one imported (its receipt has "Open original"). It works like a password:
+     * open it in a Custom Tab after the user confirms; never log, show, copy or share it.
+     */
+    suspend fun pendingImportLink(id: String): String?
 }
 
 /** Stored receipts, all local. Importing them is [ImportRepository]. */
