@@ -66,7 +66,7 @@
     <string name="imports_empty_hint">Οι αποδείξεις που σαρώνετε, επικολλάτε ή κοινοποιείτε εμφανίζονται εδώ όσο εισάγονται.</string>
     <string name="scan_camera_settings">Άνοιγμα ρυθμίσεων</string>
     <string name="imports_added_at">Προστέθηκε: %1$s</string>
-    <string name="imports_open">Άνοιγμα σελίδας απόδειξης</string>
+    <string name="imports_open">Σελίδα απόδειξης</string>
     <string name="imports_open_title">Άνοιγμα της σελίδας της απόδειξης;</string>
     <string name="imports_link_gone">Η εισαγωγή έχει ήδη ολοκληρωθεί ή αφαιρεθεί.</string>
     <string name="imports_open_failed">Δεν ήταν δυνατό να ανοίξει η σελίδα της απόδειξης.</string>

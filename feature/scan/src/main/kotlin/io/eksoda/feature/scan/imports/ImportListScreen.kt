@@ -281,21 +281,29 @@ private fun ImportRow(job: ImportJob, actions: RowActions, onOpen: (String) -> U
                 ImportDetail(job, deleted, actions)
             }
         },
-        trailingContent = {
-            Column(horizontalAlignment = Alignment.End) {
-                // A pending row says when it was added in full ("Added: Today, 14:20").
-                if (job.status != ImportStatus.PENDING) {
+        // None when the detail already says when ("Added: Today, 14:20", "Failed: Thursday,
+        // 10:07"): the actions below it then get the row's full width and share a line.
+        trailingContent = if (job.timeInDetail) {
+            null
+        } else {
+            {
+                Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = timeLabel(job.createdAt),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (receiptId != null) job.total?.let { MoneyText(money = it) }
                 }
-                if (receiptId != null) job.total?.let { MoneyText(money = it) }
             }
         },
     )
 }
+
+/** A pending row says when it was added, a failed one when it failed ([FailedDetail]). */
+private val ImportJob.timeInDetail: Boolean
+    get() = status == ImportStatus.PENDING ||
+        (status == ImportStatus.FAILED && finishedAt != null)
 
 /**
  * Why the import failed, what to do about it ([ImportJob.remedy]) and when it failed, with the

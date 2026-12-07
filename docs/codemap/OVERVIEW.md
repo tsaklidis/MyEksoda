@@ -600,7 +600,7 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   in nav args or the clipboard. Log host + `fingerprint(url).take(12)` only. They leave the app
   only through core:ui `openReceiptLink` (a Custom Tab, sharing off) after the user confirms
   in core:ui `ConfirmOpenReceiptLinkDialog` (one wording for every screen):
-  a receipt's "Open original" (`ReceiptRepository.originalLink`) and the "Open receipt page" of
+  a receipt's "Open original" (`ReceiptRepository.originalLink`) and the "Receipt page" of
   an import not done yet (`ImportRepository.pendingImportLink`); never printed on screen.
 - OkHttp only in `core:engine` (configuration fails elsewhere). No Firebase/ML Kit/GMS
   (`:app:checkNoTelemetry`).

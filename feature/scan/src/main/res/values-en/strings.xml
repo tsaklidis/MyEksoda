@@ -66,7 +66,7 @@
     <string name="imports_empty_hint">Receipts you scan, paste or share show up here while they import.</string>
     <string name="scan_camera_settings">Open settings</string>
     <string name="imports_added_at">Added: %1$s</string>
-    <string name="imports_open">Open receipt page</string>
+    <string name="imports_open">Receipt page</string>
     <string name="imports_open_title">Open the receipt page?</string>
     <string name="imports_link_gone">This import has already finished or been removed.</string>
     <string name="imports_open_failed">The receipt page couldn\'t be opened.</string>

@@ -20,8 +20,8 @@ Install it over 0.3.23 as usual: your data stays.
 - **Products start with your latest.** The Products tab now opens on "Recently added": the
   products you entered most recently come first, including those on your latest receipt. Sorting by name or by most bought is
   still in the sort menu.
-- **More about an import that is still waiting.** Each one says when you added it, and "Open
-  receipt page" shows the receipt in your browser, so you can tell which one it is. The app asks
+- **More about an import that is still waiting.** Each one says when you added it, and "Receipt
+  page" shows the receipt in your browser, so you can tell which one it is. The app asks
   first, because the receipt link works like a password, and it never shows or copies the link.
 
 ### Fixed

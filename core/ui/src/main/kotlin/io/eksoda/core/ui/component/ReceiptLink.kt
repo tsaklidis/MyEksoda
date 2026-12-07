@@ -12,7 +12,7 @@ import androidx.compose.ui.res.stringResource
 import io.eksoda.core.ui.R
 
 /**
- * Opens a receipt link (a receipt's "Open original", an import's "Open receipt page") in a
+ * Opens a receipt link (a receipt's "Open original", an import's "Receipt page") in a
  * Custom Tab with sharing turned off: the link works like a password. Call it only after the user
  * confirmed in [ConfirmOpenReceiptLinkDialog]; never copy the link or put it in a share intent.
  * False when no browser can open it: show [R.string.receipt_link_no_browser].
