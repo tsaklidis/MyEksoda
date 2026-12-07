@@ -6,8 +6,8 @@
     <string name="scan_torch_on">Άναμμα φακού</string>
     <string name="scan_torch_off">Σβήσιμο φακού</string>
     <string name="scan_paste">Επικόλληση συνδέσμου</string>
-    <string name="scan_photo">Εισαγωγή από φωτογραφία</string>
-    <string name="scan_manual">Καταχώριση χωρίς απόδειξη</string>
+    <string name="scan_photo">Από φωτογραφία</string>
+    <string name="scan_manual">Χωρίς απόδειξη</string>
     <string name="scan_done">Τέλος</string>
     <string name="scan_done_count">Τέλος (%1$d)</string>
     <string name="scan_cancel">Ακύρωση</string>
@@ -65,4 +65,9 @@
     <string name="imports_remove_failed">Δεν ήταν δυνατή η αφαίρεση της εισαγωγής.</string>
     <string name="imports_empty_hint">Οι αποδείξεις που σαρώνετε, επικολλάτε ή κοινοποιείτε εμφανίζονται εδώ όσο εισάγονται.</string>
     <string name="scan_camera_settings">Άνοιγμα ρυθμίσεων</string>
+    <string name="imports_added_at">Προστέθηκε: %1$s</string>
+    <string name="imports_open">Άνοιγμα σελίδας απόδειξης</string>
+    <string name="imports_open_title">Άνοιγμα της σελίδας της απόδειξης;</string>
+    <string name="imports_link_gone">Η εισαγωγή έχει ήδη ολοκληρωθεί ή αφαιρεθεί.</string>
+    <string name="imports_open_failed">Δεν ήταν δυνατό να ανοίξει η σελίδα της απόδειξης.</string>
 </resources>

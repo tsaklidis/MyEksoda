@@ -153,6 +153,38 @@ class ImportListViewModelTest {
         assertThat(viewModel.items.asSnapshot().map { it.id }).containsExactly("pending", "done")
     }
 
+    @Test
+    fun `a confirmed open sends the pending import's link to the browser, never in its text`() =
+        runTest {
+            receipts.importLinks =
+                mapOf("pending" to "https://receipts.example.gr/r/made-up-secret")
+            viewModel.effects.test {
+                viewModel.onEvent(ImportListEvent.OpenLink("pending"))
+                val effect = awaitItem() as ImportListEffect.OpenLink
+                assertThat(effect.link).isEqualTo("https://receipts.example.gr/r/made-up-secret")
+                // Logged or printed by accident, the effect still hides the link.
+                assertThat(effect.toString()).isEqualTo("OpenLink(<link>)")
+            }
+        }
+
+    @Test
+    fun `an import done meanwhile has no link to open, and the screen says so`() = runTest {
+        viewModel.effects.test {
+            viewModel.onEvent(ImportListEvent.OpenLink("done"))
+            assertThat(awaitItem()).isEqualTo(ImportListEffect.LinkGone)
+        }
+    }
+
+    @Test
+    fun `a link that cannot be read says so instead of crashing`() = runTest {
+        receipts.importLinks = mapOf("pending" to "https://receipts.example.gr/r/made-up-secret")
+        receipts.readFailure = IllegalStateException("database locked")
+        viewModel.effects.test {
+            viewModel.onEvent(ImportListEvent.OpenLink("pending"))
+            assertThat(awaitItem()).isEqualTo(ImportListEffect.OpenFailed)
+        }
+    }
+
     private fun job(id: String, status: ImportStatus) = ImportJob(
         id = id,
         status = status,

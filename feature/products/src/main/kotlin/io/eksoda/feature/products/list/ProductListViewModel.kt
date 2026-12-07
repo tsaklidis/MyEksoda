@@ -34,8 +34,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** The list's own default: the last entered products first (the pickers sort by name). */
+internal val DEFAULT_LIST_FILTER = ProductFilter(ordering = ProductOrdering.RECENT)
+
 data class ProductListUiState(
-    val filter: ProductFilter = ProductFilter(),
+    val filter: ProductFilter = DEFAULT_LIST_FILTER,
     val categories: List<Category> = emptyList(),
     val merchants: List<Merchant> = emptyList(),
     val reviewCount: Int = 0,
@@ -76,7 +79,7 @@ class ProductListViewModel @Inject constructor(
     review: ReviewRepository,
 ) : ViewModel() {
     /** Everything but the search text, which is debounced. */
-    private val filter = MutableStateFlow(ProductFilter())
+    private val filter = MutableStateFlow(DEFAULT_LIST_FILTER)
     private val query = MutableStateFlow("")
     private val form = MutableStateFlow(FormState())
 

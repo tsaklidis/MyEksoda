@@ -44,6 +44,14 @@ interface ImportJobDao {
     @Query("SELECT * FROM import_job WHERE id = :id")
     suspend fun get(id: String): ImportJobEntity?
 
+    /**
+     * The link of a job not imported yet (pending or failed), for "Open in browser" only: a
+     * credential, never logged, copied or shared. Null for an imported one (its receipt has its
+     * own "Open original") and for an unknown id.
+     */
+    @Query("SELECT submitted_url FROM import_job WHERE id = :id AND status != 'completed'")
+    suspend fun pendingLink(id: String): String?
+
     @Query(
         "SELECT * FROM import_job WHERE provider_code = :providerCode AND url_identity = :urlIdentity",
     )

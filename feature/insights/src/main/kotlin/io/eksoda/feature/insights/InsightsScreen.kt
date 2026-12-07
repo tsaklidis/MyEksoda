@@ -1,5 +1,6 @@
 package io.eksoda.feature.insights
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,12 +39,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,6 +96,7 @@ import io.eksoda.core.ui.text.appLocale
 import io.eksoda.core.ui.text.bucketName
 import io.eksoda.core.ui.text.dateFormatter
 import io.eksoda.core.ui.text.formatMoney
+import io.eksoda.core.ui.text.formatMultiple
 import io.eksoda.core.ui.text.formatPercent
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -97,12 +104,14 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.math.roundToInt
 import io.eksoda.core.ui.R as UiR
 
 /**
  * Insights (docs/design/ui-redesign.md §5): a period, its summary and its breakdowns. With
  * [showThisMonth] (Home's budget alert) it switches to "This month", where the budgets are, and
- * calls [onThisMonthShown] so it happens once.
+ * calls [onThisMonthShown] so it happens once. With [showCategories] (Home's "Where it went")
+ * it scrolls to the categories card once loaded, and calls [onCategoriesShown].
  */
 @Composable
 fun InsightsRoute(
@@ -112,6 +121,8 @@ fun InsightsRoute(
     onCategoryClick: (categoryId: String?, period: Period) -> Unit,
     showThisMonth: Boolean = false,
     onThisMonthShown: () -> Unit = {},
+    showCategories: Boolean = false,
+    onCategoriesShown: () -> Unit = {},
     viewModel: InsightsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -146,6 +157,8 @@ fun InsightsRoute(
                 onMerchantsClick = onMerchantsClick,
                 onBudgetsClick = onBudgetsClick,
                 onCategoryClick = onCategoryClick,
+                scrollToCategories = showCategories,
+                onCategoriesShown = onCategoriesShown,
             )
         }
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
@@ -161,17 +174,25 @@ fun InsightsScreen(
     onBudgetsClick: () -> Unit,
     // A category row (null: uncategorized) opens that category over the period shown.
     onCategoryClick: (categoryId: String?, period: Period) -> Unit,
+    // Scroll to the categories card once "This month" has loaded, then say so.
+    scrollToCategories: Boolean = false,
+    onCategoriesShown: () -> Unit = {},
 ) {
     var showHelp by rememberSaveable { mutableStateOf(false) }
     var pickingDates by rememberSaveable { mutableStateOf(false) }
     val currency = state.currency()
     val locale = appLocale()
+    val scrollState = rememberScrollState()
+    val anchor = remember { CategoriesAnchor() }
+    ScrollToCategories(scrollToCategories, state, scrollState, anchor, onCategoriesShown)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
+            // The scrolled content: the card's offset in it is where to scroll to.
+            .onGloballyPositioned { anchor.content = it }
             .padding(bottom = 20.dp),
     ) {
         Header(state.range, state.summary, onHelp = { showHelp = true })
@@ -210,8 +231,12 @@ fun InsightsScreen(
             state.budgets?.let { budgets ->
                 Card(budgets, retry) { BudgetCard(it, onBudgetsClick) }
             }
-            Card(state.categories, retry) {
-                if (it.buckets.isNotEmpty()) CategoryCard(it, state.range, onCategoryClick)
+            // Home's "Where it went" scrolls to this card ([scrollToCategories]).
+            val categoriesAnchor = Modifier.onGloballyPositioned { anchor.card = it }
+            Card(state.categories, retry, categoriesAnchor) {
+                if (it.buckets.isNotEmpty()) {
+                    CategoryCard(it, state.range, onCategoryClick, categoriesAnchor)
+                }
             }
             Card(state.merchants, retry) {
                 if (it.isNotEmpty()) MerchantCard(it, currency, onMerchantsClick)
@@ -260,6 +285,52 @@ fun InsightsScreen(
     }
 }
 
+/**
+ * When [requested], scrolls to the categories card once "This month" has loaded (the period
+ * Home's "Where it went" is about), then calls [onShown]. Not while another period's cards are
+ * still shown: their heights would put the card elsewhere.
+ */
+@Composable
+private fun ScrollToCategories(
+    requested: Boolean,
+    state: InsightsUiState,
+    scrollState: ScrollState,
+    anchor: CategoriesAnchor,
+    onShown: () -> Unit,
+) {
+    val thisMonthLoaded = state.range != null && state.period == InsightsPeriod.DEFAULT
+    val shown by rememberUpdatedState(onShown)
+    LaunchedEffect(requested, thisMonthLoaded) {
+        if (requested && thisMonthLoaded) {
+            // One frame to compose the loaded cards, one to lay them out.
+            withFrameNanos {}
+            withFrameNanos {}
+            try {
+                anchor.offset()?.let { scrollState.animateScrollTo(it) }
+            } finally {
+                // Also when a drag interrupts the jump: once is enough, never again on return.
+                shown()
+            }
+        }
+    }
+}
+
+/**
+ * Where the categories card sits in the screen's scrolled content. Layout coordinates, read when
+ * needed rather than kept in state: they follow every layout without recomposing anything.
+ */
+private class CategoriesAnchor {
+    var content: LayoutCoordinates? = null
+    var card: LayoutCoordinates? = null
+
+    /** The card's top in the scrolled content, in pixels; null before both are laid out. */
+    fun offset(): Int? {
+        val scrolled = content?.takeIf { it.isAttached } ?: return null
+        val target = card?.takeIf { it.isAttached } ?: return null
+        return scrolled.localPositionOf(target, Offset.Zero).y.roundToInt().coerceAtLeast(0)
+    }
+}
+
 /** The household's currency, from whichever card has loaded (all amounts are in it). */
 private fun InsightsUiState.currency(): String = (summary as? CardState.Ready)?.value?.currency
     ?: (categories as? CardState.Ready)?.value?.currency
@@ -281,14 +352,23 @@ private val PeriodPreset.label: Int
         PeriodPreset.THIS_YEAR -> R.string.insights_period_year
     }
 
+/** A card's data: a spinner while it loads, a retry when it failed; [modifier] for those two. */
 @Composable
-private fun <T> Card(card: CardState<T>, onRetry: () -> Unit, content: @Composable (T) -> Unit) {
+private fun <T> Card(
+    card: CardState<T>,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (T) -> Unit,
+) {
     when (card) {
-        CardState.Loading -> Box(Modifier.fillMaxWidth().heightIn(min = 120.dp), Alignment.Center) {
+        CardState.Loading -> Box(
+            modifier.fillMaxWidth().heightIn(min = 120.dp),
+            Alignment.Center,
+        ) {
             DelayedProgressIndicator()
         }
 
-        CardState.Failed -> SectionCard {
+        CardState.Failed -> SectionCard(modifier = modifier) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -467,9 +547,18 @@ internal fun ChangeLine(
         } else {
             val shown = percent.setScale(1, RoundingMode.HALF_UP)
             val amount = formatPercent(shown, locale)
-            val (direction, words) = when (shown.signum()) {
-                1 -> ChangeDirection.UP to stringResource(R.string.insights_change_more, amount)
-                -1 -> ChangeDirection.DOWN to stringResource(R.string.insights_change_less, amount)
+            // At least double: "27 times as much", easier to grasp than "2632,4% more".
+            val multiple = formatMultiple(percent, locale)
+            val (direction, words) = when {
+                multiple != null ->
+                    ChangeDirection.UP to stringResource(R.string.insights_change_times, multiple)
+
+                shown.signum() > 0 ->
+                    ChangeDirection.UP to stringResource(R.string.insights_change_more, amount)
+
+                shown.signum() < 0 ->
+                    ChangeDirection.DOWN to stringResource(R.string.insights_change_less, amount)
+
                 else -> ChangeDirection.NONE to stringResource(R.string.insights_change_same)
             }
             ChangeBadge(direction, words)
@@ -497,6 +586,7 @@ private fun CategoryCard(
     // The period shown: a category opens over it and compares as it does (its step).
     shown: Period?,
     onCategoryClick: (categoryId: String?, period: Period) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val period = Period.Range(spending.from, spending.to, shown?.step ?: PeriodStep.SAME_LENGTH)
     val colors = EksodaTheme.colors
@@ -511,7 +601,11 @@ private fun CategoryCard(
     // Negative buckets (discounts) are not in the chart, but the list shows them.
     val negative = spending.buckets.filter { it.total.signum() < 0 }
     val names = spending.buckets.associate { it.key() to bucketName(it) }
-    FoldableCard(InsightsCard.CATEGORIES, stringResource(R.string.insights_by_category)) {
+    FoldableCard(
+        InsightsCard.CATEGORIES,
+        stringResource(R.string.insights_by_category),
+        modifier = modifier,
+    ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),

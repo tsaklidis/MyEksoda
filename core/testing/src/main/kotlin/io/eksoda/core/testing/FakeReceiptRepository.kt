@@ -32,9 +32,12 @@ class FakeReceiptRepository :
     val jobs = MutableStateFlow<List<ImportJob>>(emptyList())
     val pending = MutableStateFlow(ImportCounts())
 
-    /** When set, [getReceipt] fails with it. */
+    /** When set, [getReceipt] and [pendingImportLink] fail with it (a database read). */
     var readFailure: Throwable? = null
     var links: Map<String, String> = emptyMap()
+
+    /** What [pendingImportLink] answers, by job id. */
+    var importLinks: Map<String, String> = emptyMap()
 
     /** Links in the order they were submitted. */
     val submitted = mutableListOf<String>()
@@ -69,6 +72,11 @@ class FakeReceiptRepository :
 
     override suspend fun dismissImport(id: String): Result<Unit> =
         answer("dismissImport($id)") { jobs.value = jobs.value.filterNot { it.id == id } }
+
+    override suspend fun pendingImportLink(id: String): String? {
+        readFailure?.let { throw it }
+        return importLinks[id]
+    }
 
     override suspend fun deleteReceipt(id: String): Result<Unit> =
         answer("deleteReceipt($id)") { details.value -= id }

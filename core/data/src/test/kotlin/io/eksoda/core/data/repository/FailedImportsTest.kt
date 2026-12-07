@@ -205,4 +205,19 @@ class FailedImportsTest {
         // Scanned again, the dismissed link is a new job.
         assertThat(submit(MYMARKET)).isInstanceOf<ImportSubmission.Queued>()
     }
+
+    @Test
+    fun `the link of an import not done yet opens, an imported one's does not`() = runTest {
+        val failed = failedRetryable(MYMARKET)
+        val pending = queued(METRO_SAMPLE)
+        val completed = app.import(KOGIMOU)
+
+        for (id in listOf(failed, pending)) {
+            val stored = checkNotNull(app.jobs.get(id)).submittedUrl
+            assertThat(repository.pendingImportLink(id), name = id).isEqualTo(stored)
+        }
+        // Its receipt has "Open original"; an unknown job has nothing.
+        assertThat(repository.pendingImportLink(completed)).isNull()
+        assertThat(repository.pendingImportLink("no-such-job")).isNull()
+    }
 }

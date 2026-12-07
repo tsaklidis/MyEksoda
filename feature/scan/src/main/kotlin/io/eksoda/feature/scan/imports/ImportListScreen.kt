@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -56,9 +57,11 @@ import io.eksoda.core.model.ImportJob
 import io.eksoda.core.model.ImportOutcome
 import io.eksoda.core.model.ImportRemedy
 import io.eksoda.core.model.ImportStatus
+import io.eksoda.core.ui.component.ConfirmOpenReceiptLinkDialog
 import io.eksoda.core.ui.component.DelayedProgressIndicator
 import io.eksoda.core.ui.component.EmptyState
 import io.eksoda.core.ui.component.MoneyText
+import io.eksoda.core.ui.component.openReceiptLink
 import io.eksoda.core.ui.text.appLocale
 import io.eksoda.core.ui.text.dateFormatter
 import io.eksoda.core.ui.text.dayLabel
@@ -69,6 +72,7 @@ import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import io.eksoda.core.ui.R as UiR
 
 @Composable
 fun ImportListRoute(
@@ -79,14 +83,28 @@ fun ImportListRoute(
 ) {
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val items = viewModel.items.collectAsLazyPagingItems()
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val retryFailed = stringResource(R.string.imports_retry_failed)
     val removeFailed = stringResource(R.string.imports_remove_failed)
+    val noBrowser = stringResource(UiR.string.receipt_link_no_browser)
+    val linkGone = stringResource(R.string.imports_link_gone)
+    val openFailed = stringResource(R.string.imports_open_failed)
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 ImportListEffect.RetryFailed -> snackbarHostState.showSnackbar(retryFailed)
+
                 ImportListEffect.DismissFailed -> snackbarHostState.showSnackbar(removeFailed)
+
+                is ImportListEffect.OpenLink ->
+                    if (!openReceiptLink(context, effect.link)) {
+                        snackbarHostState.showSnackbar(noBrowser)
+                    }
+
+                ImportListEffect.LinkGone -> snackbarHostState.showSnackbar(linkGone)
+
+                ImportListEffect.OpenFailed -> snackbarHostState.showSnackbar(openFailed)
             }
         }
     }
@@ -122,6 +140,18 @@ fun ImportListScreen(
                 onEvent(ImportListEvent.Dismiss(jobId))
             },
             onDismiss = { removing = null },
+        )
+    }
+    // The import whose receipt page the user asked to open, until they confirm (an id as well).
+    var opening by rememberSaveable { mutableStateOf<String?>(null) }
+    opening?.let { jobId ->
+        ConfirmOpenReceiptLinkDialog(
+            title = stringResource(R.string.imports_open_title),
+            onConfirm = {
+                opening = null
+                onEvent(ImportListEvent.OpenLink(jobId))
+            },
+            onDismiss = { opening = null },
         )
     }
     Scaffold(
@@ -162,10 +192,11 @@ fun ImportListScreen(
                             Column(modifier = Modifier.animateItem()) {
                                 ImportRow(
                                     job = job,
-                                    actions = FailedActions(
+                                    actions = RowActions(
                                         onRetry = { onEvent(ImportListEvent.Retry(job.id)) },
                                         onScan = onScan,
                                         onRemove = { removing = job.id },
+                                        onOpenLink = { opening = job.id },
                                     ),
                                     onOpen = onReceiptClick,
                                 )
@@ -205,11 +236,15 @@ private val ImportFilter.label: Int
         ImportFilter.DONE -> R.string.imports_filter_done
     }
 
-/** What a failed import's row offers; Retry is also "Try now" on one waiting after an error. */
-private class FailedActions(
+/**
+ * What a row not imported yet offers: Retry (also "Try now" on one waiting after an error), Scan
+ * again and Remove on a failed one, and on both the receipt page, to see which receipt it is.
+ */
+private class RowActions(
     val onRetry: () -> Unit,
     val onScan: () -> Unit,
     val onRemove: () -> Unit,
+    val onOpenLink: () -> Unit,
 )
 
 @Composable
@@ -228,7 +263,7 @@ private fun RemoveDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun ImportRow(job: ImportJob, actions: FailedActions, onOpen: (String) -> Unit) {
+private fun ImportRow(job: ImportJob, actions: RowActions, onOpen: (String) -> Unit) {
     val deleted = job.outcome == ImportOutcome.RECEIPT_DELETED
     val receiptId = job.receiptId?.takeIf { job.status == ImportStatus.COMPLETED && !deleted }
     ListItem(
@@ -243,16 +278,19 @@ private fun ImportRow(job: ImportJob, actions: FailedActions, onOpen: (String) -
             if (job.status == ImportStatus.FAILED) {
                 FailedDetail(job, actions)
             } else {
-                ImportDetail(job, deleted, onTryNow = actions.onRetry)
+                ImportDetail(job, deleted, actions)
             }
         },
         trailingContent = {
             Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = timeLabel(job.createdAt),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                // A pending row says when it was added in full ("Added: Today, 14:20").
+                if (job.status != ImportStatus.PENDING) {
+                    Text(
+                        text = timeLabel(job.createdAt),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (receiptId != null) job.total?.let { MoneyText(money = it) }
             }
         },
@@ -265,7 +303,7 @@ private fun ImportRow(job: ImportJob, actions: FailedActions, onOpen: (String) -
  * one will not import, nothing more when an app update brings the retry; Remove always.
  */
 @Composable
-private fun FailedDetail(job: ImportJob, actions: FailedActions) {
+private fun FailedDetail(job: ImportJob, actions: RowActions) {
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
@@ -301,6 +339,9 @@ private fun FailedDetail(job: ImportJob, actions: FailedActions) {
 
                 ImportRemedy.AFTER_UPDATE, null -> Unit
             }
+            TextButton(onClick = actions.onOpenLink) {
+                Text(stringResource(R.string.imports_open))
+            }
             TextButton(onClick = actions.onRemove) {
                 Text(stringResource(R.string.imports_remove))
             }
@@ -316,12 +357,13 @@ private val ImportRemedy.hintRes: Int
     }
 
 /**
- * A pending or completed import. One waiting for its next attempt after an error
+ * A pending or completed import. A pending one says when it was added and offers its receipt
+ * page, to see which receipt it is. One waiting for its next attempt after an error
  * ([ImportJob.waiting]) says when and why, explains a receipt not published yet, and offers to
  * try now instead of waiting.
  */
 @Composable
-private fun ImportDetail(job: ImportJob, deleted: Boolean, onTryNow: () -> Unit) {
+private fun ImportDetail(job: ImportJob, deleted: Boolean, actions: RowActions) {
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val text = when {
         deleted -> stringResource(R.string.imports_receipt_deleted)
@@ -333,18 +375,34 @@ private fun ImportDetail(job: ImportJob, deleted: Boolean, onTryNow: () -> Unit)
 
         else -> stringResource(R.string.imports_importing)
     }
+    val pending = job.status == ImportStatus.PENDING
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(text = text, color = secondary, style = MaterialTheme.typography.bodySmall)
-        if (job.waiting) {
-            // Most often a receipt the provider has not published yet: not stuck, just early.
-            if (job.errorCode == NOT_PUBLISHED_YET) {
-                Text(
-                    text = stringResource(R.string.imports_hint_not_published),
-                    color = secondary,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+        // Most often a receipt the provider has not published yet: not stuck, just early.
+        if (job.waiting && job.errorCode == NOT_PUBLISHED_YET) {
+            Text(
+                text = stringResource(R.string.imports_hint_not_published),
+                color = secondary,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        if (pending) {
+            Text(
+                text = stringResource(R.string.imports_added_at, dayTimeLabel(job.createdAt)),
+                color = secondary,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            // Wraps when the labels do not fit on one line (never shortened to capitals).
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (job.waiting) {
+                    TextButton(onClick = actions.onRetry) {
+                        Text(stringResource(R.string.imports_try_now))
+                    }
+                }
+                TextButton(onClick = actions.onOpenLink) {
+                    Text(stringResource(R.string.imports_open))
+                }
             }
-            TextButton(onClick = onTryNow) { Text(stringResource(R.string.imports_try_now)) }
         }
     }
 }

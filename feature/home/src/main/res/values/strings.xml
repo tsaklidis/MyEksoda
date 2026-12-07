@@ -9,6 +9,8 @@
     <string name="home_spent_so_far">Δαπάνες %1$s μέχρι σήμερα</string>
     <string name="home_change_less">%1$s λιγότερα</string>
     <string name="home_change_more">%1$s περισσότερα</string>
+    <!-- %1$s: how many times as much, "2,5" or "27" (at least 2). -->
+    <string name="home_change_times">%1$s φορές περισσότερα</string>
     <string name="home_change_same">Ίδια ποσά</string>
     <!-- %1$s: the same day last month, "15 Οκτ"; %2$s: what was spent by then. -->
     <string name="home_change_than">σε σχέση με το διάστημα ως τις %1$s (%2$s)</string>

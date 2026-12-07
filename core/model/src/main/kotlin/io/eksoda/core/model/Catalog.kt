@@ -31,7 +31,12 @@ public data class ProductDraft(
     val packageUnit: String? = null,
 )
 
-public enum class ProductOrdering { NAME, MOST_BOUGHT }
+/**
+ * How the product list is sorted. [RECENT]: the product last entered first, whether made then or
+ * on a line entered then (a receipt imported, an expense typed), so a receipt's products top the
+ * list after it is scanned.
+ */
+public enum class ProductOrdering { RECENT, NAME, MOST_BOUGHT }
 
 public data class ProductFilter(
     val query: String = "",

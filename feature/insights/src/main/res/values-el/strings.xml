@@ -18,6 +18,7 @@
     <string name="insights_spending">Δαπάνες</string>
     <string name="insights_change_less">%1$s λιγότερα</string>
     <string name="insights_change_more">%1$s περισσότερα</string>
+    <string name="insights_change_times">%1$s φορές περισσότερα</string>
     <string name="insights_change_same">Ίδια ποσά</string>
     <string name="insights_change_than">σε σχέση με το διάστημα %1$s (%2$s)</string>
     <string name="insights_no_previous">Καμία δαπάνη στο διάστημα %1$s</string>

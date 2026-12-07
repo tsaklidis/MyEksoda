@@ -162,6 +162,27 @@ interface ProductDao {
         merchantId: String?,
     ): PagingSource<Int, ProductRow>
 
+    /**
+     * As [pagingByName], the last entered first: the latest of the product's own creation and
+     * its newest line (a receipt's or a manual expense's, by when it was entered, not the
+     * purchase date). Sorts the filtered rows for every page, as [pagingByLineCount] does; both
+     * line lookups use their `product_id` index.
+     */
+    @Query(
+        """$PRODUCT_ROW $PRODUCT_LIST_WHERE
+           ORDER BY MAX(product.created_at,
+               COALESCE((SELECT MAX(i.created_at) FROM receipt_item i
+                         WHERE i.product_id = product.id), 0),
+               COALESCE((SELECT MAX(l.created_at) FROM manual_expense_item l
+                         WHERE l.product_id = product.id), 0)) DESC,
+           product.normalized_name, product.name, product.id""",
+    )
+    fun pagingByRecent(
+        key: String,
+        categoryId: String?,
+        merchantId: String?,
+    ): PagingSource<Int, ProductRow>
+
     @Query("$PRODUCT_ROW WHERE product.id = :id")
     fun observeRow(id: String): Flow<ProductRow?>
 
