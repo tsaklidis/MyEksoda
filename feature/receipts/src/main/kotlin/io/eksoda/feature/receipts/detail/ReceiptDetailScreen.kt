@@ -1,9 +1,5 @@
 package io.eksoda.feature.receipts.detail
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.net.Uri
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,11 +51,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.eksoda.core.model.Option
 import io.eksoda.core.model.ReceiptDetail
+import io.eksoda.core.ui.component.ConfirmOpenReceiptLinkDialog
 import io.eksoda.core.ui.component.DelayedProgressIndicator
+import io.eksoda.core.ui.component.openReceiptLink
 import io.eksoda.core.ui.motion.SharedKeys
 import io.eksoda.core.ui.motion.sharedBoundsIfAvailable
 import io.eksoda.feature.receipts.R
 import kotlinx.coroutines.launch
+import io.eksoda.core.ui.R as UiR
 
 /** Dialogs of the detail screen; one at a time. */
 private enum class DetailDialog { OPEN_ORIGINAL, DELETE, NOTE, STORE }
@@ -75,12 +74,12 @@ fun ReceiptDetailRoute(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val saveFailed = stringResource(R.string.detail_save_failed)
-    val noBrowser = stringResource(R.string.detail_no_browser)
+    val noBrowser = stringResource(UiR.string.receipt_link_no_browser)
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 is ReceiptDetailEffect.OpenLink -> {
-                    val opened = openInCustomTab(context, effect.link)
+                    val opened = openReceiptLink(context, effect.link)
                     if (!opened) snackbarHostState.showSnackbar(noBrowser)
                 }
 
@@ -98,20 +97,6 @@ fun ReceiptDetailRoute(
         onMerchantClick = onMerchantClick,
         snackbarHostState = snackbarHostState,
     )
-}
-
-/**
- * Opens the receipt page in a Custom Tab, with sharing turned off: the link works like a
- * password. It is never copied or put in a share intent.
- */
-private fun openInCustomTab(context: Context, link: String): Boolean = try {
-    CustomTabsIntent.Builder()
-        .setShareState(CustomTabsIntent.SHARE_STATE_OFF)
-        .build()
-        .launchUrl(context, Uri.parse(link))
-    true
-} catch (_: ActivityNotFoundException) {
-    false
 }
 
 /** Receipt detail. */
@@ -302,20 +287,13 @@ private fun DetailDialogs(
         onEvent(it)
     }
     when (dialog) {
-        DetailDialog.OPEN_ORIGINAL -> ConfirmDialog(
-            title = R.string.detail_open_original_title,
-            body = R.string.detail_open_original_body,
-            confirm = R.string.detail_open_original_confirm,
-            destructive = false,
+        DetailDialog.OPEN_ORIGINAL -> ConfirmOpenReceiptLinkDialog(
+            title = stringResource(R.string.detail_open_original_title),
             onConfirm = { act(ReceiptDetailEvent.OpenOriginalConfirmed) },
             onDismiss = onClose,
         )
 
-        DetailDialog.DELETE -> ConfirmDialog(
-            title = R.string.detail_delete_title,
-            body = R.string.detail_delete_body,
-            confirm = R.string.detail_delete,
-            destructive = true,
+        DetailDialog.DELETE -> DeleteDialog(
             onConfirm = { act(ReceiptDetailEvent.DeleteConfirmed) },
             onDismiss = onClose,
         )
@@ -338,27 +316,18 @@ private fun DetailDialogs(
 }
 
 @Composable
-private fun ConfirmDialog(
-    title: Int,
-    body: Int,
-    confirm: Int,
-    destructive: Boolean,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+private fun DeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(title)) },
-        text = { Text(stringResource(body)) },
+        title = { Text(stringResource(R.string.detail_delete_title)) },
+        text = { Text(stringResource(R.string.detail_delete_body)) },
         confirmButton = {
             TextButton(
                 onClick = onConfirm,
-                colors = if (destructive) {
-                    ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                } else {
-                    ButtonDefaults.textButtonColors()
-                },
-            ) { Text(stringResource(confirm)) }
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+            ) { Text(stringResource(R.string.detail_delete)) }
         },
         dismissButton = { CancelButton(onDismiss) },
     )

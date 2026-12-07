@@ -43,9 +43,11 @@ core:designsystem      Theme (dark scheme + EksodaColors, Inter + IBM Plex Mono,
                        (MinMaxBar, RangeDotPlot, BarChart, LineChart, DonutChart, ShareBar),
                        text/monoNumbers
 core:ui                Shared composables (EmptyState, MoneyText, HeroMoney) and text helpers
-                       (formatMoney, formatAmount, currencySymbol, dayLabel, importErrorRes,
-                       categoryNameRes); chain logos (component/MerchantLogos.kt,
-                       res/drawable/merchant_logo_*.xml)
+                       (formatMoney, formatAmount, formatPercent, formatMultiple,
+                       currencySymbol, dayLabel, importErrorRes, categoryNameRes);
+                       openReceiptLink and ConfirmOpenReceiptLinkDialog
+                       (component/ReceiptLink.kt); chain logos
+                       (component/MerchantLogos.kt, res/drawable/merchant_logo_*.xml)
 core:testing           Test-only (testImplementation of app and the features, never production):
                        MainDispatcherRule, keepCollecting, a Fake<X>Repository per core:data
                        repository (Recorder: calls, failNext/failOperation/failure), staticPage,
@@ -528,6 +530,12 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
 - Insights cards fold to their title (`FoldableCard` in feature:insights, `SectionCard`'s
   `expanded`/`onToggleExpanded`): a chevron, and a tap on the title; the folded set is kept in
   `SettingsRepository.foldedInsightsCards`. The summary card at the top does not fold.
+- Home opens Insights on "This month" from its budget alert (`showThisMonth`) and from "Where
+  it went", which also scrolls to the categories card once that period has loaded
+  (`showCategories`; `MainTabs` keeps both flags, Insights clears them).
+- Changes in words: below double, a percentage (`formatPercent`); from double up, a multiple
+  (`formatMultiple`, "27 times as much"), since thousands of percent read as a decimal in
+  Greek. `formatPercent` never groups thousands either ("2632%", not "2.632%").
 - A category row in Insights opens `CategoryDetailDestination(categoryId, from, to, step)`
   (feature:insights `category/`): the category over that period by product and by shop, from
   `AnalyticsRepository.getCategoryDetail`. Its total equals the row's: product lines plus what
@@ -589,7 +597,11 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
 - No `android.util.Log`, `println`, `GlobalScope`, `java.util.Date`/`Calendar` (detekt).
   Inject `Clock` and dispatchers.
 - Receipt URLs are stored only in `receipt.source_url` and `import_job.submitted_url`; never
-  in nav args or the clipboard. Log host + `fingerprint(url).take(12)` only.
+  in nav args or the clipboard. Log host + `fingerprint(url).take(12)` only. They leave the app
+  only through core:ui `openReceiptLink` (a Custom Tab, sharing off) after the user confirms
+  in core:ui `ConfirmOpenReceiptLinkDialog` (one wording for every screen):
+  a receipt's "Open original" (`ReceiptRepository.originalLink`) and the "Receipt page" of
+  an import not done yet (`ImportRepository.pendingImportLink`); never printed on screen.
 - OkHttp only in `core:engine` (configuration fails elsewhere). No Firebase/ML Kit/GMS
   (`:app:checkNoTelemetry`).
 - The release build is optimized by R8 (`optimization { enable = true }` in

@@ -3,6 +3,7 @@ package io.eksoda.feature.insights
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.eksoda.core.designsystem.component.SectionCard
 
@@ -23,6 +24,7 @@ internal val LocalCardFolds = compositionLocalOf { CardFolds(emptySet()) {} }
 internal fun FoldableCard(
     card: InsightsCard,
     title: String,
+    modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -30,6 +32,7 @@ internal fun FoldableCard(
     val expanded = card !in folds.folded
     SectionCard(
         title = title,
+        modifier = modifier,
         action = action,
         expanded = expanded,
         onToggleExpanded = { folds.onToggle(card) },

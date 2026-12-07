@@ -74,6 +74,7 @@ import io.eksoda.core.ui.text.categoryName
 import io.eksoda.core.ui.text.dateFormatter
 import io.eksoda.core.ui.text.dayLabel
 import io.eksoda.core.ui.text.formatMoney
+import io.eksoda.core.ui.text.formatMultiple
 import io.eksoda.core.ui.text.formatPercent
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -94,6 +95,8 @@ fun HomeRoute(
     onSettingsClick: () -> Unit,
     onScanClick: () -> Unit,
     onManualExpenseClick: (String) -> Unit = {},
+    // "Where it went": Insights' categories card; Insights itself when not given.
+    onCategoriesClick: () -> Unit = onInsightsClick,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -111,6 +114,7 @@ fun HomeRoute(
             onScanClick = onScanClick,
             onRetry = viewModel::retry,
             onManualExpenseClick = onManualExpenseClick,
+            onCategoriesClick = onCategoriesClick,
         )
     }
 }
@@ -130,6 +134,8 @@ fun HomeScreen(
     onScanClick: () -> Unit,
     onRetry: () -> Unit,
     onManualExpenseClick: (String) -> Unit = {},
+    // "Where it went" opens Insights at its categories card, this month's.
+    onCategoriesClick: () -> Unit = onInsightsClick,
 ) {
     val today = state.today
     Column(
@@ -169,7 +175,7 @@ fun HomeScreen(
             }
             state.categories?.let { categories ->
                 if (categories.buckets.any { it.total.signum() > 0 }) {
-                    WhereItWentCard(categories, onInsightsClick)
+                    WhereItWentCard(categories, onCategoriesClick)
                 }
             }
             if (state.recent.isNotEmpty()) {
@@ -276,9 +282,18 @@ private fun PaceChange(pace: MonthPace, sameDay: LocalDate) {
         } else {
             val rounded = percent.setScale(0, RoundingMode.HALF_UP)
             val amount = formatPercent(rounded, locale, decimals = 0)
-            val (direction, words) = when (rounded.signum()) {
-                1 -> ChangeDirection.UP to stringResource(R.string.home_change_more, amount)
-                -1 -> ChangeDirection.DOWN to stringResource(R.string.home_change_less, amount)
+            // At least double: "27 times as much", easier to grasp than "2632% more".
+            val multiple = formatMultiple(percent, locale)
+            val (direction, words) = when {
+                multiple != null ->
+                    ChangeDirection.UP to stringResource(R.string.home_change_times, multiple)
+
+                rounded.signum() > 0 ->
+                    ChangeDirection.UP to stringResource(R.string.home_change_more, amount)
+
+                rounded.signum() < 0 ->
+                    ChangeDirection.DOWN to stringResource(R.string.home_change_less, amount)
+
                 else -> ChangeDirection.NONE to stringResource(R.string.home_change_same)
             }
             ChangeBadge(direction, words)

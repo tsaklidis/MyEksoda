@@ -362,6 +362,7 @@ private fun SortMenu(selected: ProductOrdering, onSelect: (ProductOrdering) -> U
                         Text(
                             stringResource(
                                 when (ordering) {
+                                    ProductOrdering.RECENT -> R.string.sort_recent
                                     ProductOrdering.NAME -> R.string.sort_name
                                     ProductOrdering.MOST_BOUGHT -> R.string.sort_most_bought
                                 },

@@ -37,6 +37,7 @@
     <string name="filter_category">Κατηγορία</string>
     <string name="filter_bought_at">Αγορά από</string>
     <string name="filter_bought_at_name">Από %1$s</string>
+    <string name="sort_recent">Πρόσφατες καταχωρίσεις</string>
     <string name="sort_name">Όνομα</string>
     <string name="sort_most_bought">Συχνότερες αγορές</string>
     <plurals name="product_bought">

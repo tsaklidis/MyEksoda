@@ -14,15 +14,18 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -34,15 +37,17 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,17 +56,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.eksoda.core.designsystem.component.TooltipIconButton
 import io.eksoda.core.designsystem.theme.EksodaTheme
 import kotlinx.coroutines.delay
 
@@ -74,13 +82,13 @@ fun ScanRoute(
     viewModel: ScanViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val haptics = LocalHapticFeedback.current
+    val vibration = rememberScanVibration()
     val sound = rememberScanSound()
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 ScanEffect.Saved -> {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    vibration.play()
                     sound.play()
                 }
             }
@@ -169,7 +177,13 @@ fun ScanScreen(
                 )
             }
             Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-                TopBar(onClose = onClose, onShowImports = onShowImports)
+                TopBar(
+                    torchOn = state.torchOn,
+                    torchAvailable = hasPermission && torchAvailable,
+                    onTorch = { onEvent(ScanEvent.TorchToggled) },
+                    onClose = onClose,
+                    onShowImports = onShowImports,
+                )
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     if (state.readingPhoto) {
                         CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
@@ -183,7 +197,6 @@ fun ScanScreen(
                 }
                 BottomBar(
                     state = state,
-                    torchAvailable = hasPermission && torchAvailable,
                     onEvent = onEvent,
                     onPickPhoto = onPickPhoto,
                     onAddManual = onAddManual,
@@ -201,17 +214,47 @@ fun ScanScreen(
     }
 }
 
+/**
+ * Close, and on the other side the flashlight (when the camera has one) and the imports. The
+ * icon-only buttons have tooltips; Imports is spelled out.
+ */
 @Composable
-private fun TopBar(onClose: () -> Unit, onShowImports: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        IconButton(onClick = onClose) {
-            Icon(Icons.Default.Close, stringResource(R.string.scan_close), tint = Color.White)
-        }
-        IconButton(onClick = onShowImports) {
-            Icon(Icons.Default.History, stringResource(R.string.scan_imports), tint = Color.White)
+private fun TopBar(
+    torchOn: Boolean,
+    torchAvailable: Boolean,
+    onTorch: () -> Unit,
+    onClose: () -> Unit,
+    onShowImports: () -> Unit,
+) {
+    // Over the camera picture: white, whatever the theme.
+    CompositionLocalProvider(LocalContentColor provides Color.White) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TooltipIconButton(Icons.Default.Close, stringResource(R.string.scan_close), onClose)
+            Spacer(Modifier.weight(1f))
+            if (torchAvailable) {
+                TooltipIconButton(
+                    icon = if (torchOn) Icons.Default.FlashlightOff else Icons.Default.FlashlightOn,
+                    label = stringResource(
+                        if (torchOn) R.string.scan_torch_off else R.string.scan_torch_on,
+                    ),
+                    onClick = onTorch,
+                )
+            }
+            TextButton(
+                onClick = onShowImports,
+                colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+            ) {
+                Icon(
+                    Icons.Default.History,
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
+                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.scan_imports))
+            }
         }
     }
 }
@@ -273,63 +316,51 @@ private fun CameraRationale(
     }
 }
 
+/**
+ * The other ways in, each with its name under its icon (icons alone did not say what they do),
+ * and Done across the width.
+ */
 @Composable
 private fun BottomBar(
     state: ScanUiState,
-    torchAvailable: Boolean,
     onEvent: (ScanEvent) -> Unit,
     onPickPhoto: () -> Unit,
     onAddManual: () -> Unit,
     onDone: () -> Unit,
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.Black.copy(alpha = 0.6f))
-            .padding(horizontal = 8.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row {
-            if (torchAvailable) {
-                IconButton(onClick = { onEvent(ScanEvent.TorchToggled) }) {
-                    Icon(
-                        imageVector = if (state.torchOn) {
-                            Icons.Default.FlashlightOff
-                        } else {
-                            Icons.Default.FlashlightOn
-                        },
-                        contentDescription = stringResource(
-                            if (state.torchOn) R.string.scan_torch_off else R.string.scan_torch_on,
-                        ),
-                        tint = Color.White,
-                    )
-                }
-            }
-            IconButton(onClick = { onEvent(ScanEvent.PasteOpened) }) {
-                Icon(
-                    imageVector = Icons.Default.ContentPaste,
-                    contentDescription = stringResource(R.string.scan_paste),
-                    tint = Color.White,
-                )
-            }
-            IconButton(onClick = onPickPhoto, enabled = !state.readingPhoto) {
-                Icon(
-                    imageVector = Icons.Default.PhotoLibrary,
-                    contentDescription = stringResource(R.string.scan_photo),
-                    tint = Color.White,
-                )
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ScanAction(
+                icon = Icons.Default.ContentPaste,
+                label = stringResource(R.string.scan_paste),
+                onClick = { onEvent(ScanEvent.PasteOpened) },
+                modifier = Modifier.weight(1f),
+            )
+            ScanAction(
+                icon = Icons.Default.PhotoLibrary,
+                label = stringResource(R.string.scan_photo),
+                onClick = onPickPhoto,
+                enabled = !state.readingPhoto,
+                modifier = Modifier.weight(1f),
+            )
             // No receipt to scan (cash at a kiosk, a market stall): enter the expense by hand.
-            IconButton(onClick = onAddManual) {
-                Icon(
-                    imageVector = Icons.Default.EditNote,
-                    contentDescription = stringResource(R.string.scan_manual),
-                    tint = Color.White,
-                )
-            }
+            ScanAction(
+                icon = Icons.Default.EditNote,
+                label = stringResource(R.string.scan_manual),
+                onClick = onAddManual,
+                modifier = Modifier.weight(1f),
+            )
         }
-        Button(onClick = onDone) {
+        Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
             Text(
                 if (state.sentCount > 0) {
                     stringResource(R.string.scan_done_count, state.sentCount)
@@ -340,6 +371,45 @@ private fun BottomBar(
         }
     }
 }
+
+/** An icon in a round tile with its name under it, the whole of it one button. */
+@Composable
+private fun ScanAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .background(Color.White.copy(alpha = TILE_ALPHA), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = Color.White)
+        }
+        Text(
+            text = label,
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+        )
+    }
+}
+
+private const val TILE_ALPHA = 0.16f
+private const val DISABLED_ALPHA = 0.38f
 
 /** Slides up after each submission; stays longer when it offers "View". */
 @Composable

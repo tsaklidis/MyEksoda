@@ -58,6 +58,17 @@ class ProductListViewModelTest {
     }
 
     @Test
+    fun `the list starts with the last entered products, the pickers keep the name order`() =
+        runTest {
+            keepCollecting(viewModel.state)
+            viewModel.items.asSnapshot()
+
+            assertThat(products.filters.last().ordering).isEqualTo(ProductOrdering.RECENT)
+            assertThat(viewModel.state.value.filter.ordering).isEqualTo(ProductOrdering.RECENT)
+            assertThat(ProductFilter().ordering).isEqualTo(ProductOrdering.NAME)
+        }
+
+    @Test
     fun `filters apply at once, typed text after a pause`() = runTest {
         keepCollecting(viewModel.state)
         keepCollecting(viewModel.items)

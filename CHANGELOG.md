@@ -3,6 +3,34 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.24 - Clearer scanning and imports
+
+Install it over 0.3.23 as usual: your data stays.
+
+### Improved
+
+- **Scan actions have names.** Under the camera, "Paste a link", "From a photo" and "Without a
+  receipt" are written out under their icons, with "Done" below them. The flashlight and
+  "Imports" moved to the top of the screen.
+- **You feel each saved receipt.** A saved scan now gives two firm pulses instead of a light
+  tap, so you notice it while holding the phone over a receipt. Your phone's touch feedback
+  setting still applies: with it off, the phone stays still.
+- **"Where it went" shows where it went.** Tapping it on Home opens Insights on this month,
+  scrolled to the categories and their chart.
+- **Products start with your latest.** The Products tab now opens on "Recently added": the
+  products you entered most recently come first, including those on your latest receipt. Sorting by name or by most bought is
+  still in the sort menu.
+- **More about an import that is still waiting.** Each one says when you added it, and "Receipt
+  page" shows the receipt in your browser, so you can tell which one it is. The app asks
+  first, because the receipt link works like a password, and it never shows or copies the link.
+
+### Fixed
+
+- **Large changes read correctly.** A rise to 27 times last month's spending showed as
+  "2.632%" in Greek, which looks like a small number. From double upwards Home and Insights now
+  say "27.3 times as much", and large percentages, such as a budget used many times over, are
+  written without a thousands dot ("2632%").
+
 ## 0.3.23 - No stuck import notification on older phones
 
 Install it over 0.3.22 as usual: your data stays.

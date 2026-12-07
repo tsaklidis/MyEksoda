@@ -18,6 +18,8 @@
     <string name="insights_spending">Δαπάνες</string>
     <string name="insights_change_less">%1$s λιγότερα</string>
     <string name="insights_change_more">%1$s περισσότερα</string>
+    <!-- %1$s: how many times as much, "2,5" or "27" (at least 2). -->
+    <string name="insights_change_times">%1$s φορές περισσότερα</string>
     <string name="insights_change_same">Ίδια ποσά</string>
     <!-- %1$s: the previous period, "17–31 Οκτ"; %2$s: its spending. -->
     <string name="insights_change_than">σε σχέση με το διάστημα %1$s (%2$s)</string>

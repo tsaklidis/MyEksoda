@@ -18,6 +18,7 @@
     <string name="insights_spending">Spending</string>
     <string name="insights_change_less">%1$s less</string>
     <string name="insights_change_more">%1$s more</string>
+    <string name="insights_change_times">%1$s times as much</string>
     <string name="insights_change_same">The same</string>
     <string name="insights_change_than">vs %1$s (%2$s)</string>
     <string name="insights_no_previous">Nothing spent in %1$s</string>

@@ -3,6 +3,8 @@
 
     <!-- Only to read receipt QR codes, on the device. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The pulse that says a scanned receipt was saved (granted at install, never asked). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Paste and photo import still work on phones without a camera. -->
     <uses-feature
         android:name="android.hardware.camera"

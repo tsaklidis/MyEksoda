@@ -96,6 +96,36 @@ class ProductListsTest {
             assertThat(categorized.all { it.category?.id == category }).isTrue()
         }
 
+    /** Made then (by hand, in review) or bought then (a line entered then), first. */
+    @Test
+    fun `recently added puts the last entered product first`() = runTest {
+        val productLines = app.lines(receiptId).values.map { it.item }
+            .filter { it.productId != null }
+            .distinctBy { it.productId }
+        // One product on a line entered later (the receipt was imported at NOW)...
+        val relined = productLines[0]
+        // ...and one made later still, by hand or in review.
+        val created = checkNotNull(productLines[1].productId)
+        val db = app.database.openHelper.writableDatabase
+        db.execSQL(
+            "UPDATE receipt_item SET created_at = created_at + 1000 WHERE id = ?",
+            arrayOf(relined.id),
+        )
+        db.execSQL(
+            "UPDATE product SET created_at = created_at + 2000 WHERE id = ?",
+            arrayOf(created),
+        )
+
+        val recent = ProductFilter(ordering = ProductOrdering.RECENT)
+        val list = products.getProducts(recent).asSnapshot()
+
+        assertThat(list.take(2).map { it.id }).isEqualTo(listOf(created, relined.productId))
+        // The others tie, then go by name, as the name order does.
+        val byName = products.getProducts(ProductFilter()).asSnapshot().map { it.id }
+        assertThat(list.drop(2).map { it.id })
+            .isEqualTo(byName - setOf(created, checkNotNull(relined.productId)))
+    }
+
     @Test
     fun `the review list shows each line to review with its receipt and merchant`() = runTest {
         // A product line nobody has looked at yet.

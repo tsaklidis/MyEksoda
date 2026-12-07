@@ -124,6 +124,8 @@ class ReceiptRepositoryImpl @Inject constructor(
         check(importService.dismiss(id)) { "only a failed import can be dismissed" }
     }
 
+    override suspend fun pendingImportLink(id: String): String? = jobs.pendingLink(id)
+
     /**
      * `delete_receipt`: the receipt and its lines go; its import jobs stay, marked
      * `receipt_deleted`, so scanning the receipt again imports it again. The tombstone carries

@@ -77,13 +77,15 @@ fun formatAmount(amount: BigDecimal, locale: Locale): String {
 
 /**
  * A percentage for the locale with [decimals] places, without a sign: "18,7%" in Greek, "18.7%"
- * in English. The caller says "more" or "less" in words.
+ * in English. The caller says "more" or "less" in words. Never grouped: Greek groups thousands
+ * with a dot, so 2632% would read as "2.632%", a small decimal ("2632%" instead).
  */
 fun formatPercent(percent: BigDecimal, locale: Locale, decimals: Int = 1): String {
     val format = NumberFormat.getNumberInstance(locale).apply {
         minimumFractionDigits = decimals
         maximumFractionDigits = decimals
         roundingMode = RoundingMode.HALF_UP
+        isGroupingUsed = false
     }
     return format.format(percent.abs()) + "%"
 }

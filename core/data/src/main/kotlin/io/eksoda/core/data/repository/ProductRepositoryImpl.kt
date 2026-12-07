@@ -65,6 +65,8 @@ class ProductRepositoryImpl @Inject constructor(
         val merchantId = filter.merchant?.id
         return Pager(listPagingConfig(PAGE_SIZE)) {
             when (filter.ordering) {
+                ProductOrdering.RECENT -> products.pagingByRecent(key, categoryId, merchantId)
+
                 ProductOrdering.NAME -> products.pagingByName(key, categoryId, merchantId)
 
                 ProductOrdering.MOST_BOUGHT ->

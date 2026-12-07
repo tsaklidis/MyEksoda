@@ -37,6 +37,7 @@
     <string name="filter_category">Category</string>
     <string name="filter_bought_at">Bought at</string>
     <string name="filter_bought_at_name">At %1$s</string>
+    <string name="sort_recent">Recently added</string>
     <string name="sort_name">Name</string>
     <string name="sort_most_bought">Most bought</string>
     <plurals name="product_bought">
