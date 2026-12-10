@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" class="h-100">
+ <head>
+  <base href="https://e-invoicing.pegcloud.io">
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">            
+  <title>Pegasus e-Invoicing</title>
+  <meta name="description" content="Υπηρεσία Παροχής Ηλεκτρονικής Έκδοσης Στοιχείων">
+ </head>
+ <body class="d-flex flex-column h-100">
+  <header class="position-static bg-white border-bottom flex-column no-print shadow-sm bg-light mb-5 px-2 px-md-3 py-1">
+   <div class="container px-0 px-md-3 d-none d-md-block pt-3 pb-2">
+    <ul class="nav justify-content-end">
+     <li class="nav-item"><a class="nav-link text-secondary px-1 py-0" aria-current="page" href="./pegasus/einv01/login00.php"> <i class="fa-solid fa-right-to-bracket px-1"></i> <span class="text-peg-link small">Σύνδεση</span> </a></li>
+    </ul>
+   </div>
+   <div class="container px-0 px-md-3">
+    <nav class="main-navbar navbar navbar-expand-lg navbar-light d-print-none pt-0">
+     <div class="d-flex flex-nowrap">
+      <a class="navbar-brand" href="#"> <img src="images/logo.png" alt="e-Invoicing @ ΤΕΣΑΕ" title="e-Invoicing @ ΤΕΣΑΕ" class="peg-brand-img ms-3"> </a> <button class="navbar-toggler ml-auto collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation"> <span class="icon-bar top-bar"></span> <span class="icon-bar middle-bar"></span> <span class="icon-bar bottom-bar"></span> </button>
+     </div> 
+     <div class="collapse navbar-collapse justify-content-end  mt-4 mt-md-0" id="navbarNav">
+      <ul class="navbar-nav flex-none">
+       <li class="nav-item border-bottom border-bottom-sm-0"><a class="nav-link active text-decoration-underline" aria-current="page" href="./pegasus/einv02/search_invoice00.php">Αναζήτηση Παραστατικού</a></li>
+       <li class="nav-item dropdown"><a class="nav-link dropdown-toggle text-secondary" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">EL</a>
+        <ul class="dropdown-menu dropdown-menu-lg-end">
+         <li><a class="dropdown-item peg-active" href="?lang=el">EL</a></li>
+         <li><a class="dropdown-item " href="?lang=en">EN</a></li>
+        </ul></li>
+      </ul>
+      <ul class="nav justify-content-center d-md-none mt-3">
+       <li class="nav-item"><a class="nav-link text-secondary px-1 py-0" aria-current="page" href="./pegasus/einv01/login00.php"> <i class="fa-solid fa-right-to-bracket px-1"></i> <span class="text-primary small">Σύνδεση</span> </a></li>
+      </ul>
+     </div>
+    </nav>
+   </div>
+  </header>
+  <main class="flex-shrink-0">
+   <div class="container">
+    <div class="container my-4">
+     <form name="search_invoice_form" class="needs-validation" novalidate method="POST" action="pegasus/einv02/search_invoice01.php">
+      <div class="row">
+       <h3 class="mb-4 text-center d-block d-lg-none">Αναζήτηση Παραστατικού</h3>
+       <div class="mb-1">
+        <label for="auth_code" class="form-label">Συμβολοσειρά Αυθεντικοποίησης</label>
+        <div class="input-group has-validation">
+         <input name="auth_code" type="text" class="form-control" id="auth_code" value="" required> <button type="submit" class="btn btn-primary" name="search_invoice-btn" id="search_invoice-btn">Αναζήτηση</button>
+         <div class="invalid-feedback">Μη αποδεκτή τιμή</div>
+        </div>
+       </div>
+       <div>
+        <p class="alert alert-danger my-2 small">Το Παραστατικό που επιλέξατε δεν υπάρχει</p>
+       </div>
+      </div>
+     </form>
+    </div>
+   </div>
+  </main>
+  <footer class="footer mt-auto">
+   <div class="container-fluid small text-muted bg-light py-1">
+    <div class="row">
+     <div class="col-md text-center text-md-start">
+      <small> © <a target="_blank" href="https://www.tesae.gr" class="text-muted text-decoration-none">ΤΕΣΑΕ ΑΤΕ</a> Γ.Ε.ΜΗ : 2120301000 <a target="_blank" href="https://www.tesae.gr/%CE%BF%CF%81%CE%BF%CE%B9-%CF%87%CF%81%CE%AE%CF%83%CE%B7%CF%82" class="text-muted text-decoration-none">Όροι Χρήσης</a> </small>
+     </div>
+     <div class="col-md text-center text-md-end">
+      <small> Powered by <a target="_blank" href="http://www.pegasus.net.gr/" class="text-muted text-decoration-none">Pegasus Technology</a> </small>
+     </div>
+    </div>
+   </div>
+  </footer>
+ </body>
+</html>

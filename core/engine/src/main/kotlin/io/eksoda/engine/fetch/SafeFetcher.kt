@@ -131,7 +131,7 @@ public class SafeFetcher internal constructor(
     // synchronized block (acquire), and a slot with users is never dropped, so a request never
     // holds a slot that is no longer in the map. An idle slot is dropped once its last request
     // is an interval old, so the map holds only hosts in recent use, however many there are
-    // (any epsilondigital-<name> host is a provider host).
+    // (any epsilondigital-<name> or epsilondigital<n> host is a provider host).
     private val slots = HashMap<String, HostSlot>()
 
     /** Hosts with politeness state (tests). */

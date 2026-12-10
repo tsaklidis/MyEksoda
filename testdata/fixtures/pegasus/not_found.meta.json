@@ -1,0 +1,1 @@
+{"url": "https://e-invoicing.pegcloud.io/d/00000000000000000000000000001", "description": "The search page Pegasus answers for an unknown token (HTTP 200)", "expect": {"error": "receipt_not_found"}}
