@@ -74,6 +74,9 @@ public val PAYMENT_LABELS: Map<String, PaymentMethod> = index(
     "ΚΑΤΑΘΕΣΗ" to PaymentMethod.BANK,
     // myDATA 1, a domestic payment account (iView / Oxygen).
     "Τραπεζική κατάθεση σε λογαριασμό εσωτερικού" to PaymentMethod.BANK,
+    // myDATA 1 by its own name (Pegasus).
+    "Επαγγελματικός Λογαριασμός Πληρωμών Ημεδαπής" to PaymentMethod.BANK,
+    "Επαγ. Λογαριασμός Πληρωμών Ημεδαπής" to PaymentMethod.BANK,
     "ΕΠΙ ΠΙΣΤΩΣΕΙ" to PaymentMethod.OTHER,
     "ΕΠΙΤΑΓΗ" to PaymentMethod.OTHER,
 )
@@ -86,10 +89,18 @@ public val CURRENCY_LABELS: Map<String, String> = index(
 
 private const val CURRENCY_CODE_LENGTH = 3
 
-/** (myDATA code or null, kind) for a printed document type label. */
+/** A trailing abbreviation in parentheses ("Δελτίο Αποστολής (ΔΑ)", Pegasus). */
+private val TRAILING_ABBREVIATION = Regex("""\s*\([^()]*\)\s*$""")
+
+/**
+ * (myDATA code or null, kind) for a printed document type label. A label with a trailing
+ * abbreviation in parentheses is looked up again without it, so "Δελτίο Αποστολής (ΔΑ)" is the
+ * delivery note it names (and refused as one), not an unknown type.
+ */
 public fun documentType(label: String?): Pair<String?, DocumentKind> {
     val key = normalizeText(label.orEmpty())
     val code = DOCUMENT_TYPE_LABELS[key]
+        ?: DOCUMENT_TYPE_LABELS[normalizeText(label.orEmpty().replace(TRAILING_ABBREVIATION, ""))]
     if (code != null) return code to documentKind(code)
     // Combined or unknown labels: decide the kind from keywords. Refunds and returns
     // ("ΑΠΟΔΕΙΞΗ ΕΠΙΣΤΡΟΦΗΣ") reduce spending; cancellations are left for review.

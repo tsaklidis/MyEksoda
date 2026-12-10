@@ -70,6 +70,7 @@ class CriticalJourneysTest {
                     "impact",
                     "iview",
                     "parochos",
+                    "pegasus",
                     "primer",
                     "rapidsign",
                     "s1ecos",

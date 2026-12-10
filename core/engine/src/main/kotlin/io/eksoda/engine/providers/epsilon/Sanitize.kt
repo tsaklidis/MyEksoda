@@ -76,7 +76,7 @@ internal suspend fun fetchXml(
     )
 }
 
-/** Epsilon Digital e-receipt provider (epsilondigital-<merchant>.epsilonnet.gr). */
+/** Epsilon Digital e-receipt provider (epsilondigital-<merchant>.epsilonnet.gr, [HOST_PATTERN]). */
 public val EPSILON: Provider = Provider(
     code = PROVIDER_CODE,
     hosts = HOSTS,

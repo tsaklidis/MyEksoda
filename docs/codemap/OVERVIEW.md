@@ -11,7 +11,7 @@ line range. Keep this file current when a change adds a module, a pipeline step 
 
 Your receipts never leave the phone: no account, no analytics, no crash reporting.
 The only network traffic is HTTPS GETs to the receipt providers (Impact, s1ecos, Entersoft,
-AADE, Epsilon Digital, Parochos, RapidSign, iView; and Primer, asked with a JSON POST of the
+AADE, Epsilon Digital, Parochos, RapidSign, iView, Pegasus; and Primer, asked with a JSON POST of the
 receipt's UID to its API host), and, only when the user turns household sync on, encrypted sessions with
 the household's phones on the local network (private addresses, never the internet).
 The one other request is the update check: a GET to `api.github.com` for the latest release,
@@ -163,7 +163,7 @@ right after its identity checks and before reading amounts, which a delivery not
 (Impact, Epsilon/Parochos, Entersoft, AADE FHM); `parseWithLayouts` calls it again on the
 parsed receipt, so a layout that forgets cannot store one.
 
-Providers: `engine/providers/{impact,s1ecos,entersoft,aadefhm,epsilon,parochos,rapidsign,iview,primer}/` each with
+Providers: `engine/providers/{impact,s1ecos,entersoft,aadefhm,epsilon,parochos,rapidsign,iview,primer,pegasus}/` each with
 `Urls.kt` (recognize), `Parser.kt` (layouts → `CanonicalReceipt`), `Sanitize.kt`; Impact also
 `Labels.kt`, `Views.kt`. Shared: `Base.kt` (`Provider`, `Layout`, `UrlIdentity`,
 `maskUrl`), `Registry.kt` (`REGISTRY`), `Html.kt` (`textOf`, `linesOf`: text split at `<br>`,
@@ -175,9 +175,10 @@ must bring its own `fetchDocument` (it allows the link's own host only). A patte
 serves no receipts fails at the fetch like any unreadable link; one that does not resolve is
 retried like any network failure (DNS cannot tell a host that does not exist from a resolver
 outage, so a DNS failure never refuses a link).
-Epsilon Digital (any `epsilondigital-<name>.epsilonnet.gr` host, `HOST_PATTERN`; the hosts
-known to serve receipts, one merchant's such as `-sklavenitis`, `-abmarket`, `-marketin` or
-shared ones such as `-3rd` and `-3rdpartb`, are `HOSTS`) is not
+Epsilon Digital (any `epsilondigital-<name>.epsilonnet.gr` or numbered
+`epsilondigital<n>.epsilonnet.gr` host, `HOST_PATTERN`; the hosts known to serve receipts, one
+merchant's such as `-sklavenitis`, `-abmarket`, `-marketin` or shared ones such as `-3rd`,
+`-3rdpartb` and `epsilondigital30`, are `HOSTS`) is not
 read from its viewer page (behind a Cloudflare Turnstile check) but from the receipt's detailed
 myDATA XML (`/filedocument/GetInvoiceDocDetailed/<uuid>`, Jsoup XML parser). The XML has no
 time of day (the time is the date only) and often no merchant name (merchant hosts never send
@@ -277,6 +278,25 @@ code zeroed, the buyer (`counterpart`, in the view and the submitted document), 
 the issuer's representative and contacts faked (a sole trader's, which are the business's own
 name and VAT, stay). Its fixtures are `.json` (`FixturesTest`, `DriftTest`: each value blanked
 or garbled, each key and item removed; core:data `FixtureFetcher.serveJson`).
+Pegasus e-invoicing (`e-invoicing.pegcloud.io`, TESAE): the link is `/d/<29 letters and
+digits>`, the access token in any case (canonicalized to upper case), not the UID, and the page
+never prints it, so there is no link to compare (`pegasus/Urls.kt`). The page is one Bootstrap
+document (`div.invoice.search-invoice`, `pegasus/Parser.kt`): the issuer's block (name, address
+with "ΤΚ.", GEMI, VAT and tax office), the header row (type label, series and number, issue date
+and time: `EXACT`), the lines by their heading's labels (net, VAT rate, VAT, total; item code
+under each line), the payments ("<method> <amount>"), the VAT breakdown, the totals in bold-label
+rows, and the UID ("Αναγνωριστικό") and MARK. Each line is printed twice, as a desktop row and a
+mobile list of labeled values, and the two must agree (`crossChecked`). Amounts have a decimal
+comma. Type labels carry their abbreviation ("Απόδειξη Λιανικής Πώλησης (ΑΛΠ)"): `documentType`
+looks a label up again without a trailing "(…)", so a delivery note "Δελτίο Αποστολής (ΔΑ)" is
+refused as one. The cancellation note is always on the page, hidden (`d-none`) unless the
+document is cancelled (any note with its wording), which is refused (`not_a_purchase`). The
+loading and delivery blocks (the delivery address is the buyer's) are never read; the sanitizer
+fakes every "Στοιχεία …" block but the movement details, the signature (any case or length;
+also in the print button's `onclick`), the inline images (the QR image encodes the signature),
+every text in the payment rows beside the method and amount (`rowsAfterTitle`, shared with the
+parser), and removes HTML comments. An unknown token answers the search page, "Το Παραστατικό που επιλέξατε δεν
+υπάρχει" (`receipt_not_found`).
 Fixtures: `testdata/fixtures/<provider>/` (sample page + expected JSON), edited with the parser.
 `EpsilonTest` compares its fixture with the golden JSON and, on a difference, writes the
 actual output to `core/engine/build/golden/` for review.
