@@ -40,11 +40,14 @@ import io.eksoda.engine.text.pyIsDigit
 import io.eksoda.engine.text.pyStrip
 import io.eksoda.engine.url.parseSubmittedUrl
 import io.eksoda.engine.validation.DISCOUNT_UNREADABLE
+import io.eksoda.engine.validation.LINE_TOLERANCE
 import io.eksoda.engine.validation.inferPriceBasis
+import io.eksoda.engine.validation.lineExpectedGross
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.ZoneId
 import java.util.Locale
 import io.eksoda.engine.mydata.paymentMethod as mydataPaymentMethod
@@ -80,6 +83,8 @@ private val DATE_ORDER = mapOf(
     (Culture.EN to "commercial") to DateOrder.DMY,
     (Culture.EN to "tax") to DateOrder.MDY,
 )
+
+private const val CENT_SCALE = 2
 
 /** The rates a VAT category's name ends with: "ΦΠΑ Κανονικός (24/17)%" → 24 and 17. */
 private val VAT_CATEGORY_RATES = Regex("""\((\d{1,2}(?:/\d{1,2})*)\)\s*%?\s*$""")
@@ -158,6 +163,11 @@ private class Builder(
 ) {
     /** Conditions the user should see, as warnings (validation turns them into issues). */
     private val notices = LinkedHashSet<Notice>()
+
+    /** "Σύνολο Εκπτώσεων" (commercial view only), read once for the lines and the totals. */
+    private val allowances: BigDecimal? by lazy {
+        discount(c.summary["TotalAllowances"], "commercial.summary.TotalAllowances")
+    }
 
     // --- helpers --------------------------------------------------------------------------------
     fun num(text: String?, where: String): BigDecimal? = amount(text, culture, where)
@@ -350,9 +360,12 @@ private class Builder(
             )
         }
         if (t.lines.isEmpty()) throw FormatChanged("the receipt has no lines")
-        val lines = c.lines.zip(t.lines).mapIndexed { index, (commercial, tax) ->
+        val parsed = c.lines.zip(t.lines).mapIndexed { index, (commercial, tax) ->
             line(index + 1, commercial, tax)
         }
+        // A page with a discount column says per line what was taken off, even when it is nothing.
+        val printsDiscounts = c.lines.any { Labels.LINE_DISCOUNT in it }
+        val lines = if (printsDiscounts) parsed else withAllowances(parsed, allowances)
         // Most merchants print unit prices with VAT (0.622 kg × 7.21 = 4.48 gross); some print
         // them before VAT (an e-shop, 1 × 48.32 = the net, observed 2026-11-27). The page does
         // not say which: the basis more of the receipt's lines fit, with VAT on a tie.
@@ -368,7 +381,10 @@ private class Builder(
         fun taxAmount(key: String): BigDecimal? = num(t[key], where)?.let { signed(it, negative) }
         val net = signed(requiredNum(t, "net", "$where net"), negative)
         val vat = signed(requiredNum(t, "vat", "$where VAT"), negative)
-        val gross = requiredNum(c, "Total", "$where total")
+        // Pages without a `Total` column print the line's final amount (checked below).
+        val printsFinal = "Total" !in c && Labels.LINE_FINAL_ELISE in c
+        val totalKey = if (printsFinal) Labels.LINE_FINAL_ELISE else "Total"
+        val gross = requiredNum(c, totalKey, "$where total")
         agree(num(c["NetTotal"] ?: c[Labels.LINE_NET_TOTAL_ELISE], where), net, "$where net")
         agree(num(c["VATTotal"], where), vat, "$where VAT")
 
@@ -431,7 +447,23 @@ private class Builder(
             annotationCode = normalizeCode(t["detail_type"]),
             vatExemptionCode = normalizeCode(t["vat_exemption"]),
             raw = raw,
-        )
+        ).also {
+            if (printsFinal) {
+                requireFinalIsGross(it, where)
+                // Read as the line's gross; with a `Total` column it stays format drift.
+                this.c.unknown.remove("commercial.line.${Labels.LINE_FINAL_ELISE}")
+            }
+        }
+    }
+
+    /**
+     * [Labels.LINE_FINAL_ELISE] is named a net; it is read as the line's gross only when it is the
+     * line's net plus its taxes. Anything else is a meaning not seen yet.
+     */
+    private fun requireFinalIsGross(line: Line, where: String) {
+        if ((lineExpectedGross(line) - line.gross).abs() > LINE_TOLERANCE) {
+            throw FormatChanged("$where: the final amount is not the line's net plus its taxes")
+        }
     }
 
     /**
@@ -485,7 +517,7 @@ private class Builder(
             digitalFee = num(s["digital_fee"], "summary"),
             deductions = num(s["deductions"], "summary"),
             // "Σύνολο Εκπτώσεων" (commercial view only).
-            discount = discount(c.summary["TotalAllowances"], "commercial.summary.TotalAllowances"),
+            discount = allowances,
         )
     }
 
@@ -579,6 +611,37 @@ private class Builder(
             )
         }
     }
+}
+
+/**
+ * Some pages print no line discount, only the receipt's [allowances] ("Σύνολο Εκπτώσεων"; a
+ * pharmacy e-shop, observed 2026-12-10: 3 × 12,07 = 36,21, paid 17,07, 19,14 off). On such a page
+ * (no discount column), when the lines that fall short of quantity × unit price fall short by
+ * exactly that sum, each shortfall is its line's discount. Otherwise the lines stay as printed
+ * (and validation reports a unit price that does not fit): a line paid more than its quantity ×
+ * unit price, or a sum that differs, means the prices are not read the way assumed here.
+ */
+internal fun withAllowances(lines: List<Line>, allowances: BigDecimal?): List<Line> {
+    if (allowances == null || allowances.signum() <= 0) return lines
+    // Within a cent is rounding (0.622 kg × 7.21 = 4.4846, printed 4.48), not a discount.
+    val shortfalls = lines.map { line -> shortfall(line)?.takeIf { it.abs() > LINE_TOLERANCE } }
+    val sum = shortfalls.filterNotNull().fold(BigDecimal.ZERO, BigDecimal::add)
+    val explained =
+        shortfalls.all { it == null || it.signum() > 0 } && sum.compareTo(allowances) == 0
+    return if (!explained) {
+        lines
+    } else {
+        lines.zip(shortfalls).map { (line, off) ->
+            off?.let { line.copy(grossBeforeDiscount = line.gross + it, discount = it) } ?: line
+        }
+    }
+}
+
+/** Quantity × unit price (to the cent) minus the line's gross, or null without either. */
+private fun shortfall(line: Line): BigDecimal? {
+    val price = line.unitPrice ?: return null
+    val quantity = line.quantity ?: return null
+    return (quantity * price).setScale(CENT_SCALE, RoundingMode.HALF_UP) - line.gross
 }
 
 /** The canonical form of a link printed on the page, or null if it is not an Impact link. */

@@ -1,0 +1,236 @@
+{
+  "branch": {
+    "address": {
+      "city": "Αθήνα",
+      "country": null,
+      "number": null,
+      "postal_code": "11632",
+      "street": "Φιλολάου 113"
+    },
+    "number": "2"
+  },
+  "coverage": {
+    "cross_checked": true,
+    "issue_time": "exact",
+    "line_items": true,
+    "line_tax_amounts": true,
+    "mydata_registered": true,
+    "official_codes": true
+  },
+  "culture": "el",
+  "document": {
+    "currency": "EUR",
+    "formatted_number": "ΑΛΠW1-2368603",
+    "issued_at": "2026-12-09T10:16:00+02:00",
+    "issued_date": "2026-12-09",
+    "kind": "sale",
+    "number": "368603",
+    "series": "ΑΛΠW1-2",
+    "type_code": "11.1",
+    "type_label": null
+  },
+  "identity": {
+    "cancellation_mark": null,
+    "mark": "400016319213331",
+    "source_key": null,
+    "transmission_failure": false,
+    "uid": "62B507D078553CAA55A4A3A7AAC925A5D0F27F58"
+  },
+  "issuer": {
+    "activity": "ΦΑΡΜΑΚΕΙΟ",
+    "address": {
+      "city": "Αθήνα",
+      "country": null,
+      "number": null,
+      "postal_code": "11632",
+      "street": "Φιλολάου 113"
+    },
+    "country_code": "GR",
+    "gemi_number": "121698403000",
+    "legal_name": "ΦΑΡΜΑΚΕΙΑ ΤΡΙΑΝΤΑΦΥΛΛΑ ΓΕΡΑΣΙΜΟΥ και ΣΙΑ Ο.Ε.",
+    "tax_office": "ΚΕΦΟΔΕ ΑΤΤΙΚΗΣ",
+    "vat_number": "092633016"
+  },
+  "lines": [
+    {
+      "annotation_code": null,
+      "barcode": null,
+      "deductions": null,
+      "description": "Otrisalin Promo Εύκαμπτα Ανταλλακτικά για Συσκευή Ρινικής Απόφραξης, 30τεμ (20+10 Δώρο)",
+      "digital_fee": null,
+      "discount": "19.14",
+      "fees": null,
+      "gross": "17.07",
+      "gross_before_discount": "36.21",
+      "line_number": 1,
+      "line_type_code": "0",
+      "merchant_product_code": "1009469",
+      "net": "13.77",
+      "other_taxes": null,
+      "quantity": "3.0000",
+      "raw": {
+        "commercial.Code": "1009469",
+        "commercial.Description1": "Otrisalin Promo Εύκαμπτα Ανταλλακτικά για Συσκευή Ρινικής Απόφραξης, 30τεμ (20+10 Δώρο)",
+        "commercial.EliseCore-Details-NetTotalAfterInlineALCs": "17,07",
+        "commercial.NetTotal": "13,77",
+        "commercial.Quantity": "3,00",
+        "commercial.UnitPrice": "12,07",
+        "commercial.VatCategory": "24",
+        "tax.code": "1009469",
+        "tax.deduction_right": "Ναι",
+        "tax.description": "Otrisalin Promo Εύκαμπτα Ανταλλακτικά για Συσκευή Ρινικής Απόφραξης, 30τεμ (20+10 Δώρο)",
+        "tax.line_number": "1",
+        "tax.line_type_code": "0",
+        "tax.net": "13,77",
+        "tax.not_vat_relevant": "Όχι",
+        "tax.quantity": "3,0000",
+        "tax.unit_code": "1",
+        "tax.vat": "3,30",
+        "tax.vat_category": "1"
+      },
+      "stamp_duty": null,
+      "unit": "piece",
+      "unit_code": "1",
+      "unit_label": null,
+      "unit_price": "12.07",
+      "unit_price_basis": "gross",
+      "vat": "3.30",
+      "vat_category_code": "1",
+      "vat_exemption_code": null,
+      "vat_rate": "24",
+      "withheld": null
+    }
+  ],
+  "notices": [],
+  "parser_version": "impact/1",
+  "payments": [
+    {
+      "amount": "17.07",
+      "derived": false,
+      "method": "other",
+      "method_code": "5",
+      "method_label": "Επί Πιστώσει",
+      "tip": "0"
+    }
+  ],
+  "provider_code": "impact",
+  "provider_payload": {
+    "commercial": {
+      "branch": {
+        "City": "Αθήνα",
+        "Postal": "11632",
+        "Street": "Φιλολάου 113"
+      },
+      "certification": {
+        "Mark": "400016319213331",
+        "ServiceSupplier": "Impact SA https://www.einvoicing.gr",
+        "Uid": "62B507D078553CAA55A4A3A7AAC925A5D0F27F58"
+      },
+      "head_office": {
+        "City": "Αθήνα",
+        "Postal": "11632",
+        "Street": "Φιλολάου 113"
+      },
+      "identity": {
+        "DateIssued": "09/12/2026 10:16 π.μ.",
+        "IssuerFormatedInvoiceSeriesNumber": "ΑΛΠW1-2368603"
+      },
+      "issuer": {
+        "Activities": "ΦΑΡΜΑΚΕΙΟ",
+        "Emails": "info@ofarmakopoiosmou.gr",
+        "GeneralCommercialRegistryNumber": "121698403000",
+        "Phones": "2107017720",
+        "RegisteredName": "ΦΑΡΜΑΚΕΙΑ ΤΡΙΑΝΤΑΦΥΛΛΑ ΓΕΡΑΣΙΜΟΥ και ΣΙΑ Ο.Ε.",
+        "TaxOffice": "ΚΕΦΟΔΕ ΑΤΤΙΚΗΣ",
+        "Vat": "EL092633016"
+      },
+      "summary": {
+        "CurrencyCode": "EUR",
+        "TotalAllowances": "19,14",
+        "TotalGrossValue": "17,07",
+        "TotalNetAmount": "13,77",
+        "TotalVATAmount": "3,30"
+      }
+    },
+    "tax": {
+      "header": {
+        "currency": "EUR",
+        "issue_date": "9/12/2026",
+        "number": "368603",
+        "self_billing": "Όχι",
+        "series": "ΑΛΠW1-2",
+        "type_code": "11.1"
+      },
+      "identifiers": {
+        "mark": "400016319213331",
+        "transmission_failure": "0",
+        "uid": "62B507D078553CAA55A4A3A7AAC925A5D0F27F58"
+      },
+      "issuer": {
+        "branch": "2",
+        "country": "GR",
+        "vat": "092633016"
+      },
+      "summary": {
+        "deductions": "0,00",
+        "digital_fee": "0,00",
+        "fees": "0,00",
+        "gross": "17,07",
+        "net": "13,77",
+        "other_taxes": "0,00",
+        "vat": "3,30",
+        "withheld": "0,00"
+      }
+    }
+  },
+  "source_url": "https://einvoice.impact.gr/p/EL092633016/BFD7CF7CDAD7E51406DB3ADFBAC4E76B894D133B/00000000000000000000000000000000",
+  "totals": {
+    "deductions": "0.00",
+    "digital_fee": "0.00",
+    "discount": "19.14",
+    "fees": "0.00",
+    "gross": "17.07",
+    "gross_before_discount": null,
+    "net": "13.77",
+    "other_taxes": "0.00",
+    "stamp_duty": null,
+    "vat": "3.30",
+    "withheld": "0.00"
+  },
+  "unknown_fields": {
+    "commercial.header.Branch": "Εδρα",
+    "commercial.header.EliseCore-Issuer-Faxes": "eshop: 2130247642 Pharmacy pagrati: 2107017720 Pharmacy monastiraki: 2102158282",
+    "commercial.identity.DocumentType": "Απόδειξη Λιανικής Πώλησης-Δα απο (Web Site) -WMS1-2",
+    "commercial.payment.AmountAC": "17,07",
+    "commercial.payment.ExchangeCurrencyRate": "1,00000",
+    "commercial.payment.TotalPieces": "3",
+    "commercial.payment.TransactionPaymentTerms": "Πληρωμή με Skroutz",
+    "commercial.summary.EliseCore-Summaries-TotalCharges": "0,00",
+    "tax.header.Ένδειξη Είσπραξης Τρίτων": "Όχι",
+    "tax.header.Ένδειξη Παραστατικού Διακίνησης": "Ναι",
+    "tax.header.Ώρα Έναρξης Αποστολής": "10:16:16",
+    "tax.header.Αριθμός": "0",
+    "tax.header.Εγκατάσταση έναρξης διακίνησης (Εκδότη)": "2",
+    "tax.header.Εγκατάσταση ολοκλήρωσης διακίνησης (Λήπτη)": "0",
+    "tax.header.Ημερομηνία Έναρξης Αποστολής": "9/12/2026",
+    "tax.header.Ισοτιμία": "1,00000",
+    "tax.header.Οδός": "Κύπρου 12Α",
+    "tax.header.Πόλη": "Αθήνα",
+    "tax.header.Σκοπός Διακίνησης": "1",
+    "tax.header.Συσχετιζόμενα Παραστατικά": "",
+    "tax.header.ΤΚ": "18345",
+    "tax.issuer.Αριθμός": "0",
+    "tax.issuer.Επωνυμία": "ΦΑΡΜΑΚΕΙΑ ΤΡΙΑΝΤΑΦΥΛΛΑ ΓΕΡΑΣΙΜΟΥ και ΣΙΑ Ο.Ε.",
+    "tax.issuer.Οδός": "Φιλολάου 113",
+    "tax.issuer.Πόλη": "Αθήνα",
+    "tax.issuer.ΤΚ": "11632"
+  },
+  "vat_breakdown": [
+    {
+      "category_code": "1",
+      "net": "13.77",
+      "rate": "24.00",
+      "vat": "3.30"
+    }
+  ]
+}
