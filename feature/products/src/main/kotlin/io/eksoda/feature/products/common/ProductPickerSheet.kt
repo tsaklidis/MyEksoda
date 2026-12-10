@@ -77,7 +77,7 @@ internal fun ProductPickerSheet(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
-            PickerSearchField(query, onQueryChange)
+            PickerSearchField(query, onQueryChange, stringResource(R.string.products_search))
             LazyColumn(modifier = Modifier.weight(1f)) {
                 items(count = items.itemCount, key = items.itemKey { it.id }) { index ->
                     val product = items[index] ?: return@items
@@ -135,11 +135,11 @@ internal fun productSupporting(product: Product): String? {
 }
 
 @Composable
-private fun PickerSearchField(query: String, onChange: (String) -> Unit) {
+internal fun PickerSearchField(query: String, onChange: (String) -> Unit, placeholder: String) {
     TextField(
         value = query,
         onValueChange = onChange,
-        placeholder = { Text(stringResource(R.string.products_search)) },
+        placeholder = { Text(placeholder) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         trailingIcon = {
             if (query.isNotEmpty()) {
