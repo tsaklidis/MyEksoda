@@ -12,6 +12,7 @@ import assertk.assertions.isNull
 import io.eksoda.engine.FormatChanged
 import io.eksoda.engine.InconsistentSource
 import io.eksoda.engine.TestData
+import io.eksoda.engine.UnsupportedUrlFormat
 import io.eksoda.engine.canonical.PriceBasis
 import io.eksoda.engine.providers.REGISTRY
 import io.eksoda.engine.validation.validate
@@ -272,6 +273,131 @@ class ImpactTest {
         assertThat(result.html).contains("ΚΑΤΣΙΜΙΔΗ 68")
         assertThat(parseHtml(result.html, eshopIdentity).totals.gross.toPlainString())
             .isEqualTo("59.92")
+    }
+
+    // --- A pharmacy e-shop receipt (observed 2026-12-10) ---------------------------------------
+
+    /** 3 × 12.07 = 36.21, paid 17.07: no line Total or discount column, 19.14 allowances. */
+    private val pharmacy = directory.resolve("pharmacy_1_line_allowances.html").readText()
+    private val pharmacyIdentity = identityOf("pharmacy_1_line_allowances")
+    private val pharmacyLink = "https://einvoice.impact.gr/p/EL092633016/" +
+        "BFD7CF7CDAD7E51406DB3ADFBAC4E76B894D133B/$FAKE_GUID"
+
+    /** The line's "Τελικό" cell and the receipt's allowances cell. */
+    private val finalCell =
+        "order: 990;  \"> <span class=\"inner\"> <span class=\"value\"> 17,07 </span>"
+    private val allowancesCell = "<td class=\"value\">19,14</td>"
+
+    @Test
+    fun `a link with the page title glued to its GUID is the receipt's link`() {
+        val titles = listOf(
+            "EL092633016_2026-12-09_ΑΛΠW1-2_1",
+            // Percent-encoded, in another case, with a trailing slash.
+            "el092633016_2026-12-09_%CE%91%CE%9B%CE%A0W1-2_1/",
+            // An invoice names the buyer after the issuer.
+            "EL092633016_EL000000000_2026-12-09_ΤΠΙ1_1",
+        )
+        for (title in titles) {
+            val (provider, identity) = REGISTRY.resolveUrl(pharmacyLink + title)
+            assertThat(provider.code, name = title).isEqualTo(PROVIDER_CODE)
+            assertThat(identity.canonicalUrl, name = title).isEqualTo(pharmacyLink)
+            assertThat(identity.issuerVat, name = title).isEqualTo("092633016")
+        }
+    }
+
+    @Test
+    fun `anything else glued to the GUID is not a receipt link`() {
+        val suffixes = listOf(
+            // Another issuer's title, a title without its date, any other text.
+            "EL000000001_2026-12-09_ΑΛΠW1-2_1",
+            "EL092633016_ΑΛΠW1-2_1",
+            "EL092633016_2026-12-09_",
+            "abc",
+            "EL092633016_2026-12-09_A/B",
+        )
+        for (suffix in suffixes) {
+            assertFailure { REGISTRY.resolveUrl(pharmacyLink + suffix) }
+                .isInstanceOf<UnsupportedUrlFormat>()
+        }
+    }
+
+    @Test
+    fun `without a Total column the line's final amount is its gross`() {
+        assertThat(pharmacy).contains(finalCell)
+        val line = parseHtml(pharmacy, pharmacyIdentity).lines.single()
+        assertThat(line.gross.toPlainString()).isEqualTo("17.07")
+        assertThat(line.net?.toPlainString()).isEqualTo("13.77")
+        assertThat(line.vat?.toPlainString()).isEqualTo("3.30")
+        // A final amount that is not the net plus the taxes means something not seen yet.
+        val other = pharmacy.replace(finalCell, finalCell.replace("17,07", "13,77"))
+        assertFailure { parseHtml(other, pharmacyIdentity) }.isInstanceOf<FormatChanged>()
+    }
+
+    @Test
+    fun `beside a Total column the final amount is not read and is reported as drift`() {
+        val finalKey = "commercial.line.${Labels.LINE_FINAL_ELISE}"
+        // Read as the gross, it is a known field.
+        assertThat(parseHtml(pharmacy, pharmacyIdentity).unknownFields.keys)
+            .doesNotContain(finalKey)
+        val finalTd = "<td class=\"text-right field-${Labels.LINE_FINAL_ELISE}\""
+        assertThat(pharmacy).contains(finalTd)
+        val totalTd =
+            "<td class=\"text-right field-Total\"><span class=\"value\"> 17,07 </span></td>"
+        val withTotal = pharmacy.replace(finalTd, totalTd + finalTd)
+            .replace(finalCell, finalCell.replace("17,07", "99,99"))
+        val receipt = parseHtml(withTotal, pharmacyIdentity)
+        assertThat(receipt.lines.single().gross.toPlainString()).isEqualTo("17.07")
+        assertThat(receipt.unknownFields[finalKey]).isEqualTo("99,99")
+    }
+
+    @Test
+    fun `allowances that are exactly the lines' shortfall become the line discounts`() {
+        val receipt = parseHtml(pharmacy, pharmacyIdentity)
+        val line = receipt.lines.single()
+        assertThat(line.discount?.toPlainString()).isEqualTo("19.14")
+        assertThat(line.grossBeforeDiscount?.toPlainString()).isEqualTo("36.21")
+        assertThat(line.unitPriceBasis).isEqualTo(PriceBasis.GROSS)
+        assertThat(receipt.totals.discount?.toPlainString()).isEqualTo("19.14")
+        assertThat(validate(receipt)).isEmpty()
+    }
+
+    @Test
+    fun `allowances that do not explain the lines leave them as printed`() {
+        assertThat(pharmacy).contains(allowancesCell)
+        for (allowances in listOf("10,00", "0,00", "n/a")) {
+            val page = pharmacy.replace(allowancesCell, allowancesCell.replace("19,14", allowances))
+            val receipt = parseHtml(page, pharmacyIdentity)
+            val line = receipt.lines.single()
+            assertThat(line.discount, name = allowances).isNull()
+            assertThat(line.grossBeforeDiscount, name = allowances).isNull()
+        }
+        // The unit price is then reported as not fitting the line.
+        val page = pharmacy.replace(allowancesCell, allowancesCell.replace("19,14", "10,00"))
+        assertThat(validate(parseHtml(page, pharmacyIdentity)).map { it.code to it.lineNumber })
+            .containsExactly("unit_price_mismatch" to 1)
+    }
+
+    @Test
+    fun `a page with a discount column is never given discounts from the allowances`() {
+        // mymarket prints line 7's discount and the same total: nothing is derived.
+        val receipt = parseHtml(discounted, discountedIdentity)
+        assertThat(receipt.lines.mapNotNull { it.discount?.toPlainString() })
+            .containsExactly("7.38")
+        // Even printed as zero, line 7's 7.38 shortfall (the allowances) is not taken as one.
+        assertThat(discounted).contains(discountCell)
+        val zero = discounted.replace(discountCell, discountCell.replace("7,38", "0,00"))
+        assertThat(parseHtml(zero, discountedIdentity).lines.mapNotNull { it.discount }).isEmpty()
+    }
+
+    @Test
+    fun `sanitizing replaces the e-shop order number`() {
+        val printed = "<span class=\"value\">000000-0000000</span>"
+        assertThat(pharmacy).contains(printed)
+        val raw = pharmacy.replace(printed, printed.replace("000000-0000000", "123456-7654321"))
+        val result = sanitizeHtml(raw)
+        assertThat(result.html).doesNotContain("123456-7654321")
+        assertThat(result.html).contains(printed)
+        assertThat(result.replaced["order"]).isEqualTo(1)
     }
 
     private fun titled(title: String) =

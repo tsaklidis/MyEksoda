@@ -3,6 +3,7 @@ package io.eksoda.engine.providers.s1ecos
 import io.eksoda.engine.InvalidUrl
 import io.eksoda.engine.providers.UrlIdentity
 import io.eksoda.engine.providers.impact.COUNTRY_BY_PREFIX
+import io.eksoda.engine.providers.impact.gluedTitle
 import io.eksoda.engine.url.ParsedUrl
 import io.eksoda.engine.url.parseSubmittedUrl
 import java.util.Locale
@@ -15,7 +16,8 @@ import kotlin.text.RegexOption.IGNORE_CASE
 //   /v/{prefix}{VAT}-{number}-{40-hex provider authentication code}-{32-hex access GUID}
 //       the receipt's QR code;
 //   /p/{prefix}{VAT}/{40-hex document id}/{32-hex access GUID}
-//       Impact's form, printed in the page's tax view.
+//       Impact's form, printed in the page's tax view; a shared one may have the page title
+//       glued to the GUID, as on Impact (`gluedTitle`), which the canonical link leaves out.
 // Neither 40-hex id is the myDATA UID.
 
 public const val PROVIDER_CODE: String = "s1ecos"
@@ -27,8 +29,10 @@ internal enum class LinkForm(val segment: String) { VIEW("v"), PAGE("p") }
 private val PATH_RES = mapOf(
     LinkForm.VIEW to
         Regex("""^/v/(([A-Z]{2})(\d{9})-\d{1,19}-([0-9A-F]{40})-([0-9A-F]{32}))/?$""", IGNORE_CASE),
-    LinkForm.PAGE to
-        Regex("""^/p/(([A-Z]{2})(\d{9})/([0-9A-F]{40})/([0-9A-F]{32}))/?$""", IGNORE_CASE),
+    LinkForm.PAGE to Regex(
+        """^/p/(([A-Z]{2})(\d{9})/([0-9A-F]{40})/([0-9A-F]{32}))${gluedTitle(2, 3)}/?$""",
+        IGNORE_CASE,
+    ),
 )
 
 internal data class S1ecosLink(
