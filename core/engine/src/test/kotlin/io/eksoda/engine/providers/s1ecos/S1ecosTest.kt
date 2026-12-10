@@ -52,6 +52,20 @@ class S1ecosTest {
     }
 
     @Test
+    fun `a page link with the page title glued to its GUID is the receipt's link`() {
+        val glued = pageLink + "EL094395700_2026-12-09_ΑΛΠ1_1"
+        assertThat(REGISTRY.resolveUrl(glued).second.canonicalUrl).isEqualTo(pageLink)
+        assertThat(parse(glued).totals.gross.toPlainString()).isEqualTo("135.90")
+        // Another issuer's title, or a title on the QR's link, is not a receipt link.
+        for (link in listOf(
+            pageLink + "EL000000001_2026-12-09_ΑΛΠ1_1",
+            viewLink + "EL094395700_2026-12-09_ΑΛΠ1_1",
+        )) {
+            assertFailure { REGISTRY.resolveUrl(link) }.isInstanceOf<UnsupportedUrlFormat>()
+        }
+    }
+
+    @Test
     fun `other paths are not receipt links`() {
         for (link in listOf(
             "$viewLink?x=1",

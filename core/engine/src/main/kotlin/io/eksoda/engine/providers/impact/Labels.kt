@@ -39,6 +39,14 @@ internal object Labels {
     /** The line net on white-label hosts (s1ecos, observed 2026-11-21); Impact's is `NetTotal`. */
     const val LINE_NET_TOTAL_ELISE = "EliseCore-Details-NetTotal"
 
+    /**
+     * The line's final amount, headed "Τελικό", on pages without a `Total` column (a pharmacy
+     * e-shop, observed 2026-12-10: net 13,77 + VAT 3,30 = 17,07). Despite its name it is the gross
+     * after the line's allowances, so it is read only when it is the line's net plus its taxes.
+     * Not in [COMMERCIAL_KNOWN]: beside a `Total` column it is not read, and stays format drift.
+     */
+    const val LINE_FINAL_ELISE = "EliseCore-Details-NetTotalAfterInlineALCs"
+
     /** Personal or secret values that are never read (the sanitizer replaces them). */
     val COMMERCIAL_DROP = setOf("TransactionId", "Authentication")
 
@@ -75,7 +83,10 @@ internal object Labels {
      * not the customer, and are printed elsewhere on the page too.
      */
     const val COMMERCIAL_ORDER = ".section-distributordetails"
-    val COMMERCIAL_ORDER_FIELDS = setOf("OrderNumber", "ReferenceCode")
+
+    /** The e-shop's order number is headed "Αρ. Παρ. Eshop" on some pages (observed 2026-12-10). */
+    val COMMERCIAL_ORDER_FIELDS =
+        setOf("OrderNumber", "ReferenceCode", "EliseCore-DistributionDetails-Project")
 
     /** The cell holding the delivery (buyer's) address in the tax view's header. */
     const val TAX_DELIVERY_ADDRESS = "OtherDeliveryNoteHeaderDeliveryAddress"

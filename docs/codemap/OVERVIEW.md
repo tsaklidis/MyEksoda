@@ -203,6 +203,13 @@ page's tax view must print the link itself. The tax view's VAT category decides 
 the commercial "Κατηγορία Φ.Π.Α" column, a rate ("24") or the category's name with its
 mainland and island rates ("ΦΠΑ Κανονικός (24/17)%"), must allow it (`lineRate`). Unit prices
 are with VAT unless more of the receipt's lines fit them before VAT (`inferPriceBasis`; e-shops).
+A line without a `Total` column takes its gross from the "Τελικό" column
+(`Labels.LINE_FINAL_ELISE`), only when it is the line's net plus its taxes (beside a `Total`
+column it is not read and is reported as an unknown field); on a page without a discount column,
+the receipt's allowances become line discounts when they are exactly the lines' shortfall from
+quantity × unit price (`withAllowances`). A `/p/` link with the page title glued to its GUID
+(`…/<GUID><prefix><VAT>_<date>_…`, as some shares produce; `gluedTitle`, s1ecos too) is the
+same receipt; the canonical link drops the title.
 Buyer data is never read: a party table other than the issuer's, the address table nested in it,
 and the delivery address (tax header `OtherDeliveryNoteHeaderDeliveryAddress`, commercial
 `section-distributiondetails-destination`, `Labels`); the sanitizer replaces the same cells.

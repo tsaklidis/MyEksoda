@@ -3,6 +3,22 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.25 - E-shop receipts from Impact
+
+Install it over 0.3.24 as usual: your data stays.
+
+### Fixed
+
+- **E-shop receipts from Impact import.** Some online shops on Impact (einvoice.impact.gr),
+  such as a pharmacy's e-shop, print their receipts without a total per line and show the
+  discount only for the whole receipt. These were refused as a changed page. They now import,
+  and each line shows what it cost before the discount and how much was taken off. Receipts that
+  waited for this update are imported by themselves the first time you open the app: nothing to
+  scan again.
+- **Shared receipt links with the receipt's name stuck to them.** When an Impact or s1ecos link
+  arrives with the receipt's name ("EL…_2026-12-09_…") glued to its end, Eksoda now recognizes
+  the receipt and fetches it from the link without the name.
+
 ## 0.3.24 - Clearer scanning and imports
 
 Install it over 0.3.23 as usual: your data stays.
