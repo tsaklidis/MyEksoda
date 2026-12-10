@@ -7,11 +7,12 @@ import java.util.Locale
 // Epsilon Digital (Epsilon Net) receipt URL recognition.
 //
 // Some merchants have their own host (see [HOSTS]); others, even a big chain, share one. New
-// hosts keep appearing, so any epsilondigital-<name>.epsilonnet.gr host is accepted
-// ([HOST_PATTERN]) and its receipt fetched. A host that serves no receipts fails at the fetch
-// like any other unreadable link: a 404 or a response that is not XML at once, a host that does
-// not resolve after the usual retries (DNS cannot tell a host that does not exist from a
-// resolver outage, so it is never refused for that alone).
+// hosts keep appearing, so any epsilondigital-<name>.epsilonnet.gr or numbered
+// epsilondigital<n>.epsilonnet.gr host is accepted ([HOST_PATTERN]) and its receipt fetched.
+// A host that serves no receipts fails at the fetch like any other unreadable link: a 404 or a
+// response that is not XML at once, a host that does not resolve after the usual retries (DNS
+// cannot tell a host that does not exist from a resolver outage, so it is never refused for
+// that alone).
 // The receipt's QR code links to /fd/{document id}:{number}, which redirects to the
 // viewer /DocViewer/{document UUID}. The viewer is behind a Cloudflare Turnstile check, so the
 // app reads the receipt's detailed myDATA XML instead (fetchDocument in Sanitize.kt).
@@ -21,12 +22,15 @@ internal const val UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 private val UUID_GROUPS = listOf(8, 4, 4, 4, 12)
 
 /**
- * Every Epsilon Digital host: one label `epsilondigital-<name>` right under epsilonnet.gr. The
- * name is letters, digits and inner hyphens, 1 to 48 characters: DNS allows 63 for the whole
- * label, and `epsilondigital-` takes 15. Hosts arrive lowercased (parseSubmittedUrl).
+ * Every Epsilon Digital host: one label right under epsilonnet.gr, either `epsilondigital-<name>`
+ * or a numbered `epsilondigital<n>` (e.g. `epsilondigital30`). The name is letters, digits and
+ * inner hyphens, 1 to 48 characters: DNS allows 63 for the whole label, and `epsilondigital-`
+ * takes 15. The number is 1 to 4 digits. Hosts arrive lowercased (parseSubmittedUrl).
  */
-public val HOST_PATTERN: Regex =
-    Regex("""^epsilondigital-[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?\.epsilonnet\.gr$""")
+public val HOST_PATTERN: Regex = Regex(
+    """^epsilondigital(?:-[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?|[0-9]{1,4})""" +
+        """\.epsilonnet\.gr$""",
+)
 
 /**
  * Hosts seen serving receipts: the provider's listed hosts, found by the registry before the
@@ -42,6 +46,8 @@ public val HOSTS: Set<String> = setOf(
     // Shared: a fuel station (2026-11-20), Masoutis supermarkets (2026-11-24).
     "epsilondigital-3rd.epsilonnet.gr",
     "epsilondigital-3rdpartb.epsilonnet.gr",
+    // Numbered and shared: an e-shop (2026-12-10).
+    "epsilondigital30.epsilonnet.gr",
 )
 
 /**

@@ -79,16 +79,22 @@ class EpsilonTest {
 
     @Test
     fun `any epsilondigital host is an Epsilon host`() {
-        for (name in listOf("other", "my-shop2", "a", "x".repeat(48))) {
-            val link = identity("https://epsilondigital-$name.epsilonnet.gr/DocViewer/$id")
+        val names = listOf("-other", "-my-shop2", "-a", "-" + "x".repeat(48), "30", "1", "9999")
+        for (name in names) {
+            val link = identity("https://EpsilonDigital$name.epsilonnet.gr:443/DocViewer/$id/")
             assertThat(link.providerCode).isEqualTo(PROVIDER_CODE)
             assertThat(link.canonicalUrl)
-                .isEqualTo("https://epsilondigital-$name.epsilonnet.gr/DocViewer/$id")
+                .isEqualTo("https://epsilondigital$name.epsilonnet.gr/DocViewer/$id")
         }
-        // Only one epsilondigital-<name> label right under epsilonnet.gr.
+        // Only one epsilondigital-<name> or epsilondigital<n> label right under epsilonnet.gr.
         val lookalikes = listOf(
             "epsilondigital.epsilonnet.gr",
             "epsilondigital-.epsilonnet.gr",
+            "epsilondigital12345.epsilonnet.gr",
+            "epsilondigital30x.epsilonnet.gr",
+            "epsilondigitalx.epsilonnet.gr",
+            "a.epsilondigital30.epsilonnet.gr",
+            "epsilondigital30.epsilonnet.gr.example.com",
             "epsilondigital--x.epsilonnet.gr",
             "epsilondigital-x-.epsilonnet.gr",
             "epsilondigital-${"x".repeat(49)}.epsilonnet.gr",

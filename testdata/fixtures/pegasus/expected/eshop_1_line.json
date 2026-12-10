@@ -1,0 +1,124 @@
+{
+  "branch": {
+    "address": {
+      "city": null,
+      "country": null,
+      "number": null,
+      "postal_code": "17676",
+      "street": "Παναγή Τσαλδάρη 201, Καλλιθέα, Αθήνα"
+    },
+    "number": null
+  },
+  "coverage": {
+    "cross_checked": true,
+    "issue_time": "exact",
+    "line_items": true,
+    "line_tax_amounts": true,
+    "mydata_registered": true,
+    "official_codes": false
+  },
+  "culture": "el",
+  "document": {
+    "currency": "EUR",
+    "formatted_number": "K-241575",
+    "issued_at": "2026-12-08T00:05:00+02:00",
+    "issued_date": "2026-12-08",
+    "kind": "sale",
+    "number": "241575",
+    "series": "K",
+    "type_code": "11.1",
+    "type_label": "Απόδειξη Λιανικής Πώλησης (ΑΛΠ)"
+  },
+  "identity": {
+    "cancellation_mark": null,
+    "mark": "400016303295578",
+    "source_key": null,
+    "transmission_failure": false,
+    "uid": "DDBF73BCFD8279FB44D997C2D25F716315576E8F"
+  },
+  "issuer": {
+    "activity": null,
+    "address": null,
+    "country_code": "GR",
+    "gemi_number": "052086751000",
+    "legal_name": "ΛΙΘΟΞΟΟΥ ΚΑΙΝΤΑΤΖΗΣ ΟΕ SHOP13",
+    "tax_office": "ΚΕΦΟΔΕ ΑΤΤΙΚΗΣ",
+    "vat_number": "800152255"
+  },
+  "lines": [
+    {
+      "annotation_code": null,
+      "barcode": null,
+      "deductions": null,
+      "description": "Wozinsky 10.1 Digital Photo Frame With Frameo 32GB App - Light Brown - (WRC-32)",
+      "digital_fee": null,
+      "discount": null,
+      "fees": null,
+      "gross": "59.47",
+      "gross_before_discount": null,
+      "line_number": 1,
+      "line_type_code": null,
+      "merchant_product_code": "847299",
+      "net": "47.96",
+      "other_taxes": null,
+      "quantity": "1.00",
+      "raw": {
+        "gross": "59,47",
+        "item_code": "847299",
+        "net": "47,96",
+        "quantity": "1,00",
+        "unit": "Τεμάχια",
+        "vat": "11,51",
+        "vat_rate": "24%"
+      },
+      "stamp_duty": null,
+      "unit": "piece",
+      "unit_code": null,
+      "unit_label": "Τεμάχια",
+      "unit_price": null,
+      "unit_price_basis": "unknown",
+      "vat": "11.51",
+      "vat_category_code": "1",
+      "vat_exemption_code": null,
+      "vat_rate": "24",
+      "withheld": null
+    }
+  ],
+  "notices": [],
+  "parser_version": "pegasus/1",
+  "payments": [
+    {
+      "amount": "59.47",
+      "derived": false,
+      "method": "bank",
+      "method_code": null,
+      "method_label": "Επαγ. Λογαριασμός Πληρωμών Ημεδαπής",
+      "tip": "0"
+    }
+  ],
+  "provider_code": "pegasus",
+  "provider_payload": {},
+  "source_url": "https://e-invoicing.pegcloud.io/d/00000000000000000000000000000",
+  "totals": {
+    "deductions": "0.00",
+    "digital_fee": null,
+    "discount": null,
+    "fees": "0.00",
+    "gross": "59.47",
+    "gross_before_discount": null,
+    "net": "47.96",
+    "other_taxes": "0.00",
+    "stamp_duty": "0.00",
+    "vat": "11.51",
+    "withheld": "0.00"
+  },
+  "unknown_fields": {},
+  "vat_breakdown": [
+    {
+      "category_code": "1",
+      "net": "47.96",
+      "rate": "24",
+      "vat": "11.51"
+    }
+  ]
+}

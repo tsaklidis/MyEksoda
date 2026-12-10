@@ -1,0 +1,50 @@
+<InvoicesDoc xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="http://www.aade.gr/myDATA/invoice/v1.0">
+  <invoice>
+    <uid>92CD4C4AE00B8D5AEE2F193CF6482180C116B2DC</uid>
+    <mark>400016338892484</mark>
+    <authenticationCode>00X00000X0XX00000000X0X0000X00X00000X000</authenticationCode>
+    <issuer>
+      <vatNumber>803321153</vatNumber>
+      <country>GR</country>
+      <branch>0</branch>
+    </issuer>
+    <invoiceHeader>
+      <series>ΑΛΠΣΚ</series>
+      <aa>810</aa>
+      <issueDate>2026-12-10</issueDate>
+      <invoiceType>11.1</invoiceType>
+      <currency>EUR</currency>
+      <movePurpose>1</movePurpose>
+    </invoiceHeader>
+    <paymentMethods>
+      <paymentMethodDetails>
+        <type>5</type>
+        <amount>13.67</amount>
+        <paymentMethodInfo />
+      </paymentMethodDetails>
+    </paymentMethods>
+    <invoiceDetails>
+      <lineNumber>1</lineNumber>
+      <itemCode>HP-47002</itemCode>
+      <itemDescr>Smart Reforce Stainless Steel Shaker - White</itemDescr>
+      <quantity>1</quantity>
+      <measurementUnit>1</measurementUnit>
+      <netValue>11.02</netValue>
+      <vatCategory>1</vatCategory>
+      <vatAmount>2.65</vatAmount>
+      <lineComments>000000-0000000</lineComments>
+    </invoiceDetails>
+    <invoiceSummary>
+      <totalNetValue>11.02</totalNetValue>
+      <totalVatAmount>2.65</totalVatAmount>
+      <totalWithheldAmount>0</totalWithheldAmount>
+      <totalFeesAmount>0</totalFeesAmount>
+      <totalStampDutyAmount>0</totalStampDutyAmount>
+      <totalOtherTaxesAmount>0</totalOtherTaxesAmount>
+      <totalDeductionsAmount>0</totalDeductionsAmount>
+      <totalGrossValue>13.67</totalGrossValue>
+    </invoiceSummary>
+    <qrCodeUrl>https://mydatapi.aade.gr/myDATA/TimologioQR/QRInfo?q=REDACTED</qrCodeUrl>
+    <downloadingInvoiceUrl>https://epsilondigital30.epsilonnet.gr/fd/00000000000000000000000000000000:234</downloadingInvoiceUrl>
+  </invoice>
+</InvoicesDoc>

@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en" class="h-100">
+ <head>
+  <base href="https://e-invoicing.pegcloud.io">
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">            
+  <title>Pegasus e-Invoicing</title>
+  <meta name="description" content="Υπηρεσία Παροχής Ηλεκτρονικής Έκδοσης Στοιχείων">
+ </head>
+ <body class="d-flex flex-column h-100">
+  <div class="position-sticky peg-sticky p-1 text-center small">
+   Μπορείτε να δείτε την επίσημη σελίδα παρουσίασης της υπηρεσίας Pegasus e-invoicing <a href="https://e-invoicing.tesae.gr" target="_blank" class="text-dark">εδώ</a>.
+  </div>
+  <header class="position-static bg-white border-bottom flex-column no-print shadow-sm bg-light mb-5 px-2 px-md-3 py-1">
+   <div class="container px-0 px-md-3 d-none d-md-block pt-3 pb-2">
+    <ul class="nav justify-content-end">
+     <li class="nav-item"><a class="nav-link text-secondary px-1 py-0" aria-current="page" href="./pegasus/einv01/login00.php"> <i class="fa-solid fa-right-to-bracket px-1"></i> <span class="text-peg-link small">Σύνδεση</span> </a></li>
+    </ul>
+   </div>
+   <div class="container px-0 px-md-3">
+    <nav class="main-navbar navbar navbar-expand-lg navbar-light d-print-none pt-0">
+     <div class="d-flex flex-nowrap">
+      <a class="navbar-brand" href="#"> <img src="images/logo.png" alt="e-Invoicing @ ΤΕΣΑΕ" title="e-Invoicing @ ΤΕΣΑΕ" class="peg-brand-img ms-3"> </a> <button class="navbar-toggler ml-auto collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation"> <span class="icon-bar top-bar"></span> <span class="icon-bar middle-bar"></span> <span class="icon-bar bottom-bar"></span> </button>
+     </div> 
+     <div class="collapse navbar-collapse justify-content-end  mt-4 mt-md-0" id="navbarNav">
+      <ul class="navbar-nav flex-none">
+       <li class="nav-item border-bottom border-bottom-sm-0"><a class="nav-link" aria-current="page" href="./pegasus/einv02/search_invoice00.php">Αναζήτηση Παραστατικού</a></li>
+       <li class="nav-item dropdown"><a class="nav-link dropdown-toggle text-secondary" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">EL</a>
+        <ul class="dropdown-menu dropdown-menu-lg-end">
+         <li><a class="dropdown-item peg-active" href="?lang=el">EL</a></li>
+         <li><a class="dropdown-item " href="?lang=en">EN</a></li>
+        </ul></li>
+      </ul>
+      <ul class="nav justify-content-center d-md-none mt-3">
+       <li class="nav-item"><a class="nav-link text-secondary px-1 py-0" aria-current="page" href="./pegasus/einv01/login00.php"> <i class="fa-solid fa-right-to-bracket px-1"></i> <span class="text-primary small">Σύνδεση</span> </a></li>
+      </ul>
+     </div>
+    </nav>
+   </div>
+  </header>
+  <main class="flex-shrink-0">
+   <div class="container">
+    <div class="invoice print-invoice mb-4">
+     <div class="row justify-content-end m-2 m-md-0">
+      <a href="https://mydatapi.aade.gr/myDATA/TimologioQR/QRInfo?q=REDACTED" target="_blank" class="btn btn-primary col-md-2 me-md-2 mb-2 mb-md-0"> <span class="px-1"> <i class="fa-solid fa-qrcode"></i> Προβολή myDATA </span> </a> <button type="button" class="btn btn-primary col-md-2" name="print-btn" id="print-btn" onclick=""> <span class="spinner-border spinner-border-sm d-none mx-3" role="status" aria-hidden="true"></span> <span class="px-1"> <i class="fa-solid fa-file-pdf"></i> Εκτύπωση </span> </button>
+     </div>
+    </div>
+    <div class="invoice search-invoice my-4">
+     <div class="row">
+      <div class="col-md-5 text-center text-md-start">
+       <div class="mb-1">
+        <img class="img-fluid" src="" alt="Logo Παραστατικού">
+       </div>
+      </div>
+      <div class="col-md-7">
+       <div class="mb-1">ΛΙΘΟΞΟΟΥ ΚΑΙΝΤΑΤΖΗΣ ΟΕ SHOP13</div>
+       <div class="mb-1">Παναγή Τσαλδάρη 201, Καλλιθέα, Αθήνα - ΤΚ.17676</div>
+       <div class="mb-1">Τηλ. 2118001615 - Α.Ε Γ.Ε.ΜΗ.: 052086751000</div>
+       <div class="mb-1">ΑΦΜ: 800152255 ΔΟΥ: ΚΕΦΟΔΕ ΑΤΤΙΚΗΣ</div> 
+      </div>
+     </div>
+     <div class="row mt-4">
+      <div class="col-md-5 col-12">
+       <strong> Απόδειξη Λιανικής Πώλησης (ΑΛΠ) </strong>
+      </div>
+      <div class="col-md-4 col-12">
+       <strong> Σειρά:&nbsp;K&nbsp;&nbsp;&nbsp;Αριθμός:&nbsp;241575 </strong>
+      </div>
+      <div class="col-md-3 col-12">
+       <strong>08/12/2026 00:05</strong>
+      </div>
+     </div>
+     <div class="row mt-4">
+      <div class="col-md-8 mt-2">
+       <div class="mb-1">
+        <strong>Στοιχεία Κίνησης</strong>
+       </div> 
+       <div class="row">
+        <div class="col-md-4 col-6">Ημ/νία/Ώρα Διακίνησης</div>
+        <div class="col-md-8 col-6">08/12/2026/00:05:00</div>
+       </div>     
+       <div class="row">
+        <div class="col-md-4 col-6">Σκοπός Διακίνησης</div>
+        <div class="col-md-8 col-6">Πώληση</div>
+       </div>  
+       <div class="row">
+        <div class="col-md-4 col-6">Παραστατικό Διακίνησης</div>
+        <div class="col-md-8 col-6">Ναι</div>
+       </div>   
+       <div class="row">
+        <div class="col-md-4 col-6">Τρόπος Πληρωμής</div>
+        <div class="col-md-8 col-6">Επαγ. Λογαριασμός Πληρωμών Ημεδαπής 59,47</div>
+       </div>
+      </div>
+     </div>
+     <div class="row mt-4">
+      <div class="col-md-6">
+       <div class="mb-1">
+        <strong>Στοιχεία Φόρτωσης</strong>
+       </div>
+       <div class="row">
+        <div class="col-md-4 col-6">Οδός</div>
+        <div class="col-md-8 col-6">X. XXXXXXXX</div>
+       </div>
+       <div class="row">
+        <div class="col-md-4 col-6">Αριθμός</div>
+        <div class="col-md-8 col-6">000</div>
+       </div>
+       <div class="row">
+        <div class="col-md-4 col-6">TK</div>
+        <div class="col-md-8 col-6">00000</div>
+       </div>
+       <div class="row">
+        <div class="col-md-4 col-6">Πόλη</div>
+        <div class="col-md-8 col-6">XXXXXXXX</div>
+       </div>
+      </div> 
+      <div class="col-md-6">
+       <div class="mb-1">
+        <strong>Στοιχεία Παράδοσης</strong>
+       </div>
+       <div class="row">
+        <div class="col-md-4 col-6">Οδός</div>
+        <div class="col-md-8 col-6">XXXXX XXXXXX 0</div>
+       </div>
+       <div class="row">
+        <div class="col-md-4 col-6">TK</div>
+        <div class="col-md-8 col-6">00000</div>
+       </div>
+       <div class="row">
+        <div class="col-md-4 col-6">Πόλη</div>
+        <div class="col-md-8 col-6">XXXXXX XXXXXXX</div>
+       </div>
+      </div>
+     </div>
+     <div class="row my-5">
+      <div class="row d-none d-md-flex py-2">
+       <div class="col-md-5">
+        <strong>Περιγραφή</strong>
+       </div>
+       <div class="col-md-1 text-end">
+        <strong>Ποσότητα</strong> 
+       </div>
+       <div class="col-md-1">
+        <strong>ΜΜ</strong> 
+       </div>
+       <div class="col-md-1 text-end">
+        <strong>Αξία</strong>
+       </div>
+       <div class="col-md-1 text-end">
+        <strong>ΦΠΑ</strong>
+       </div>
+       <div class="col-md-1 text-end">
+        <strong>Αξία ΦΠΑ</strong>
+       </div>
+       <div class="col-md-2 text-end">
+        <strong>Συνολική Aξία</strong>
+       </div>
+      </div>
+      <div class="row mt-2 d-none d-md-flex py-2 bg-gradient bg-light">
+       <div class="col-md-5">Wozinsky 10.1 Digital Photo Frame With Frameo 32GB App - Light Brown - (WRC-32)</div>
+       <div class="col-md-1 text-end"> 1,00 </div>
+       <div class="col-md-1"> Τεμάχια </div>
+       <div class="col-md-1 text-end">47,96</div>
+       <div class="col-md-1 text-end">24%</div>
+       <div class="col-md-1 text-end">11,51</div>
+       <div class="col-md-2 text-end">59,47</div>
+      </div>
+      <div class="row d-flex d-md-none pt-4 bg-gradient bg-light">
+       <div class="col-5 small">
+        <strong>Περιγραφή</strong>
+       </div>
+       <div class="col-7">Wozinsky 10.1 Digital Photo Frame With Frameo 32GB App - Light Brown - (WRC-32)</div>
+       <div class="col-5 small">
+        <strong>Ποσότητα</strong>
+       </div>
+       <div class="col-7">1,00</div> 
+       <div class="col-5 small">
+        <strong>ΜΜ</strong>
+       </div>
+       <div class="col-7">Τεμάχια</div>
+       <div class="col-5 small">
+        <strong>Αξία</strong>
+       </div>
+       <div class="col-7">47,96</div>
+       <div class="col-5 small">
+        <strong>ΦΠΑ</strong>
+       </div>
+       <div class="col-7">24%</div>
+       <div class="col-5 small">
+        <strong>Αξία ΦΠΑ</strong>
+       </div>
+       <div class="col-7">11,51</div>
+       <div class="col-5 small">
+        <strong>Συνολική Aξία</strong>
+       </div>
+       <div class="col-7">59,47</div>
+      </div>
+      <div class="row py-md-2 pt-0 pb-4 bg-gradient bg-light">
+       <div class="col-12">
+        <span class=" small fw-md-normal fw-bold">Κωδικός Είδους:</span> <span>847299</span>
+       </div>
+      </div>
+     </div>
+     <div class="row my-5"></div>
+     <div class="row my-5">
+      <div class="row py-1">
+       <div class="col-md-12">
+        <strong>Πληρωμές Παραστατικού</strong>
+       </div>
+      </div>
+      <div class="row d-flex py-0 bg-gradient text-break">
+       <div class="col-12">
+        <u>Επαγ. Λογαριασμός Πληρωμών Ημεδαπής 59,47</u>
+       </div>
+      </div>
+     </div>
+     <div class="row my-5 text-end">
+      <div class="col-md-6 mb-5 mb-md-0">
+       <div class="row py-2">
+        <div class="col-12 text-center">
+         <strong>Ανάλυση ανά Κατηγορία ΦΠΑ</strong>
+        </div>
+       </div>
+       <div class="row py-2">
+        <div class="col-4">
+         <strong>ΦΠΑ</strong>
+        </div>
+        <div class="col-4">
+         <strong>Καθαρή Αξία</strong>
+        </div>
+        <div class="col-4">
+         <strong>Αξία ΦΠΑ</strong>
+        </div>
+       </div>
+       <div class="row py-2 bg-gradient bg-light">
+        <div class="col-4">24%</div>
+        <div class="col-4">47,96</div>
+        <div class="col-4">11,51</div>
+       </div>
+      </div>
+      <div class="col-md-6 my-3 my-md-0">
+       <div class="row">
+        <div class="col-md-7 col-6 text-md-end text-start">
+         <b>Σύνολο Καθαρής Αξίας</b>
+        </div>
+        <div class="col-md-5 col-6">47,96</div>
+       </div>
+       <div class="row">
+        <div class="col-md-7 col-6 text-md-end text-start">
+         <b>Σύνολο ΦΠΑ</b>
+        </div>
+        <div class="col-md-5 col-6">11,51</div>
+       </div>
+       <div class="row">
+        <div class="col-md-7 col-6 text-md-end text-start">
+         <b>Σύνολο Παρ.Φόρων</b>
+        </div>
+        <div class="col-md-5 col-6">0,00</div>
+       </div>
+       <div class="row">
+        <div class="col-md-7 col-6 text-md-end text-start">
+         <b>Σύνολο Τελών</b>
+        </div>
+        <div class="col-md-5 col-6">0,00</div>
+       </div>
+       <div class="row">
+        <div class="col-md-7 col-6 text-md-end text-start">
+         <b>Σύνολο Χαρτοσήμου</b>
+        </div>
+        <div class="col-md-5 col-6">0,00</div>
+       </div>
+       <div class="row">
+        <div class="col-md-7 col-6 text-md-end text-start">
+         <b>Σύνολο Λοιπών Φόρων</b>
+        </div>
+        <div class="col-md-5 col-6">0,00</div>
+       </div>
+       <div class="row">
+        <div class="col-md-7 col-6 text-md-end text-start">
+         <b>Σύνολο Κρατήσεων</b>
+        </div>
+        <div class="col-md-5 col-6">0,00</div>
+       </div>
+       <div class="row">
+        <div class="col-md-7 col-6 text-md-end text-start">
+         <b>Συνολική Aξία</b>
+        </div>
+        <div class="col-md-5 col-6">59,47</div>
+       </div>
+      </div>
+     </div>
+     <div class="row">
+      <div class="col-md-5"> </div>
+      <div class="col-md-7">
+       <div class="row text-md-end text-center my-md-0 my-4">
+        <div class="col" style="height:128px;">
+         <img src="" alt="Auth QRCode"> 
+        </div>
+       </div>
+      </div>
+     </div>
+     <div class="row text-break">
+      <div class="col-md-12">
+       <div class="row text-md-end text-center">
+        <div class="col">Διαβίβαση: 08/12/2026 00:05:12</div>
+       </div>
+       <div class="row text-md-end text-center">
+        <div class="col">Αναγνωριστικό: DDBF73BCFD8279FB44D997C2D25F716315576E8F</div>
+       </div>
+       <div class="row text-md-end text-center">
+        <div class="col">
+         <span class="d-block d-md-inline-block">Μ.Αρ.Κ.: 400016303295578</span> <span class="d-none d-md-inline-block"> | </span> <span class="d-block d-md-inline-block "> Υπογραφή: XX000X0000000X0X0X000X0X00000000X0X0X000 </span>
+        </div>
+       </div>
+       <div class="row text-md-end text-center">
+        <div class="col">
+         <span class="d-block d-md-inline-block">Υ.ΠΑ.Η.Ε.Σ: ΤΕΣΑΕ ΑΤΕ 2023_07_116TESAE_001_Pegasus e-invoicing_V1_14072023</span> <a target="_blank" href="https://e-invoicing.pegcloud.io">https://e-invoicing.pegcloud.io</a>
+        </div>
+       </div>
+       <div class="row text-md-end text-center d-none">
+        <div class="col fw-bold small">
+         <small></small>
+        </div>
+       </div>
+       <div class="row text-md-end text-center d-none">
+        <div class="col fw-bold small">
+         <small></small>
+        </div>
+       </div>
+       <div class="row text-md-end text-center d-none">
+        <div class="col fw-bold small">
+         <small>Το δελτίο έχει ακυρωθεί</small>
+        </div>
+       </div>
+      </div>
+     </div>
+    </div>
+   </div>
+  </main>
+  <footer class="footer mt-auto">
+   <div class="container-fluid small text-muted bg-light py-1">
+    <div class="row">
+     <div class="col-md text-center text-md-start">
+      <small> © <a target="_blank" href="https://www.tesae.gr" class="text-muted text-decoration-none">ΤΕΣΑΕ ΑΤΕ</a> Γ.Ε.ΜΗ : 2120301000 <a target="_blank" href="https://www.tesae.gr/%CE%BF%CF%81%CE%BF%CE%B9-%CF%87%CF%81%CE%AE%CF%83%CE%B7%CF%82" class="text-muted text-decoration-none">Όροι Χρήσης</a> </small>
+     </div>
+     <div class="col-md text-center text-md-end">
+      <small> Powered by <a target="_blank" href="http://www.pegasus.net.gr/" class="text-muted text-decoration-none">Pegasus Technology</a> </small>
+     </div>
+    </div>
+   </div>
+  </footer>
+ </body>
+</html>
