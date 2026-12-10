@@ -3,6 +3,27 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.26 - Receipts from Pegasus and more Epsilon Digital shops
+
+Receipts from two more e-receipt sites now import. Install it over 0.3.25 as usual: your data
+stays.
+
+### New
+
+- **Pegasus receipts** (`e-invoicing.pegcloud.io`, an online shop's receipt, for one): the
+  receipt's lines, VAT rates, total and payment are read from the page Pegasus shows. Your
+  details as the buyer and the payment's bank details are not saved. A document Pegasus marks
+  as cancelled is not imported as a purchase.
+- **Epsilon Digital receipts on numbered sites** (`epsilondigital30.epsilonnet.gr`, used by
+  online shops) now import. Each receipt is still fetched only from its link's own site.
+- Receipts from these sites that Eksoda refused before ("not supported") were not saved: scan
+  their QR codes again to import them.
+
+### Fixed
+
+- **Delivery notes printed with their short name**, such as "Δελτίο Αποστολής (ΔΑ)", are now
+  recognized as delivery notes and not imported as purchases.
+
 ## 0.3.25 - E-shop receipts from Impact
 
 Install it over 0.3.24 as usual: your data stays.
