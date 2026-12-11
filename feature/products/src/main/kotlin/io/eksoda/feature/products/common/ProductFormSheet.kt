@@ -80,7 +80,7 @@ internal fun ProductFormSheet(
     val draft = ProductDraft(
         name = name,
         brand = brand,
-        categoryId = categoryId,
+        categoryId = knownCategoryId(categoryId, categories),
         packageQuantity = quantity,
         packageUnit = if (quantityText.isBlank()) null else unit,
     )
@@ -120,7 +120,7 @@ internal fun ProductFormSheet(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier.fillMaxWidth(),
             )
-            CategorySection(categories, categoryId) { categoryId = it }
+            CategorySection(categories, draft.categoryId) { categoryId = it }
             PackageSection(
                 quantityText = quantityText,
                 unit = unit,

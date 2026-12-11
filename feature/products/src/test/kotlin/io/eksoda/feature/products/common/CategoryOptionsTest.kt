@@ -5,6 +5,7 @@ import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
+import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import io.eksoda.core.model.Category
 import org.junit.Test
@@ -29,6 +30,7 @@ class CategoryOptionsTest {
     fun theQueryIgnoresAccentsAndCase() {
         val options = categoryOptions(all, "ΓΑΛΑ")
 
+        assertThat(dairy.key).isEqualTo("γαλακτοκομικα")
         assertThat(options.own).isEmpty()
         assertThat(options.system).containsExactly(dairy)
     }
@@ -45,21 +47,46 @@ class CategoryOptionsTest {
 
     @Test
     fun noSelectionOpensAtTheTop() {
-        assertThat(initialIndex(categoryOptions(all, ""), null)).isEqualTo(0)
+        assertThat(initialIndex(categoryOptions(all), null, noneRow = true)).isEqualTo(0)
     }
 
     @Test
     fun theSelectedCategoryOpensInViewWithRowsAboveIt() {
         // 0 none, 1 own title, 2 coffee, 3 built-in title, 4 bakery, 5 dairy, 6 beverages.
-        val options = categoryOptions(all, "")
+        val options = categoryOptions(all)
 
-        assertThat(initialIndex(options, beverages.category.id)).isEqualTo(4)
-        assertThat(initialIndex(options, coffee.category.id)).isEqualTo(0)
+        assertThat(initialIndex(options, beverages.category.id, noneRow = true)).isEqualTo(4)
+        assertThat(initialIndex(options, coffee.category.id, noneRow = true)).isEqualTo(0)
+    }
+
+    @Test
+    fun withoutTheNoneRowEveryRowIsOneHigher() {
+        val options = categoryOptions(all)
+
+        assertThat(initialIndex(options, beverages.category.id, noneRow = false)).isEqualTo(3)
     }
 
     @Test
     fun anUnknownSelectionOpensAtTheTop() {
-        assertThat(initialIndex(categoryOptions(all, ""), "gone")).isEqualTo(0)
+        assertThat(initialIndex(categoryOptions(all), "gone", noneRow = true)).isEqualTo(0)
+    }
+
+    @Test
+    fun aKnownCategoryIdStays() {
+        val categories = all.map { it.category }
+
+        assertThat(knownCategoryId("dairy", categories)).isEqualTo("dairy")
+        assertThat(knownCategoryId(null, categories)).isNull()
+    }
+
+    @Test
+    fun aCategoryNoLongerLoadedIsDropped() {
+        assertThat(knownCategoryId("gone", all.map { it.category })).isNull()
+    }
+
+    @Test
+    fun theIdStaysWhileTheCategoriesAreStillLoading() {
+        assertThat(knownCategoryId("dairy", emptyList())).isEqualTo("dairy")
     }
 
     private fun named(id: String, name: String, system: Boolean) =

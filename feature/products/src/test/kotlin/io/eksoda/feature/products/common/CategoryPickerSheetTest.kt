@@ -28,6 +28,7 @@ class CategoryPickerSheetTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val search = context.getString(R.string.categories_search)
+    private val noMatch = context.getString(R.string.categories_no_match)
     private val office = Category("office", "Office coffee", slug = "office", isSystem = false)
     private val snacks = Category("snacks", "Snacks", slug = "snacks", isSystem = false)
     private val picked = mutableListOf<String?>()
@@ -47,7 +48,8 @@ class CategoryPickerSheetTest {
         rule.onNodeWithText("Snacks").assertDoesNotExist()
         rule.onNodeWithText("Office coffee").performClick()
 
-        assertThat(picked).containsExactly("office")
+        // The pick arrives once the sheet has slid away.
+        rule.runOnIdle { assertThat(picked).containsExactly("office") }
     }
 
     @Test
@@ -56,7 +58,15 @@ class CategoryPickerSheetTest {
 
         rule.onNodeWithText(search).performTextInput("zzz")
 
-        rule.onNodeWithText(context.getString(R.string.categories_no_match)).assertIsDisplayed()
+        rule.onNodeWithText(noMatch).assertIsDisplayed()
+    }
+
+    @Test
+    fun noListYetIsNotANoMatch() {
+        show(selectedId = null, categories = emptyList())
+
+        rule.onNodeWithText(noMatch).assertDoesNotExist()
+        rule.onNodeWithText(context.getString(R.string.category_none)).assertIsDisplayed()
     }
 
     @Test
@@ -65,7 +75,7 @@ class CategoryPickerSheetTest {
 
         rule.onNodeWithText(context.getString(R.string.category_none)).performClick()
 
-        assertThat(picked).containsExactly(null)
+        rule.runOnIdle { assertThat(picked).containsExactly(null) }
     }
 
     @Test
@@ -80,12 +90,12 @@ class CategoryPickerSheetTest {
         assertThat(clicks).isEqualTo(1)
     }
 
-    private fun show(selectedId: String?) {
+    private fun show(selectedId: String?, categories: List<Category> = listOf(office, snacks)) {
         rule.setContent {
             EksodaTheme {
                 CategoryPickerSheet(
                     title = "Category",
-                    categories = listOf(office, snacks),
+                    categories = categories,
                     selectedId = selectedId,
                     onSelect = { picked += it },
                     onDismiss = {},
