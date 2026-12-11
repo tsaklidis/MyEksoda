@@ -130,6 +130,8 @@
     <string name="categories_title">Κατηγορίες</string>
     <string name="categories_own">Οι κατηγορίες σας</string>
     <string name="categories_system">Ενσωματωμένες κατηγορίες</string>
+    <string name="categories_search">Αναζήτηση κατηγορίας</string>
+    <string name="categories_no_match">Δεν βρέθηκε κατηγορία με αυτό το όνομα</string>
     <string name="category_new">Νέα κατηγορία</string>
     <string name="category_rename">Μετονομασία κατηγορίας</string>
     <string name="category_name">Όνομα</string>
