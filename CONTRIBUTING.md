@@ -36,7 +36,7 @@ You need:
 - **Android Studio** (current stable), which also brings the JDK the build uses (JetBrains
   Runtime 25). Gradle downloads that JDK by itself if it is missing.
 - **The Android SDK** with platform 37 (Android Studio's SDK Manager installs it).
-- `make` and `git`. Python 3 only for `make codemap`.
+- `make`, `git` and Python 3 (`make check` regenerates the symbol index with it).
 
 ```bash
 git clone https://github.com/<you>/MyEksoda.git   # your fork
@@ -53,12 +53,12 @@ JDK 25 first, for example `JAVA_HOME=/opt/android-studio/jbr make check`. Withou
 Useful targets:
 
 ```bash
-make check     # format check, detekt, Android Lint, unit tests, coverage, no-telemetry, debug build
+make check     # symbol index, format check, detekt, Android Lint, unit tests, coverage, no-telemetry, debug build
 make test      # unit tests only
 make format    # fix ktlint formatting
 make build     # debug APK
 make install   # install the debug APK on a running emulator or device
-make codemap   # regenerate docs/codemap/SYMBOLS.md after adding, moving or renaming declarations
+make codemap   # regenerate docs/codemap/SYMBOLS.md (make check does it too)
 ```
 
 All tests run on the JVM (JUnit 5 in `core:engine` and `core:model`, Robolectric in the
@@ -66,10 +66,10 @@ Android modules), so no emulator is needed.
 
 ### Finding your way around
 
-Start with [`docs/codemap/OVERVIEW.md`](docs/codemap/OVERVIEW.md): the modules, the import
-pipeline, the data layer, the UI pattern and the rules. To find a class or function, search
-[`docs/codemap/SYMBOLS.md`](docs/codemap/SYMBOLS.md) (every declaration with its file and
-line). UI work follows [`docs/design/ui-redesign.md`](docs/design/ui-redesign.md).
+Start with [`docs/codemap/OVERVIEW.md`](docs/codemap/OVERVIEW.md): the modules, the rules,
+and a topic file per area (import pipeline, providers, data layer, sync, UI, testing). To find a
+class or function, search [`docs/codemap/SYMBOLS.md`](docs/codemap/SYMBOLS.md) (every
+declaration with its file and line). UI work follows [`docs/design/ui-redesign.md`](docs/design/ui-redesign.md).
 
 ## Rules every change follows
 
@@ -99,7 +99,8 @@ These are checked in review, and many by the build itself.
 - **Every database schema change needs a migration** that keeps the data, and a case in
   `MigrationTest`. There is no destructive fallback.
 - Follow the existing patterns (ViewModel with `StateFlow` state and `onEvent`, `XRoute` and a
-  stateless `XScreen`, repositories behind interfaces). OVERVIEW.md describes them.
+  stateless `XScreen`, repositories behind interfaces). `docs/codemap/ui.md` and
+  `data-layer.md` describe them.
 
 **Text**
 
@@ -152,9 +153,9 @@ welcome (without the link; see above).
 2. **Make the change, with its tests.** Keep a pull request to one subject; unrelated
    cleanups go in a pull request of their own.
 
-3. **Run `make check`** and fix what it reports (`make format` fixes the formatting). If you
-   added, moved or renamed declarations, run `make codemap` and commit `SYMBOLS.md`. If the
-   change alters the architecture, a pipeline step or a pattern, update `OVERVIEW.md` too.
+3. **Run `make check`** and fix what it reports (`make format` fixes the formatting). Commit
+   `SYMBOLS.md` if it changed (CI fails on a stale one). If the change alters the architecture,
+   a pipeline step or a pattern, update its topic file in `docs/codemap/` too.
 
 4. **Commit** with a message in the imperative that says what the change does for the app, for
    example `Read Masoutis unit prices before VAT`. Several commits are fine.
