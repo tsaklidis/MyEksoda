@@ -26,7 +26,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,12 +36,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import io.eksoda.core.designsystem.component.CategoryIcon
 import io.eksoda.core.designsystem.component.EksodaButton
 import io.eksoda.core.model.Category
 import io.eksoda.core.model.ProductDraft
 import io.eksoda.core.ui.text.appLocale
-import io.eksoda.core.ui.text.categoryName
 import io.eksoda.core.ui.text.parseDecimalInput
 import io.eksoda.feature.products.R
 import java.math.BigDecimal
@@ -83,7 +80,7 @@ internal fun ProductFormSheet(
     val draft = ProductDraft(
         name = name,
         brand = brand,
-        categoryId = categoryId,
+        categoryId = knownCategoryId(categoryId, categories),
         packageQuantity = quantity,
         packageUnit = if (quantityText.isBlank()) null else unit,
     )
@@ -123,6 +120,7 @@ internal fun ProductFormSheet(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier.fillMaxWidth(),
             )
+            CategorySection(categories, draft.categoryId) { categoryId = it }
             PackageSection(
                 quantityText = quantityText,
                 unit = unit,
@@ -131,7 +129,6 @@ internal fun ProductFormSheet(
                 onUnitChange = { unit = it },
             )
             if (warnPackageChange && packageChanged) Warning(R.string.product_package_warning)
-            CategorySection(categories, categoryId) { categoryId = it }
             if (errorText != null) {
                 Text(
                     text = errorText,
@@ -188,31 +185,31 @@ private fun PackageSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The chosen category as one field; a tap opens the searchable list of categories. */
 @Composable
 private fun CategorySection(
     categories: List<Category>,
     selectedId: String?,
     onSelect: (String?) -> Unit,
 ) {
-    Text(
-        text = stringResource(R.string.product_category),
-        style = MaterialTheme.typography.titleSmall,
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val label = stringResource(R.string.product_category)
+    CategoryField(
+        label = label,
+        category = categories.firstOrNull { it.id == selectedId },
+        onClick = { picking = true },
     )
-    val named = categories.map { it to categoryName(it) }
-    val sorted = remember(named) { named.sortedBy { (_, label) -> label.lowercase() } }
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        sorted.forEach { (category, label) ->
-            FilterChip(
-                selected = category.id == selectedId,
-                onClick = { onSelect(if (category.id == selectedId) null else category.id) },
-                label = { Text(label) },
-                leadingIcon = { CategoryIcon(category.slug, modifier = Modifier.size(18.dp)) },
-            )
-        }
+    if (picking) {
+        CategoryPickerSheet(
+            title = label,
+            categories = categories,
+            selectedId = selectedId,
+            onSelect = {
+                picking = false
+                onSelect(it)
+            },
+            onDismiss = { picking = false },
+        )
     }
 }
 

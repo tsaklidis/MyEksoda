@@ -42,19 +42,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.eksoda.core.designsystem.component.OverlineText
 import io.eksoda.core.model.CategorySummary
 import io.eksoda.core.ui.component.DelayedProgressIndicator
-import io.eksoda.core.ui.text.categoryName
 import io.eksoda.feature.products.R
 import io.eksoda.feature.products.common.CategoryBadge
+import io.eksoda.feature.products.common.CategorySectionTitle
 import io.eksoda.feature.products.common.catalogErrorRes
+import io.eksoda.feature.products.common.categoryOptions
+import io.eksoda.feature.products.common.rememberNamedCategories
 
 /** A category being created (no id) or renamed. */
 private data class NameDialog(val id: String?, val name: String)
@@ -125,31 +124,22 @@ fun CategoriesRoute(onBack: () -> Unit, viewModel: CategoriesViewModel = hiltVie
 /** The household's categories, then the system ones (locked), each by name. */
 @Composable
 private fun CategoryList(categories: List<CategorySummary>, onEdit: (CategorySummary) -> Unit) {
-    val named = categories.map { it to categoryName(it.category) }
-    val (system, own) = named.sortedBy { it.second.lowercase() }
-        .partition { it.first.category.isSystem }
+    val named = rememberNamedCategories(categories.map { it.category })
+    val options = remember(named) { categoryOptions(named) }
+    val summaries = remember(categories) { categories.associateBy { it.category.id } }
     LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
-        if (own.isNotEmpty()) {
-            item(key = "own") { SectionTitle(R.string.categories_own) }
-            items(own, key = { it.first.category.id }) { (summary, name) ->
-                CategoryRow(summary, name, onClick = { onEdit(summary) })
+        if (options.own.isNotEmpty()) {
+            item(key = "own") { CategorySectionTitle(R.string.categories_own) }
+            items(options.own, key = { it.category.id }) { row ->
+                val summary = summaries.getValue(row.category.id)
+                CategoryRow(summary, row.name, onClick = { onEdit(summary) })
             }
         }
-        item(key = "system") { SectionTitle(R.string.categories_system) }
-        items(system, key = { it.first.category.id }) { (summary, name) ->
-            CategoryRow(summary, name, onClick = null)
+        item(key = "system") { CategorySectionTitle(R.string.categories_system) }
+        items(options.system, key = { it.category.id }) { row ->
+            CategoryRow(summaries.getValue(row.category.id), row.name, onClick = null)
         }
     }
-}
-
-@Composable
-private fun SectionTitle(text: Int) {
-    OverlineText(
-        text = stringResource(text),
-        modifier = Modifier
-            .padding(start = 16.dp, top = 20.dp, bottom = 6.dp)
-            .semantics { heading() },
-    )
 }
 
 @Composable
