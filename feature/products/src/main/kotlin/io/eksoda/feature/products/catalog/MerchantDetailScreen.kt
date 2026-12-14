@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -53,17 +51,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.eksoda.core.designsystem.component.MerchantAvatar
 import io.eksoda.core.designsystem.component.SectionCard
 import io.eksoda.core.designsystem.theme.EksodaTheme
-import io.eksoda.core.model.Category
 import io.eksoda.core.model.MerchantSummary
 import io.eksoda.core.model.Store
 import io.eksoda.core.ui.component.DelayedProgressIndicator
 import io.eksoda.core.ui.component.EmptyState
 import io.eksoda.core.ui.component.logo
 import io.eksoda.core.ui.text.appLocale
-import io.eksoda.core.ui.text.categoryName
 import io.eksoda.core.ui.text.dateFormatter
 import io.eksoda.feature.products.R
 import io.eksoda.feature.products.common.CategoryBadge
+import io.eksoda.feature.products.common.CategoryPickerSheet
 import io.eksoda.feature.products.common.catalogErrorRes
 import io.eksoda.feature.products.common.categoryLabel
 
@@ -104,7 +101,8 @@ fun MerchantDetailRoute(onBack: () -> Unit, viewModel: MerchantDetailViewModel =
         )
     }
     if (choosingCategory) {
-        CategoryDialog(
+        CategoryPickerSheet(
+            title = stringResource(R.string.merchant_default_category),
             categories = loaded.categories,
             selectedId = loaded.merchant.defaultCategory?.id,
             onSelect = {
@@ -301,50 +299,6 @@ private fun RenameDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
-}
-
-@Composable
-private fun CategoryDialog(
-    categories: List<Category>,
-    selectedId: String?,
-    onSelect: (String?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val named = categories.map { it to categoryName(it) }
-    val sorted = remember(named) { named.sortedBy { it.second.lowercase() } }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.merchant_default_category)) },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-            ) {
-                ChoiceRow(stringResource(R.string.category_none), selectedId == null) {
-                    onSelect(null)
-                }
-                sorted.forEach { (category, label) ->
-                    ChoiceRow(label, category.id == selectedId) { onSelect(category.id) }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        },
-    )
-}
-
-@Composable
-private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Text(label, modifier = Modifier.padding(start = 12.dp))
-    }
 }
 
 /** The address in the user's map app; nothing happens when there is none. */

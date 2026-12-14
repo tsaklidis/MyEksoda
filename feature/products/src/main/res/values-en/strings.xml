@@ -128,6 +128,8 @@
     <string name="categories_title">Categories</string>
     <string name="categories_own">Your categories</string>
     <string name="categories_system">Built-in categories</string>
+    <string name="categories_search">Search categories</string>
+    <string name="categories_no_match">No category has this name</string>
     <string name="category_new">New category</string>
     <string name="category_rename">Rename category</string>
     <string name="category_name">Name</string>

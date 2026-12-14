@@ -3,6 +3,22 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.27 - Easier category choice
+
+Install it over 0.3.26 as usual: your data stays.
+
+### Changed
+
+- **Choosing a product's category.** Editing a product no longer shows every category as a
+  crowded row of chips. The category is one field with its icon and name; tap it to open a
+  list with a search field (accents and capitals do not matter, so "γαλα" finds
+  "Γαλακτοκομικά"). "No category" comes first, then your own categories and the built-in
+  ones, each by name with its icon. The current category is highlighted and in view when the
+  list opens, and one tap picks it.
+- **A shop's default category** is chosen from the same list.
+- **The Categories screen** sorts names the same way as the list, so accented names appear
+  in the same order in both.
+
 ## 0.3.26 - Receipts from Pegasus and more Epsilon Digital shops
 
 Receipts from two more e-receipt sites now import. Install it over 0.3.25 as usual: your data
