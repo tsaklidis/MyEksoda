@@ -15,7 +15,9 @@ import org.jsoup.nodes.Element
 // Removes personal data from a saved Impact receipt page.
 //
 // Replaced in place (shape-preserving fakes): buyer/counterparty values (with the buyer's address,
-// the delivery address, the buyer's VAT number in the page title, the customer's order number,
+// the recipient, the delivery address, both the delivery and the dispatch address of a pickup at
+// the store, but not a VAT number of zeros), the buyer's VAT number in the page title, the
+// customer's order number,
 // reference and purpose, and any delivery party other than the named carrier), payment transaction
 // ids, POS terminal id, payment and provider signatures, and the URL access GUID (→ 32 zeros)
 // and provider authentication code (→ 40 zeros) wherever a receipt link or the not-found
@@ -40,6 +42,13 @@ private val GUID_PATTERNS = listOf(
  */
 private val BUYER_IN_TITLE =
     Regex("""<title>\s*[A-Z]{2}\d{9}_[A-Z]{2}([0-9A-Z]{2,14})_""", RegexOption.IGNORE_CASE)
+
+/** A VAT number of zeros, maybe with its country prefix: a buyer without one, no one's data. */
+private val NO_VAT = Regex("""(?:[A-Z]{2})?0+""")
+
+/** The leaf values (`.value` without a nested one) under [section], in page order. */
+private fun leafValues(document: Document, section: String): List<Element> =
+    document.select("$section .value").filter { it.select(".value").size == 1 }
 
 /** Shorter order values are not looked for in attributes (they would match unrelated ones). */
 private const val MIN_ORDER_ID_LENGTH = 4
@@ -77,14 +86,33 @@ public fun sanitizeHtml(rawHtml: String): SanitizeResult {
     val document = io.eksoda.engine.providers.parseHtml(rawHtml)
     val secrets = Secrets()
 
-    // The buyer, and where the goods were delivered (the buyer's address).
-    val buyerValues = document.select(".CounterParty .value, ${Labels.COMMERCIAL_DELIVERY} .value")
-    for (valueElement in buyerValues) {
-        // Leaf values only (select() includes the element itself).
-        if (valueElement.select(".value").size == 1) {
-            secrets.replaceElement(valueElement, "counterparty")
+    // A pickup at the store: the delivery address is where the goods left from, and so tells where
+    // the buyer was (observed 2026-12-14). Both are faked then, in both views; otherwise where the
+    // goods left from is the shop's (a warehouse) and is kept. Read before anything changes.
+    val origin = leafValues(document, Labels.COMMERCIAL_ORIGIN)
+    val destination = leafValues(document, Labels.COMMERCIAL_DELIVERY)
+    val pickup = destination.isNotEmpty() && destination.map(::textOf) == origin.map(::textOf)
+    // The shop's own values, printed again in the buyer's data (the buyer's country, a buyer in
+    // the shop's town), are faked there and kept where the shop prints them.
+    val shopSections = leafValues(document, Labels.COMMERCIAL_HEADER) +
+        if (pickup) emptyList() else origin
+    val shopValues = shopSections.map(::textOf).filter { it.isNotEmpty() }.toSet()
+
+    fun fakeCounterparty(element: Element) {
+        val text = textOf(element)
+        // A shop value is not a secret to look for elsewhere: the shop prints it.
+        when {
+            NO_VAT.matches(text) -> Unit
+            text in shopValues -> element.text(fakeLike(text))
+            else -> secrets.replaceElement(element, "counterparty")
         }
     }
+
+    // The buyer, the recipient (the buyer again), where the goods were delivered (the buyer's
+    // address), and for a pickup where they left from.
+    val buyerSections = listOf(".CounterParty", Labels.COMMERCIAL_RECIPIENT)
+    buyerSections.flatMap { leafValues(document, it) }.forEach(::fakeCounterparty)
+    (destination + if (pickup) origin else emptyList()).forEach(::fakeCounterparty)
     for (element in document.select(".field")) {
         if (fieldName(element) in Labels.COMMERCIAL_DROP) {
             secrets.replaceElement(element.selectFirst(".value"), "payment_or_signature")
@@ -121,12 +149,17 @@ public fun sanitizeHtml(rawHtml: String): SanitizeResult {
         // table.
         val party = tr.parents().firstOrNull { it.tagName() == "table" && it.hasClass("Party") }
         val inBuyerParty = party != null && party !in business
-        val inDeliveryAddress =
-            tr.parents().any { it.tagName() == "td" && it.hasClass(Labels.TAX_DELIVERY_ADDRESS) }
+        val addressCells = if (pickup) {
+            listOf(Labels.TAX_DELIVERY_ADDRESS, Labels.TAX_LOADING_ADDRESS)
+        } else {
+            listOf(Labels.TAX_DELIVERY_ADDRESS)
+        }
+        val inDeliveryAddress = tr.parents()
+            .any { it.tagName() == "td" && addressCells.any(it::hasClass) }
         val inCounterparty = inBuyerParty || inDeliveryAddress
         when {
             label in Labels.TAX_DROP -> secrets.replaceElement(cells[1], "payment_or_signature")
-            inCounterparty -> secrets.replaceElement(cells[1], "counterparty")
+            inCounterparty -> fakeCounterparty(cells[1])
         }
     }
 

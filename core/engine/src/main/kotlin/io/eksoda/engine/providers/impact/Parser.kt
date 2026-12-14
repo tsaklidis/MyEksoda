@@ -2,7 +2,6 @@ package io.eksoda.engine.providers.impact
 
 import io.eksoda.engine.FormatChanged
 import io.eksoda.engine.InconsistentSource
-import io.eksoda.engine.InvalidUrl
 import io.eksoda.engine.ReceiptNotFound
 import io.eksoda.engine.canonical.Address
 import io.eksoda.engine.canonical.Branch
@@ -38,7 +37,6 @@ import io.eksoda.engine.text.parseLocalDatetime
 import io.eksoda.engine.text.pyIsAlpha
 import io.eksoda.engine.text.pyIsDigit
 import io.eksoda.engine.text.pyStrip
-import io.eksoda.engine.url.parseSubmittedUrl
 import io.eksoda.engine.validation.DISCOUNT_UNREADABLE
 import io.eksoda.engine.validation.LINE_TOLERANCE
 import io.eksoda.engine.validation.inferPriceBasis
@@ -89,6 +87,12 @@ private const val CENT_SCALE = 2
 /** The rates a VAT category's name ends with: "ΦΠΑ Κανονικός (24/17)%" → 24 and 17. */
 private val VAT_CATEGORY_RATES = Regex("""\((\d{1,2}(?:/\d{1,2})*)\)\s*%?\s*$""")
 
+/**
+ * A rate printed with a decimal point in any culture: "24.0" (an electronics chain, observed
+ * 2026-12-14). In Greek it cannot be a grouped number, whose groups have three digits.
+ */
+private val POINT_RATE = Regex("""^\s*(\d{1,2}\.\d{1,2})\s*%?\s*$""")
+
 /** A host serving these receipt pages. */
 internal class Site(
     val providerCode: String,
@@ -97,9 +101,7 @@ internal class Site(
     val printsLink: (printed: String, submitted: UrlIdentity) -> Boolean,
 )
 
-private val IMPACT_SITE = Site(PROVIDER_CODE, PARSER_VERSION) { printed, submitted ->
-    printedCanonicalUrl(printed) == submitted.canonicalUrl
-}
+private val IMPACT_SITE = Site(PROVIDER_CODE, PARSER_VERSION, ::printsLink)
 
 internal enum class PageKind { RECEIPT, NOT_FOUND, UNKNOWN }
 
@@ -352,16 +354,17 @@ private class Builder(
     }
 
     fun lines(): List<Line> {
-        if (c.lines.size !=
-            t.lines.size
-        ) {
+        // Only when the views count different lines are a tax view's lines read as parts.
+        val sameCount = c.lines.size == t.lines.size
+        val taxLines = if (sameCount) t.lines.map(::listOf) else itemParts(t.lines)
+        if (c.lines.size != taxLines.size) {
             throw InconsistentSource(
                 "${c.lines.size} commercial lines but ${t.lines.size} tax lines",
             )
         }
         if (t.lines.isEmpty()) throw FormatChanged("the receipt has no lines")
-        val parsed = c.lines.zip(t.lines).mapIndexed { index, (commercial, tax) ->
-            line(index + 1, commercial, tax)
+        val parsed = c.lines.zip(taxLines).mapIndexed { index, (commercial, parts) ->
+            line(index + 1, commercial, parts)
         }
         // A page with a discount column says per line what was taken off, even when it is nothing.
         val printsDiscounts = c.lines.any { Labels.LINE_DISCOUNT in it }
@@ -375,12 +378,20 @@ private class Builder(
         }
     }
 
-    fun line(index: Int, c: Map<String, String>, t: Map<String, String>): Line {
+    /** A commercial line [c] and its tax view [parts]: one line, or one item's ([itemParts]). */
+    fun line(index: Int, c: Map<String, String>, parts: List<Map<String, String>>): Line {
         val where = "line $index"
+        // The parts agree on everything but their amounts, which add up.
+        val t = parts.first()
         val negative = normalizeCode(t["line_type_code"]) == NEGATIVE_VALUES_LINE_TYPE
-        fun taxAmount(key: String): BigDecimal? = num(t[key], where)?.let { signed(it, negative) }
-        val net = signed(requiredNum(t, "net", "$where net"), negative)
-        val vat = signed(requiredNum(t, "vat", "$where VAT"), negative)
+        fun taxAmount(key: String): BigDecimal? = parts.mapNotNull { num(it[key], where) }
+            .reduceOrNull(BigDecimal::add)?.let { signed(it, negative) }
+        fun requiredTaxAmount(key: String, what: String): BigDecimal = signed(
+            parts.map { requiredNum(it, key, "$where $what") }.reduce(BigDecimal::add),
+            negative,
+        )
+        val net = requiredTaxAmount("net", "net")
+        val vat = requiredTaxAmount("vat", "VAT")
         // Pages without a `Total` column print the line's final amount (checked below).
         val printsFinal = "Total" !in c && Labels.LINE_FINAL_ELISE in c
         val totalKey = if (printsFinal) Labels.LINE_FINAL_ELISE else "Total"
@@ -418,7 +429,10 @@ private class Builder(
         if (!lineNumber.pyIsDigit()) throw FormatChanged("$where: line number '$lineNumber'")
         val raw = LinkedHashMap<String, String>()
         c.forEach { (key, value) -> raw["commercial.$key"] = value }
-        t.forEach { (key, value) -> raw["tax.$key"] = value }
+        parts.forEachIndexed { part, values ->
+            val prefix = if (part == 0) "tax" else "tax.part${part + 1}"
+            values.forEach { (key, value) -> raw["$prefix.$key"] = value }
+        }
         return Line(
             lineNumber = lineNumber.toInt(),
             description = description.ifEmpty { commercialDescription },
@@ -494,8 +508,12 @@ private class Builder(
     /** The rates the commercial "Κατηγορία Φ.Π.Α" column allows, or null when it is empty. */
     fun commercialRates(text: String?, where: String): List<BigDecimal>? {
         val label = text?.let { VAT_CATEGORY_RATES.find(it) }
-            ?: return num(text, where)?.let(::listOf)
-        return label.groupValues[1].split('/').map { BigDecimal(it) }
+        val pointRate = text?.let { POINT_RATE.matchEntire(it) }
+        return when {
+            label != null -> label.groupValues[1].split('/').map { BigDecimal(it) }
+            pointRate != null -> listOf(BigDecimal(pointRate.groupValues[1]))
+            else -> num(text, where)?.let(::listOf)
+        }
     }
 
     fun totals(): Totals {
@@ -637,21 +655,37 @@ internal fun withAllowances(lines: List<Line>, allowances: BigDecimal?): List<Li
     }
 }
 
+/** The tax-view fields that name an item: its lines' parts agree on all of them. */
+private val ITEM_KEYS =
+    listOf("line_type_code", "code", "description", "quantity", "unit_code", "vat_category")
+
+/**
+ * The tax view's lines by item: consecutive lines of one item (an item code, and the same
+ * [ITEM_KEYS]) are the parts of one commercial line, their amounts added up. An electronics chain
+ * prints a carrier bag as one line of 0,30 while its tax view splits it into the bag (0,17 + 0,04
+ * VAT) and its environmental fee (0,07 + 0,02 VAT), observed 2026-12-14. Read so only when the
+ * views count different lines; each sum is still checked against the commercial line.
+ */
+internal fun itemParts(taxLines: List<Map<String, String>>): List<List<Map<String, String>>> {
+    val items = mutableListOf<MutableList<Map<String, String>>>()
+    for (line in taxLines) {
+        val item = items.lastOrNull()
+        if (item != null && !line["code"].isNullOrEmpty() &&
+            ITEM_KEYS.all { line[it] == item.first()[it] }
+        ) {
+            item += line
+        } else {
+            items += mutableListOf(line)
+        }
+    }
+    return items
+}
+
 /** Quantity × unit price (to the cent) minus the line's gross, or null without either. */
 private fun shortfall(line: Line): BigDecimal? {
     val price = line.unitPrice ?: return null
     val quantity = line.quantity ?: return null
     return (quantity * price).setScale(CENT_SCALE, RoundingMode.HALF_UP) - line.gross
-}
-
-/** The canonical form of a link printed on the page, or null if it is not an Impact link. */
-private fun printedCanonicalUrl(printed: String): String? = try {
-    recognize(parseSubmittedUrl(printed))?.canonicalUrl
-} catch (_: InvalidUrl) {
-    null
-} catch (_: IllegalArgumentException) {
-    // urlsplit's malformed bracketed host.
-    null
 }
 
 private fun json(values: Map<String, String>): JsonObject = JsonObject(

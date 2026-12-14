@@ -19,6 +19,7 @@ import io.eksoda.engine.validation.validate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.jsoup.Jsoup
 import org.junit.jupiter.api.Test
 
 class ImpactTest {
@@ -414,5 +415,191 @@ class ImpactTest {
         assertThat(sanitizeHtml(result.html).replaced).isEmpty()
         // A receipt without a buyer is titled from the issuer and the date: nothing to replace.
         assertThat(sanitizeHtml(titled("EL094062259_2026-11-09_ΕΛΕ1_895148")).replaced).isEmpty()
+    }
+
+    // --- A QR /v/ link on Impact's own host (observed 2026-12-14) -------------------------------
+
+    /** 2 lines, picked up at the store; the tax view splits line 2 (a bag) into the bag and its fee. */
+    private val kotsovolos = directory.resolve("kotsovolos_2_lines_view_link.html").readText()
+    private val viewLink =
+        "https://einvoice.impact.gr/v/EL094077783-00000000-$FAKE_AUTHENTICATION-$FAKE_GUID"
+    private val printedLink = "https://einvoice.impact.gr/p/EL094077783/" +
+        "8D3BE229518A81B1E2883FF440717A94D497F95B/$FAKE_GUID"
+
+    /** The net of the bag's environmental fee: line 3 of the tax view. */
+    private val feeNet = "<td b-a2eovsz6vx>0,07</td>"
+
+    private fun parseLink(link: String, page: String = kotsovolos) =
+        REGISTRY.resolveUrl(link).let { (provider, identity) -> provider.parseHtml(page, identity) }
+
+    @Test
+    fun `a QR link is recognized and canonicalized`() {
+        val forms = listOf(
+            viewLink,
+            "https://EINVOICE.impact.gr:443/v/el094077783-00000000-" +
+                "${FAKE_AUTHENTICATION.lowercase()}-${FAKE_GUID.lowercase()}/",
+            // Shared with the page title glued to its GUID, as is or percent-encoded.
+            viewLink + "EL094077783_EL000000000_2026-08-21_ΔΑΑΛ_06911000091308",
+            viewLink + "EL094077783_EL000000000_2026-08-21_%CE%94%CE%91%CE%91%CE%9B_0691",
+        )
+        for (link in forms) {
+            val (provider, identity) = REGISTRY.resolveUrl(link)
+            assertThat(provider.code, name = link).isEqualTo(PROVIDER_CODE)
+            assertThat(identity.canonicalUrl, name = link).isEqualTo(viewLink)
+            assertThat(identity.issuerVat, name = link).isEqualTo("094077783")
+            // The authentication code is not the myDATA UID.
+            assertThat(identity.uid, name = link).isNull()
+            assertThat(identity.identity, name = link)
+                .isEqualTo("GR:094077783:$FAKE_AUTHENTICATION")
+        }
+    }
+
+    @Test
+    fun `other QR-like paths are not receipt links`() {
+        for (link in listOf(
+            "$viewLink?x=1",
+            viewLink.replace("/v/EL", "/v/XX"),
+            viewLink.replace("-$FAKE_GUID", ""),
+            viewLink.replace("-00000000-", "-" + "0".repeat(20) + "-"),
+            // Another issuer's title.
+            viewLink + "EL000000001_2026-08-21_ΔΑΑΛ_1",
+        )) {
+            assertFailure { REGISTRY.resolveUrl(link) }.isInstanceOf<UnsupportedUrlFormat>()
+        }
+    }
+
+    @Test
+    fun `the QR link and the link the page prints read the same receipt`() {
+        for (link in listOf(viewLink, printedLink)) {
+            val receipt = parseLink(link)
+            assertThat(receipt.providerCode, name = link).isEqualTo(PROVIDER_CODE)
+            assertThat(receipt.parserVersion, name = link).isEqualTo(PARSER_VERSION)
+            assertThat(receipt.identity.uid, name = link)
+                .isEqualTo("9AB1838824FCA9C2ED936F60497CA3998ABF5A43")
+            assertThat(receipt.identity.mark, name = link).isEqualTo("400014944885912")
+            assertThat(receipt.totals.gross.toPlainString(), name = link).isEqualTo("520.29")
+        }
+    }
+
+    @Test
+    fun `a QR link is refused for another GUID or a page that does not print its link`() {
+        assertFailure { parseLink(viewLink.replace(FAKE_GUID, "1".repeat(32))) }
+            .isInstanceOf<InconsistentSource>()
+        val unlinked = kotsovolos.replace(
+            "Url με το οποίο ο λήπτης του παραστατικού θα μπορεί να το λαμβάνει",
+            "Άλλο πεδίο",
+        )
+        assertFailure { parseLink(viewLink, unlinked) }.isInstanceOf<InconsistentSource>()
+        // The same path on another host of the platform is another receipt's.
+        assertThat(kotsovolos).contains(printedLink)
+        val elsewhere = kotsovolos.replace(
+            printedLink,
+            printedLink.replace("einvoice.impact.gr", "einvoice.s1ecos.gr"),
+        )
+        assertFailure { parseLink(viewLink, elsewhere) }.isInstanceOf<InconsistentSource>()
+    }
+
+    @Test
+    fun `an item the tax view splits in parts is one line, its amounts added up`() {
+        val receipt = parseLink(viewLink)
+        assertThat(receipt.lines.map { it.description })
+            .containsExactly("CONSOLE NINTENDO SWITCH 2 RED&BLUE", "ΣΑΚΟΥΛΑ ΜΕΤΑΦΟΡΑΣ LARGE")
+        val bag = receipt.lines[1]
+        assertThat(bag.net?.toPlainString()).isEqualTo("0.24")
+        assertThat(bag.vat?.toPlainString()).isEqualTo("0.06")
+        assertThat(bag.gross.toPlainString()).isEqualTo("0.30")
+        assertThat(bag.raw["tax.net"]).isEqualTo("0,17")
+        assertThat(bag.raw["tax.part2.net"]).isEqualTo("0,07")
+        // The lines meet the totals; only the page's own VAT breakdown counts the bag twice.
+        assertThat(validate(receipt).map { it.code })
+            .containsExactly("vat_breakdown_mismatch", "vat_breakdown_rate_mismatch")
+    }
+
+    @Test
+    fun `a VAT column printed with a decimal point is read as the rate`() {
+        val column = "<span class=\"value\"> 24.0 </span>"
+        assertThat(kotsovolos).contains(column)
+        assertThat(parseLink(viewLink).lines.map { it.vatRate?.toPlainString() })
+            .containsExactly("24", "24")
+        // Another rate than the tax view's category is refused.
+        val other = kotsovolos.replaceFirst(column, column.replace("24.0", "13.0"))
+        assertFailure { parseLink(viewLink, other) }.isInstanceOf<InconsistentSource>()
+    }
+
+    @Test
+    fun `parts that do not add up to the commercial line are refused`() {
+        assertThat(kotsovolos).contains(feeNet)
+        val other = kotsovolos.replace(feeNet, feeNet.replace("0,07", "0,08"))
+        assertFailure { parseLink(viewLink, other) }.isInstanceOf<InconsistentSource>()
+    }
+
+    @Test
+    fun `only consecutive tax lines of one coded item are its parts`() {
+        val bag = mapOf(
+            "code" to "291937",
+            "description" to "ΣΑΚΟΥΛΑ",
+            "quantity" to "1,0",
+            "vat_category" to "1",
+            "net" to "0,17",
+        )
+        val fee = bag + ("net" to "0,07")
+        val console = bag + mapOf("code" to "318910", "description" to "CONSOLE")
+        assertThat(itemParts(listOf(console, bag, fee)).map { it.size }).containsExactly(1, 2)
+        // Not consecutive, another quantity, or without an item code: lines of their own.
+        assertThat(itemParts(listOf(bag, console, fee)).map { it.size }).containsExactly(1, 1, 1)
+        assertThat(itemParts(listOf(bag, fee + ("quantity" to "2,0"))).map { it.size })
+            .containsExactly(1, 1)
+        val uncoded = bag - "code"
+        assertThat(itemParts(listOf(uncoded, uncoded)).map { it.size }).containsExactly(1, 1)
+    }
+
+    /** The fixture with [origin] where the goods left from and [destination] where they went. */
+    private fun withAddresses(origin: String, destination: String): String {
+        val document = Jsoup.parse(kotsovolos)
+        fun street(section: String) = document.selectFirst("$section .field-Street .value")!!
+        fun taxStreet(cell: String) = document.select("td.$cell tr").map { it.children() }
+            .single { it.size == 2 && it[0].text() == "Οδός" }[1]
+        street(Labels.COMMERCIAL_ORIGIN).text(origin)
+        taxStreet(Labels.TAX_LOADING_ADDRESS).text(origin)
+        street(Labels.COMMERCIAL_DELIVERY).text(destination)
+        taxStreet(Labels.TAX_DELIVERY_ADDRESS).text(destination)
+        return document.outerHtml()
+    }
+
+    @Test
+    fun `sanitizing fakes a pickup's store address, which tells where the buyer was`() {
+        val store = "ΟΔΟΣ ΚΑΤΑΣΤΗΜΑΤΟΣ 1"
+        val result = sanitizeHtml(withAddresses(origin = store, destination = store))
+        assertThat(result.html).doesNotContain(store)
+        assertThat(result.replaced).isEqualTo(mapOf("counterparty" to 1))
+    }
+
+    @Test
+    fun `sanitizing keeps where a delivery left from, the shop's, and fakes where it went`() {
+        val warehouse = "ΟΔΟΣ ΑΠΟΘΗΚΗΣ 1"
+        val buyer = "ΟΔΟΣ ΠΕΛΑΤΗ 9"
+        val result = sanitizeHtml(withAddresses(origin = warehouse, destination = buyer))
+        assertThat(result.html).contains(warehouse)
+        assertThat(result.html).doesNotContain(buyer)
+    }
+
+    @Test
+    fun `sanitizing fakes the recipient, the order code and the buyer's copy of a shop value`() {
+        val document = Jsoup.parse(kotsovolos)
+        document.selectFirst(".Recipient .field-RegisteredName .value")!!.text("ΟΝΟΜΑ ΠΑΡΑΛΗΠΤΗ")
+        document.selectFirst(".field-OrderCode .value")!!.text("1234567890")
+        // The buyer's country, which the shop's header prints too.
+        document.selectFirst(".CounterParty .field-Country .value")!!.text("Ελλάδα")
+        val result = sanitizeHtml(document.outerHtml())
+        for (value in listOf("ΟΝΟΜΑ ΠΑΡΑΛΗΠΤΗ", "1234567890")) {
+            assertThat(result.html, name = value).doesNotContain(value)
+        }
+        assertThat(result.replaced).isEqualTo(mapOf("counterparty" to 1, "order" to 1))
+        // Faked in the buyer's data, kept in the shop's header (its only other place).
+        assertThat(Regex("Ελλάδα").findAll(result.html).count()).isEqualTo(1)
+        val country = Jsoup.parse(result.html).selectFirst(".CounterParty .field-Country .value")
+        assertThat(country!!.text()).isEqualTo("XXXXXX")
+        // A VAT number of zeros is no one's: kept.
+        assertThat(result.html).contains("<span class=\"value\"> EL000000000 </span>")
     }
 }
