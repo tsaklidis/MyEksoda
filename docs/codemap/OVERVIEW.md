@@ -199,26 +199,40 @@ never names the issuer either: `parochos/Urls.kt` `ISSUER_NAMES` (the name is in
 UBL, `/filedocument/getfile?fileType=4&documentId=<uuid>`, which is not fetched). A link on an
 Epsilon host is Epsilon's and one on a Parochos host is Parochos's: each refuses an XML that
 prints the other's link.
-Impact: the link's 40-hex id is usually the myDATA UID but not always; when it differs, the
-page's tax view must print the link itself. The tax view's VAT category decides a line's rate;
-the commercial "Κατηγορία Φ.Π.Α" column, a rate ("24") or the category's name with its
-mainland and island rates ("ΦΠΑ Κανονικός (24/17)%"), must allow it (`lineRate`). Unit prices
+Impact: two link forms on every host of the platform (`impact/Links.kt` `splitLink`, the host
+as a parameter): `/p/<prefix><VAT>/<40-hex id>/<GUID>`, printed in the page's tax view, and the
+QR's `/v/<prefix><VAT>-<number>-<40-hex authentication code>-<GUID>`. The `/p/` id is usually
+the myDATA UID but not always, and the `/v/` code never is; when the link's id is not the UID,
+the page's tax view must print the receipt's link: the same issuer and access GUID, and the
+same id when both links have the same form (`printsPlatformLink`). The tax view's VAT category
+decides a line's rate; the commercial "Κατηγορία Φ.Π.Α" column, a rate ("24", or "24.0" with a
+decimal point in any culture) or the category's name with its mainland and island rates
+("ΦΠΑ Κανονικός (24/17)%"), must allow it (`lineRate`). When the views count different lines,
+a commercial line's parts are the shortest run of consecutive tax-view lines of one coded item
+(the same code, description, quantity and VAT category) whose nets add up to its net; their
+amounts are added up before the views are compared, and the lines are then numbered in order
+(`itemParts`; a carrier bag and its environmental fee). Unit prices
 are with VAT unless more of the receipt's lines fit them before VAT (`inferPriceBasis`; e-shops).
 A line without a `Total` column takes its gross from the "Τελικό" column
 (`Labels.LINE_FINAL_ELISE`), only when it is the line's net plus its taxes (beside a `Total`
 column it is not read and is reported as an unknown field); on a page without a discount column,
 the receipt's allowances become line discounts when they are exactly the lines' shortfall from
-quantity × unit price (`withAllowances`). A `/p/` link with the page title glued to its GUID
-(`…/<GUID><prefix><VAT>_<date>_…`, as some shares produce; `gluedTitle`, s1ecos too) is the
-same receipt; the canonical link drops the title.
+quantity × unit price (`withAllowances`). A link of either form with the page title glued to
+its GUID (`…<GUID><prefix><VAT>_<date>_…`, as some shares produce; `GLUED_TITLE`) is the same
+receipt; the canonical link drops the title.
 Buyer data is never read: a party table other than the issuer's, the address table nested in it,
-and the delivery address (tax header `OtherDeliveryNoteHeaderDeliveryAddress`, commercial
-`section-distributiondetails-destination`, `Labels`); the sanitizer replaces the same cells.
+the commercial recipient (`.Recipient`) and the delivery address (tax header
+`OtherDeliveryNoteHeaderDeliveryAddress`, commercial `section-distributiondetails-destination`,
+`Labels`); the sanitizer replaces the same cells, but keeps a VAT number of zeros (no buyer
+VAT). A pickup at the store (`isPickup`: either view prints the place the goods left from, same
+street and postal code, as where they went) tells where the buyer was: the parser does not read
+the tax view's loading address then, and the sanitizer fakes both addresses in both views. A
+shop value (its header, the place the goods left from) is faked where the buyer's data or a
+pickup repeats it, but is not a secret looked for elsewhere.
 s1ecos (`einvoice.s1ecos.gr`) serves Impact's pages under its own host: its own provider code and
 parser version, read by Impact's layout (`impact/Parser.kt` `Site`: code, version, printed-link
-rule; `parsePage`) and Impact's sanitizer. Its QR link is `/v/<prefix><VAT>-<number>-<40-hex
-authentication code>-<GUID>` (`s1ecos/Urls.kt`); the page prints the `/p/` form, which must have
-the same issuer and access GUID (`printsLink`). Neither 40-hex id is the myDATA UID.
+rule; `parsePage`), links (`impact/Links.kt`) and sanitizer. Neither 40-hex id is the myDATA UID
+there.
 A line of myDATA type 7 ("negative sign of values", `NEGATIVE_VALUES_LINE_TYPE`: a discount
 line) prints its amounts unsigned in the tax view and signed in the commercial one; the parser
 negates a positive tax-view amount of such a line (`signed`; one printed with its sign is read as
@@ -228,8 +242,13 @@ delivery note's other party ("Λοιπές συσχετιζόμενες οντο
 carrier the commercial view names (`div.Transporter`, the same VAT number), else faked like the
 buyer; the order details' order number and reference code (`section-distributordetails`, never
 read) are faked wherever the page repeats them, the receipt element's id included.
+AADE FHM (cash-register check, `/tameiakes/myweb/q1.php?SIG=…`) is read on `www1.aade.gr` and
+on its older name `www1.gsis.gr`, which some QR codes still link (`aadefhm/Urls.kt` `HOSTS`);
+the check is fetched from the link's own host, and both hosts give the same `fhm:` identity. A
+receipt AADE has no record of ("δεν έχει διαβιβαστεί") is `receipt_not_found`.
 Entersoft (`e-invoicing.gr`) has two link forms (`entersoft/Urls.kt` `EntersoftLink`): the
-current `/edocuments/ViewInvoice/<ofenm>/<uuid>_<token>` (`DocumentLink`) and, printed until
+current `/edocuments/ViewInvoice/<ofenm>/<uuid>_<token>` (`DocumentLink`; some receipts print a
+document format after it, such as `/EN16931`, accepted once and dropped from the fetched link) and, printed until
 2025, `/edocuments/ViewInvoice?ct=…&id=<40 hex>&s=…&h=<token>` (`LegacyLink`; its id is the
 receipt's AuthenticationCode, not the myDATA UID). Either opens a shell page whose frame
 (`/api/GetInvoice?…`) must name the same receipt (`framedBy`). The issuer VAT is the nine
