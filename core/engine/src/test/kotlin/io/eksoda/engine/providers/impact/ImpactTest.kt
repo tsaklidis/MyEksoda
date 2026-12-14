@@ -21,6 +21,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jsoup.Jsoup
 import org.junit.jupiter.api.Test
+import java.math.BigDecimal
 
 class ImpactTest {
     private val directory = TestData.fixtures.resolve("impact")
@@ -524,6 +525,31 @@ class ImpactTest {
         // Another rate than the tax view's category is refused.
         val other = kotsovolos.replaceFirst(column, column.replace("24.0", "13.0"))
         assertFailure { parseLink(viewLink, other) }.isInstanceOf<InconsistentSource>()
+        // Without a known category the column gives the rate, as 24 (not 24.0), 20 (not 2E+1).
+        for ((printed, rate) in listOf("24.0" to "24", "20.0" to "20", "6.5" to "6.5")) {
+            val printing = kotsovolos.replaceFirst(column, column.replace("24.0", printed))
+            val page = withTaxLine(printing, 0) {
+                it["Κατηγορία ΦΠΑ"] = "99"
+            }
+            val read = parseLink(viewLink, page).lines.first().vatRate?.toPlainString()
+            assertThat(read, name = printed).isEqualTo(rate)
+        }
+    }
+
+    /** [page] with the tax view's line [index] (from 0) changed by [change] (label → value). */
+    private fun withTaxLine(
+        page: String,
+        index: Int,
+        change: (MutableMap<String, String>) -> Unit,
+    ): String {
+        val document = Jsoup.parse(page)
+        // Each tax-view line is a div of its own.
+        val line = document.select(".InvoicesDocDetailed div.InvoiceLines")[index].select("tr")
+            .map { it.children() }.filter { it.size == 2 }
+        val values = line.associate { it[0].text() to it[1].text() }.toMutableMap()
+        change(values)
+        line.forEach { it[1].text(values.getValue(it[0].text())) }
+        return document.outerHtml()
     }
 
     @Test
@@ -534,23 +560,63 @@ class ImpactTest {
     }
 
     @Test
-    fun `only consecutive tax lines of one coded item are its parts`() {
-        val bag = mapOf(
-            "code" to "291937",
-            "description" to "ΣΑΚΟΥΛΑ",
-            "quantity" to "1,0",
-            "vat_category" to "1",
-            "net" to "0,17",
-        )
-        val fee = bag + ("net" to "0,07")
-        val console = bag + mapOf("code" to "318910", "description" to "CONSOLE")
-        assertThat(itemParts(listOf(console, bag, fee)).map { it.size }).containsExactly(1, 2)
-        // Not consecutive, another quantity, or without an item code: lines of their own.
-        assertThat(itemParts(listOf(bag, console, fee)).map { it.size }).containsExactly(1, 1, 1)
-        assertThat(itemParts(listOf(bag, fee + ("quantity" to "2,0"))).map { it.size })
-            .containsExactly(1, 1)
-        val uncoded = bag - "code"
-        assertThat(itemParts(listOf(uncoded, uncoded)).map { it.size }).containsExactly(1, 1)
+    fun `lines after a split item are numbered in order`() {
+        // The tax view numbers its lines 1, 2, 3; a gap-free 1, 2 whatever it prints.
+        val renumbered = withTaxLine(kotsovolos, 2) { it["ΑΑ Γραμμής"] = "7" }
+        assertThat(parseLink(viewLink, renumbered).lines.map { it.lineNumber })
+            .containsExactly(1, 2)
+    }
+
+    private val bagPart = mapOf(
+        "code" to "291937",
+        "description" to "ΣΑΚΟΥΛΑ",
+        "quantity" to "1,0",
+        "vat_category" to "1",
+        "net" to "0,17",
+    )
+    private val feePart = bagPart + ("net" to "0,07")
+    private val consoleLine = bagPart + mapOf(
+        "code" to "318910",
+        "description" to "CONSOLE",
+        "net" to "419,35",
+    )
+
+    /** A commercial line of [net]. */
+    private fun commercialLine(net: String) = mapOf("NetTotal" to net)
+
+    /** The sizes [itemParts] gives for [commercial] nets and [tax] lines. */
+    private fun partSizes(commercial: List<String>, tax: List<Map<String, String>>) =
+        itemParts(commercial.map(::commercialLine), tax) { text ->
+            text?.replace(',', '.')?.let(::BigDecimal)
+        }.map { it.size }
+
+    @Test
+    fun `a commercial line's parts are the tax lines of its item that add up to its net`() {
+        assertThat(partSizes(listOf("419,35", "0,24"), listOf(consoleLine, bagPart, feePart)))
+            .containsExactly(1, 2)
+        // The same item bought twice: lines of their own, each its own net.
+        assertThat(
+            partSizes(
+                listOf("419,35", "419,35", "0,24"),
+                listOf(consoleLine, consoleLine, bagPart, feePart),
+            ),
+        ).containsExactly(1, 1, 2)
+        // Two split bags: two items of two parts.
+        assertThat(partSizes(listOf("0,24", "0,24"), listOf(bagPart, feePart, bagPart, feePart)))
+            .containsExactly(2, 2)
+    }
+
+    @Test
+    fun `tax lines that do not add up, or are not one coded item, are lines of their own`() {
+        // Not adding up: the views then count different lines, which the parser refuses.
+        assertThat(partSizes(listOf("0,30"), listOf(bagPart, feePart))).containsExactly(1, 1)
+        // Another quantity, not consecutive, or without an item code.
+        val otherQuantity = listOf(bagPart, feePart + ("quantity" to "2,0"))
+        assertThat(partSizes(listOf("0,24"), otherQuantity)).containsExactly(1, 1)
+        assertThat(partSizes(listOf("0,24", "419,35"), listOf(bagPart, consoleLine, feePart)))
+            .containsExactly(1, 1, 1)
+        val uncoded = listOf(bagPart - "code", feePart - "code")
+        assertThat(partSizes(listOf("0,24"), uncoded)).containsExactly(1, 1)
     }
 
     /** The fixture with [origin] where the goods left from and [destination] where they went. */
@@ -569,9 +635,28 @@ class ImpactTest {
     @Test
     fun `sanitizing fakes a pickup's store address, which tells where the buyer was`() {
         val store = "ΟΔΟΣ ΚΑΤΑΣΤΗΜΑΤΟΣ 1"
-        val result = sanitizeHtml(withAddresses(origin = store, destination = store))
+        val page = withAddresses(origin = store, destination = store)
+        val result = sanitizeHtml(page)
         assertThat(result.html).doesNotContain(store)
-        assertThat(result.replaced).isEqualTo(mapOf("counterparty" to 1))
+        // The store's, faked in place: not a secret looked for in the rest of the page.
+        assertThat(result.replaced).isEmpty()
+        // Told by the tax view alone, without the commercial view's dispatch details.
+        val taxOnly = Jsoup.parse(page)
+        taxOnly.select(".section-distributiondetails").remove()
+        assertThat(sanitizeHtml(taxOnly.outerHtml()).html).doesNotContain(store)
+    }
+
+    @Test
+    fun `a pickup's store address is never read, a delivery's is`() {
+        val store = "ΟΔΟΣ ΚΑΤΑΣΤΗΜΑΤΟΣ 1"
+        val pickup = parseLink(viewLink, withAddresses(origin = store, destination = store))
+        assertThat(pickup.toJson().toString()).doesNotContain(store)
+        assertThat(pickup.unknownFields.keys).doesNotContain("tax.header.Οδός")
+        val warehouse = "ΟΔΟΣ ΑΠΟΘΗΚΗΣ 1"
+        val delivery =
+            parseLink(viewLink, withAddresses(origin = warehouse, destination = "ΟΔΟΣ ΠΕΛΑΤΗ 9"))
+        assertThat(delivery.unknownFields["tax.header.Οδός"]).isEqualTo(warehouse)
+        assertThat(delivery.toJson().toString()).doesNotContain("ΟΔΟΣ ΠΕΛΑΤΗ 9")
     }
 
     @Test

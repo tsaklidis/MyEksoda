@@ -208,9 +208,10 @@ same id when both links have the same form (`printsPlatformLink`). The tax view'
 decides a line's rate; the commercial "Κατηγορία Φ.Π.Α" column, a rate ("24", or "24.0" with a
 decimal point in any culture) or the category's name with its mainland and island rates
 ("ΦΠΑ Κανονικός (24/17)%"), must allow it (`lineRate`). When the views count different lines,
-consecutive tax-view lines of one coded item (the same code, description, quantity and VAT
-category) are the parts of one commercial line, their amounts added up before the views are
-compared (`itemParts`; a carrier bag and its environmental fee). Unit prices
+a commercial line's parts are the shortest run of consecutive tax-view lines of one coded item
+(the same code, description, quantity and VAT category) whose nets add up to its net; their
+amounts are added up before the views are compared, and the lines are then numbered in order
+(`itemParts`; a carrier bag and its environmental fee). Unit prices
 are with VAT unless more of the receipt's lines fit them before VAT (`inferPriceBasis`; e-shops).
 A line without a `Total` column takes its gross from the "Τελικό" column
 (`Labels.LINE_FINAL_ELISE`), only when it is the line's net plus its taxes (beside a `Total`
@@ -222,9 +223,12 @@ receipt; the canonical link drops the title.
 Buyer data is never read: a party table other than the issuer's, the address table nested in it,
 the commercial recipient (`.Recipient`) and the delivery address (tax header
 `OtherDeliveryNoteHeaderDeliveryAddress`, commercial `section-distributiondetails-destination`,
-`Labels`); the sanitizer replaces the same cells, except a value the page also prints as the
-shop's own (its header or the dispatch origin: a pickup at the store, the shop's postal code or
-country) and a VAT number of zeros (no buyer VAT).
+`Labels`); the sanitizer replaces the same cells, but keeps a VAT number of zeros (no buyer
+VAT). A pickup at the store (`isPickup`: either view prints the place the goods left from, same
+street and postal code, as where they went) tells where the buyer was: the parser does not read
+the tax view's loading address then, and the sanitizer fakes both addresses in both views. A
+shop value (its header, the place the goods left from) is faked where the buyer's data or a
+pickup repeats it, but is not a secret looked for elsewhere.
 s1ecos (`einvoice.s1ecos.gr`) serves Impact's pages under its own host: its own provider code and
 parser version, read by Impact's layout (`impact/Parser.kt` `Site`: code, version, printed-link
 rule; `parsePage`), links (`impact/Links.kt`) and sanitizer. Neither 40-hex id is the myDATA UID

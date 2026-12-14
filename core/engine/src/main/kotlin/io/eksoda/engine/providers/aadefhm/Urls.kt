@@ -28,7 +28,7 @@ public data class FhmLink(
     val sig: String,
     val register: String,
     val sequence: String,
-    val host: String = HOST,
+    val host: String,
 ) {
     val canonicalUrl: String get() = "https://$host$PATH?SIG=$sig"
 

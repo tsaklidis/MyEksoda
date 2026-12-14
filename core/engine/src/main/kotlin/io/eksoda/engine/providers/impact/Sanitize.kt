@@ -86,17 +86,23 @@ public fun sanitizeHtml(rawHtml: String): SanitizeResult {
     val document = io.eksoda.engine.providers.parseHtml(rawHtml)
     val secrets = Secrets()
 
-    // A pickup at the store: the delivery address is where the goods left from, and so tells where
-    // the buyer was (observed 2026-12-14). Both are faked then, in both views; otherwise where the
-    // goods left from is the shop's (a warehouse) and is kept. Read before anything changes.
+    // A pickup at the store ([isPickup]): the place the goods left from, the store, tells where
+    // the buyer was, and is faked in both views; otherwise it is the shop's (a warehouse) and is
+    // kept. Read before anything changes.
+    val pickup = isPickup(document)
     val origin = leafValues(document, Labels.COMMERCIAL_ORIGIN)
-    val destination = leafValues(document, Labels.COMMERCIAL_DELIVERY)
-    val pickup = destination.isNotEmpty() && destination.map(::textOf) == origin.map(::textOf)
-    // The shop's own values, printed again in the buyer's data (the buyer's country, a buyer in
-    // the shop's town), are faked there and kept where the shop prints them.
-    val shopSections = leafValues(document, Labels.COMMERCIAL_HEADER) +
-        if (pickup) emptyList() else origin
-    val shopValues = shopSections.map(::textOf).filter { it.isNotEmpty() }.toSet()
+    val loading = document.select("td.${Labels.TAX_LOADING_ADDRESS} tr")
+        .map { childCells(it, "td") }.filter { it.size == 2 }.map { it[1] }
+    // The shop's own values (its header, the place the goods left from) are faked where the buyer's
+    // data or a pickup repeats them, but not looked for elsewhere: the shop prints them, and a
+    // short one (a postal code) could also be part of an unrelated number.
+    val shopValues = (leafValues(document, Labels.COMMERCIAL_HEADER) + origin + loading)
+        .map(::textOf).filter { it.isNotEmpty() }.toSet()
+    val addressCells = if (pickup) {
+        listOf(Labels.TAX_DELIVERY_ADDRESS, Labels.TAX_LOADING_ADDRESS)
+    } else {
+        listOf(Labels.TAX_DELIVERY_ADDRESS)
+    }
 
     fun fakeCounterparty(element: Element) {
         val text = textOf(element)
@@ -112,6 +118,7 @@ public fun sanitizeHtml(rawHtml: String): SanitizeResult {
     // address), and for a pickup where they left from.
     val buyerSections = listOf(".CounterParty", Labels.COMMERCIAL_RECIPIENT)
     buyerSections.flatMap { leafValues(document, it) }.forEach(::fakeCounterparty)
+    val destination = leafValues(document, Labels.COMMERCIAL_DELIVERY)
     (destination + if (pickup) origin else emptyList()).forEach(::fakeCounterparty)
     for (element in document.select(".field")) {
         if (fieldName(element) in Labels.COMMERCIAL_DROP) {
@@ -149,11 +156,6 @@ public fun sanitizeHtml(rawHtml: String): SanitizeResult {
         // table.
         val party = tr.parents().firstOrNull { it.tagName() == "table" && it.hasClass("Party") }
         val inBuyerParty = party != null && party !in business
-        val addressCells = if (pickup) {
-            listOf(Labels.TAX_DELIVERY_ADDRESS, Labels.TAX_LOADING_ADDRESS)
-        } else {
-            listOf(Labels.TAX_DELIVERY_ADDRESS)
-        }
         val inDeliveryAddress = tr.parents()
             .any { it.tagName() == "td" && addressCells.any(it::hasClass) }
         val inCounterparty = inBuyerParty || inDeliveryAddress

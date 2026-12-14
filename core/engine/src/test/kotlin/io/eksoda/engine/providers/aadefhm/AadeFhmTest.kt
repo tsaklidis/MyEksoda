@@ -54,7 +54,7 @@ class AadeFhmTest {
     fun `a valid cash register signature is split into its stable identity`() {
         val sig = "ABC12345678" + "12345678" + "ABCDEFGHIJ.99"
         val link = split(io.eksoda.engine.url.parseSubmittedUrl("https://$HOST$PATH?SIG=$sig"))
-        assertThat(link).isEqualTo(FhmLink(sig, "ABC12345678", "12345678"))
+        assertThat(link).isEqualTo(FhmLink(sig, "ABC12345678", "12345678", HOST))
         assertThat(link!!.canonicalUrl).isEqualTo("https://$HOST$PATH?SIG=$sig")
         assertThat(link.sourceKey).isEqualTo("fhm:ABC12345678:12345678")
     }

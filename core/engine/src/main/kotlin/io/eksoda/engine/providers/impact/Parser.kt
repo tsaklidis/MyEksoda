@@ -128,7 +128,10 @@ internal class ImpactLayoutV1(private val site: Site) : Layout {
         val code = invoice.attr("data-culture").ifEmpty { invoice.attr("lang") }
         val culture = Culture.fromCode(code) ?: throw FormatChanged("unknown page culture '$code'")
         val commercial = extractCommercial(invoice)
-        val tax = extractTaxView(checkNotNull(document.selectFirst("div.InvoicesDocDetailed")))
+        val tax = extractTaxView(
+            checkNotNull(document.selectFirst("div.InvoicesDocDetailed")),
+            pickup = isPickup(document),
+        )
         return Builder(site, commercial, tax, culture, identity).build()
     }
 }
@@ -356,7 +359,11 @@ private class Builder(
     fun lines(): List<Line> {
         // Only when the views count different lines are a tax view's lines read as parts.
         val sameCount = c.lines.size == t.lines.size
-        val taxLines = if (sameCount) t.lines.map(::listOf) else itemParts(t.lines)
+        val taxLines = if (sameCount) {
+            t.lines.map(::listOf)
+        } else {
+            itemParts(c.lines, t.lines) { num(it, "line net") }
+        }
         if (c.lines.size != taxLines.size) {
             throw InconsistentSource(
                 "${c.lines.size} commercial lines but ${t.lines.size} tax lines",
@@ -364,7 +371,8 @@ private class Builder(
         }
         if (t.lines.isEmpty()) throw FormatChanged("the receipt has no lines")
         val parsed = c.lines.zip(taxLines).mapIndexed { index, (commercial, parts) ->
-            line(index + 1, commercial, parts)
+            // Merged parts leave gaps in the tax view's numbering: lines are numbered in order.
+            line(index + 1, commercial, parts, numberInOrder = !sameCount)
         }
         // A page with a discount column says per line what was taken off, even when it is nothing.
         val printsDiscounts = c.lines.any { Labels.LINE_DISCOUNT in it }
@@ -378,8 +386,16 @@ private class Builder(
         }
     }
 
-    /** A commercial line [c] and its tax view [parts]: one line, or one item's ([itemParts]). */
-    fun line(index: Int, c: Map<String, String>, parts: List<Map<String, String>>): Line {
+    /**
+     * A commercial line [c] and its tax view [parts]: one line, or one item's ([itemParts]).
+     * Numbered [index] when [numberInOrder], else as the tax view numbers it.
+     */
+    fun line(
+        index: Int,
+        c: Map<String, String>,
+        parts: List<Map<String, String>>,
+        numberInOrder: Boolean,
+    ): Line {
         val where = "line $index"
         // The parts agree on everything but their amounts, which add up.
         val t = parts.first()
@@ -425,7 +441,8 @@ private class Builder(
         // checks it against quantity × unit price (R5) and the discount total (R17); R13 holds
         // by construction.
         val discount = discount(c[Labels.LINE_DISCOUNT], "commercial.line.${Labels.LINE_DISCOUNT}")
-        val lineNumber = t["line_number"]?.ifEmpty { null } ?: index.toString()
+        val printedNumber = t["line_number"]?.ifEmpty { null }
+        val lineNumber = printedNumber?.takeUnless { numberInOrder } ?: index.toString()
         if (!lineNumber.pyIsDigit()) throw FormatChanged("$where: line number '$lineNumber'")
         val raw = LinkedHashMap<String, String>()
         c.forEach { (key, value) -> raw["commercial.$key"] = value }
@@ -508,10 +525,13 @@ private class Builder(
     /** The rates the commercial "Κατηγορία Φ.Π.Α" column allows, or null when it is empty. */
     fun commercialRates(text: String?, where: String): List<BigDecimal>? {
         val label = text?.let { VAT_CATEGORY_RATES.find(it) }
+        // "24.0" is 24, as the other forms read it ("20.0" stays 20, not 2E+1).
         val pointRate = text?.let { POINT_RATE.matchEntire(it) }
+            ?.let { BigDecimal(it.groupValues[1]).stripTrailingZeros() }
+            ?.let { it.setScale(maxOf(it.scale(), 0)) }
         return when {
             label != null -> label.groupValues[1].split('/').map { BigDecimal(it) }
-            pointRate != null -> listOf(BigDecimal(pointRate.groupValues[1]))
+            pointRate != null -> listOf(pointRate)
             else -> num(text, where)?.let(::listOf)
         }
     }
@@ -660,25 +680,48 @@ private val ITEM_KEYS =
     listOf("line_type_code", "code", "description", "quantity", "unit_code", "vat_category")
 
 /**
- * The tax view's lines by item: consecutive lines of one item (an item code, and the same
- * [ITEM_KEYS]) are the parts of one commercial line, their amounts added up. An electronics chain
- * prints a carrier bag as one line of 0,30 while its tax view splits it into the bag (0,17 + 0,04
- * VAT) and its environmental fee (0,07 + 0,02 VAT), observed 2026-12-14. Read so only when the
- * views count different lines; each sum is still checked against the commercial line.
+ * The tax view's lines of each [commercial] line, in order: the shortest run of consecutive tax
+ * lines of one item (an item code, and the same [ITEM_KEYS]) whose nets, read with [amount], add
+ * up to the commercial line's net; one tax line when there is none (or no net). An electronics
+ * chain prints a carrier bag as one line of 0,30 while its tax view splits it into the bag (0,17
+ * + 0,04 VAT) and its environmental fee (0,07 + 0,02 VAT), observed 2026-12-14. Read so only when
+ * the views count different lines; each sum is still checked against the commercial line. Tax
+ * lines left over are lines of their own, so the views then disagree.
  */
-internal fun itemParts(taxLines: List<Map<String, String>>): List<List<Map<String, String>>> {
-    val items = mutableListOf<MutableList<Map<String, String>>>()
-    for (line in taxLines) {
-        val item = items.lastOrNull()
-        if (item != null && !line["code"].isNullOrEmpty() &&
-            ITEM_KEYS.all { line[it] == item.first()[it] }
-        ) {
-            item += line
-        } else {
-            items += mutableListOf(line)
-        }
+internal fun itemParts(
+    commercial: List<Map<String, String>>,
+    tax: List<Map<String, String>>,
+    amount: (String?) -> BigDecimal?,
+): List<List<Map<String, String>>> {
+    val items = mutableListOf<List<Map<String, String>>>()
+    var next = 0
+    for (line in commercial.take(tax.size)) {
+        if (next == tax.size) break
+        val net = amount(line["NetTotal"] ?: line[Labels.LINE_NET_TOTAL_ELISE])
+        val item = partsAt(tax.subList(next, tax.size), net, amount)
+        items += item
+        next += item.size
     }
-    return items
+    return items + tax.drop(next).map(::listOf)
+}
+
+/** The parts at the start of [tax] of a commercial line of [net] ([itemParts]). */
+private fun partsAt(
+    tax: List<Map<String, String>>,
+    net: BigDecimal?,
+    amount: (String?) -> BigDecimal?,
+): List<Map<String, String>> {
+    val first = tax.first()
+    if (net == null || first["code"].isNullOrEmpty()) return listOf(first)
+    val run = tax.takeWhile { line -> ITEM_KEYS.all { line[it] == first[it] } }
+    // Unsigned: a discount line's tax view prints its amounts without their sign.
+    val nets = run.map { amount(it["net"])?.abs() }
+    val size = (1..run.size).firstOrNull { size ->
+        val partNets = nets.take(size)
+        val sum = partNets.filterNotNull().fold(BigDecimal.ZERO, BigDecimal::add)
+        partNets.all { it != null } && sum.compareTo(net.abs()) == 0
+    }
+    return run.take(size ?: 1)
 }
 
 /** Quantity × unit price (to the cent) minus the line's gross, or null without either. */
