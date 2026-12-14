@@ -70,6 +70,22 @@ class EntersoftTest {
     }
 
     @Test
+    fun `a link with a document format is read from the page without it`(): Unit = runBlocking {
+        val withFormat = REGISTRY.resolveUrl(identity.canonicalUrl + "/EN16931").second
+        val document = FetchedDocument(receipt.toByteArray())
+        // The shell frames this receipt, so the fetch succeeds only if framedBy accepts it.
+        assertThat(ENTERSOFT.fetch(withFormat, fetcher(document)).text()).isEqualTo(receipt)
+        assertThat(requests.first().first).isEqualTo(identity.canonicalUrl)
+        assertThat(requests.joinToString { it.first }).doesNotContain("EN16931")
+
+        // Another token with the same format is still not this receipt.
+        val other = REGISTRY.resolveUrl(
+            identity.canonicalUrl.replaceAfterLast('_', "0xxx0001") + "/EN16931",
+        ).second
+        assertFailure { fetchDocument(other, fetcher(document)) }.isInstanceOf<InconsistentSource>()
+    }
+
+    @Test
     fun `older links are read from the document their shell page frames`(): Unit = runBlocking {
         val legacyShell = directory.resolve("shell_legacy.html").readText()
         val link = "https://E-Invoicing.gr:443/edocuments/ViewInvoice/?ct=PEPPOL" +
@@ -135,6 +151,32 @@ class EntersoftTest {
             "$base?ct=PEPPOL&id=$id&s=A&h=0x0",
             "$base/-1?ct=PEPPOL&id=$id&s=A&h=0x0xxx00",
             "$base/-1/${FAKE_UUID}_0xxx0000?ct=PEPPOL",
+        )
+        for (link in refused) {
+            assertFailure { REGISTRY.resolveUrl(link) }.isInstanceOf<UnsupportedUrlFormat>()
+        }
+    }
+
+    @Test
+    fun `links that end in a document format are the same receipt`() {
+        val base = "https://e-invoicing.gr/edocuments/ViewInvoice/-1/${FAKE_UUID}_0xxx0000"
+        val plain = REGISTRY.resolveUrl(base).second
+        val formats = listOf("/EN16931", "/en16931", "/EN16931/", "/UBL", "/PEPPOL", "/CIUS-EL")
+        for (suffix in formats) {
+            val (provider, withFormat) = REGISTRY.resolveUrl(base + suffix)
+            assertThat(provider, name = suffix).isEqualTo(ENTERSOFT)
+            // The same receipt, fetched from the same page as the link without the suffix.
+            assertThat(withFormat, name = suffix).isEqualTo(plain)
+        }
+        // One format, starting with a letter, of 2 to 16 letters, digits or hyphens.
+        val refused = listOf(
+            "$base/EN16931/EN16931",
+            "$base/E",
+            "$base/16931",
+            "$base/-EN16931",
+            "$base/EN.16931",
+            "$base/EN_16931",
+            "$base/${"A".repeat(17)}",
         )
         for (link in refused) {
             assertFailure { REGISTRY.resolveUrl(link) }.isInstanceOf<UnsupportedUrlFormat>()

@@ -247,7 +247,8 @@ on its older name `www1.gsis.gr`, which some QR codes still link (`aadefhm/Urls.
 the check is fetched from the link's own host, and both hosts give the same `fhm:` identity. A
 receipt AADE has no record of ("δεν έχει διαβιβαστεί") is `receipt_not_found`.
 Entersoft (`e-invoicing.gr`) has two link forms (`entersoft/Urls.kt` `EntersoftLink`): the
-current `/edocuments/ViewInvoice/<ofenm>/<uuid>_<token>` (`DocumentLink`) and, printed until
+current `/edocuments/ViewInvoice/<ofenm>/<uuid>_<token>` (`DocumentLink`; some receipts print a
+document format after it, such as `/EN16931`, accepted once and dropped from the fetched link) and, printed until
 2025, `/edocuments/ViewInvoice?ct=…&id=<40 hex>&s=…&h=<token>` (`LegacyLink`; its id is the
 receipt's AuthenticationCode, not the myDATA UID). Either opens a shell page whose frame
 (`/api/GetInvoice?…`) must name the same receipt (`framedBy`). The issuer VAT is the nine
