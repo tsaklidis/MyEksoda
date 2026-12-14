@@ -1,7 +1,9 @@
 package io.eksoda.engine.providers
 
+import org.jsoup.nodes.Comment
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 import org.jsoup.select.NodeTraversor
 
@@ -120,6 +122,30 @@ internal fun textNodes(root: Element): List<TextNode> {
     val nodes = mutableListOf<TextNode>()
     NodeTraversor.traverse({ node, _ -> if (node is TextNode) nodes += node }, root)
     return nodes
+}
+
+/** Removes HTML comments (template blocks a page comments out may hold any value). */
+internal fun removeComments(document: Document) {
+    val comments = mutableListOf<Node>()
+    NodeTraversor.traverse({ node, _ -> if (node is Comment) comments += node }, document)
+    comments.forEach(Node::remove)
+}
+
+/**
+ * Fakes every text under [root] but the ones inside an element [keep] accepts (titles, labels,
+ * values known to be no one's), so a value in a layout not seen before is faked too.
+ */
+internal fun Secrets.fakeTexts(root: Element, category: String, keep: (Element) -> Boolean) {
+    val above: Element? = root.parent()
+    for (node in textNodes(root)) {
+        val parent: Element? = node.parent()
+        val kept = parent == null ||
+            (listOf(parent) + parent.parents()).takeWhile { it !== above }.any(keep)
+        val fake = fakeLike(node.wholeText)
+        if (kept || node.isBlank || fake == node.wholeText) continue
+        record(node.wholeText.trim(), category)
+        node.text(fake)
+    }
 }
 
 /**

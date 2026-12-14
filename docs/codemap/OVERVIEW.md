@@ -320,21 +320,25 @@ ESKAP (`www.eskap.gr`, Kappa Development; the bare `eskap.gr` has no certificate
 the link is `/invoice/<32 letters and digits>`, the access token in any case (canonicalized to
 upper case), not the UID; the receipt page never prints it, so there is no link to compare
 (`eskap/Urls.kt`). The page is one Bootstrap document of titled boxes (`eskap/Parser.kt`
-`section`): the issuer (name, activity, address "<street> - <town> - <postal code>", the store as
-"<name>: <address>" read as the branch, labeled VAT and tax office), the document (a list of
+`section`): the issuer (name; unlabeled lines: the store, told by its colon, "<name>: <address>"
+read as the branch, the address, the last other line, "<street> - <town> - <postal code>" or kept
+whole as the street, and the activity, a line before it; labeled VAT and tax office), the document (a list of
 labels beside a list of values: type abbreviation, transmission time, issue date, series,
 number), the lines (`table#materialTable`, by column labels), the totals, and "Σήμανση" (UID,
 the provider's authentication code, MARK). Only the issue date is printed; the myDATA
 transmission time on the same day stands in for it (`APPROXIMATE`). Amounts have a decimal comma
-and a euro sign; quantities, unit prices (before VAT: `PriceBasis.NET`), VAT rates and discounts a
-decimal point, so each line column has its own culture (`LINE_COLUMNS`). The one payment method
-("Πληροφορίες") is paid the amount payable; with several methods no payment is read. The buyer's
-box, the card transactions and every other "Πληροφορίες" row are never read (an unknown row is
-named in the unknown fields without its value). The sanitizer fakes them (keeping the card
-transaction's time, amount and tip), the authentication code wherever it appears (it opens the
-print view: also in the print handler and an HTML comment), any `/invoice/<token>` address (the
-not-found page's `og:url` echoes the token) and the QR image. An unknown token answers "Το αρχείο
-δεν βρέθηκε" (HTTP 200, `receipt_not_found`).
+and a euro sign; quantities, unit prices (before VAT: `PriceBasis.NET`) and VAT rates a decimal
+point, so each line column has its own culture (`LINE_COLUMNS`); the discount (only "0" seen) is
+read by its separator (`discountCulture`). A blank total is absent (the payment falls back to the
+gross). The one payment method ("Πληροφορίες") is paid the amount payable; with several methods
+no payment is read. The buyer's box, the card transactions and every other "Πληροφορίες" row are
+never read (an unknown row is named in the unknown fields without its value). The sanitizer fakes
+every text of those boxes but their title, labels and known values (`Sanitizing.kt`
+`fakeTexts`, so a layout not seen before is faked too; the card transaction's time, amount and
+tip stay), removes HTML comments (`removeComments`, shared with Pegasus), and fakes the
+authentication code (it opens the print view; also in the print handler), any `/invoice/<token>`
+address (the not-found page's `og:url` echoes the token) and the QR image. An unknown token
+answers "Το αρχείο δεν βρέθηκε" (HTTP 200, `receipt_not_found`).
 Fixtures: `testdata/fixtures/<provider>/` (sample page + expected JSON), edited with the parser.
 `EpsilonTest` compares its fixture with the golden JSON and, on a difference, writes the
 actual output to `core/engine/build/golden/` for review.

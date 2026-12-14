@@ -9,14 +9,11 @@ import io.eksoda.engine.providers.finish
 import io.eksoda.engine.providers.keyOf
 import io.eksoda.engine.providers.parseHtml
 import io.eksoda.engine.providers.redactMydataQr
+import io.eksoda.engine.providers.removeComments
 import io.eksoda.engine.providers.stripActiveContent
 import io.eksoda.engine.providers.textNodes
 import io.eksoda.engine.providers.textOf
-import org.jsoup.nodes.Comment
-import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import org.jsoup.nodes.Node
-import org.jsoup.select.NodeTraversor
 
 // Removes personal data from a saved Pegasus e-invoicing receipt page.
 //
@@ -60,12 +57,6 @@ public fun sanitizeHtml(rawHtml: String): SanitizeResult {
     secrets.replacePattern(SIGNATURE, ::fakeLike, "signature")
     secrets.redactMydataQr()
     return finish(document, secrets)
-}
-
-private fun removeComments(document: Document) {
-    val comments = mutableListOf<Node>()
-    NodeTraversor.traverse({ node, _ -> if (node is Comment) comments += node }, document)
-    comments.forEach(Node::remove)
 }
 
 /** The blocks under a bold "Στοιχεία …" title (loading, delivery, a buyer), but [KEPT_BLOCKS]. */

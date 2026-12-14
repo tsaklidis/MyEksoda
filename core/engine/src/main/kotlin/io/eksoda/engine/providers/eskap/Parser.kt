@@ -89,14 +89,17 @@ private val DOCUMENT_FIELDS: Map<String, String> = linkedMapOf(
     "Α/Α Παραστατικού" to "number",
 )
 
-/** The rows of "Πληροφορίες" that are read or known; every other row's value stays unread. */
-internal val INFO_FIELDS: Map<String, String> = linkedMapOf(
-    "Τρόπος Πληρωμής" to "payment_method",
-    "Έναρξης Αποστολής" to "dispatch_start",
-)
 private val PAYMENT_METHOD = keyOf("Τρόπος Πληρωμής")
 
-/** Line columns, each with the culture its numbers are printed in (null: text). */
+/** The rows of "Πληροφορίες" that are known (keys); every other row's value stays unread. */
+internal val INFO_KEYS: Set<String> = setOf(PAYMENT_METHOD, keyOf("Έναρξης Αποστολής"))
+
+/** The discount column's key: its separator decides its culture ([discountCulture]). */
+private const val DISCOUNT = "discount"
+
+/**
+ * Line columns, each with the culture its numbers are printed in (null: text, or the discount).
+ */
 private val LINE_COLUMNS: Map<String, Pair<String, Culture?>> = linkedMapOf(
     "Κωδικός" to ("item_code" to null),
     "Περιγραφή" to ("description" to null),
@@ -107,7 +110,7 @@ private val LINE_COLUMNS: Map<String, Pair<String, Culture?>> = linkedMapOf(
     "% Φ.Π.Α." to ("vat_rate" to Culture.EN),
     "Αξία Φ.Π.Α." to ("vat" to Culture.EL),
     "Συνολική Αξία" to ("gross" to Culture.EL),
-    "Αξία Έκπτωσης" to ("discount" to Culture.EN),
+    "Αξία Έκπτωσης" to (DISCOUNT to null),
 )
 private val LINE_INDEX = LINE_COLUMNS.entries.associate { (label, column) ->
     keyOf(label) to column.first
@@ -134,7 +137,7 @@ private val MARK = pyRegex("""^\d{1,20}$""")
 /** An address line: "<street> - <town> - <postal code>". */
 private val ADDRESS = pyRegex("""^(?<street>.+?)\s+-\s+(?<city>.+?)\s+-\s+(?<postal>\d{5})$""")
 
-/** The store's line: "<its name>: <address>". */
+/** The store's line: "<its name>: <address>" (no other unlabeled line has a colon). */
 private val STORE = pyRegex("""^[^:]+:\s*(.+)$""")
 
 /** The page as observed 2026-12-14. */
@@ -210,6 +213,7 @@ private fun build(document: HtmlDocument, identity: UrlIdentity): CanonicalRecei
     val (issuer, store) = issuer(requiredSection(document, ISSUER_TITLE), unknown)
     val totals = totals(requiredSection(document, TOTALS_TITLE), unknown)
     val marking = marking(requiredSection(document, MARKING_TITLE), unknown)
+    val lines = lines(document, unknown)
     return CanonicalReceipt(
         providerCode = PROVIDER_CODE,
         parserVersion = PARSER_VERSION,
@@ -224,11 +228,11 @@ private fun build(document: HtmlDocument, identity: UrlIdentity): CanonicalRecei
             net = totals["net"]?.let { num(it, "net total") },
             vat = totals["vat"]?.let { num(it, "VAT total") },
         ),
-        lines = lines(document, unknown),
+        lines = lines,
         payments = payments(document, totals["payable"] ?: totals.getValue("gross"), unknown),
         coverage = Coverage(
             lineItems = true,
-            lineTaxAmounts = true,
+            lineTaxAmounts = lines.all { it.vat != null },
             officialCodes = false,
             mydataRegistered = true,
             issueTime = header.issueTime,
@@ -297,13 +301,15 @@ private fun address(line: String): Address? = ADDRESS.matchEntire(line)?.let { m
     )
 }
 
-/** The store's line ("<name>: <address>"): its address. */
-private fun storeAddress(line: String): Address? =
-    STORE.matchEntire(line)?.groupValues?.get(1)?.let(::address)
+/** An address line, read into its parts when it has them, else kept whole as the street. */
+private fun addressOf(line: String): Address = address(line) ?: Address(street = line)
 
 /**
- * "Στοιχεία Εκδότη": the name in bold, then unlabeled lines (activity, address, the store) and
- * labeled ones (VAT number, tax office, phone, email). Returns the issuer and the store's address.
+ * "Στοιχεία Εκδότη": the name in bold, then unlabeled lines (the activity when printed, the
+ * address, the store as "<name>: <address>") and labeled ones (VAT number, tax office, phone,
+ * email). Returns the issuer and the store's address. The store's line is told by its colon, the
+ * address by its place (the last other line), so an address of another shape is never taken for
+ * the activity, nor the store's for the issuer's.
  */
 private fun issuer(block: Element, unknown: MutableMap<String, String>): Pair<Party, Address?> {
     val items = block.select("ul > li")
@@ -319,17 +325,19 @@ private fun issuer(block: Element, unknown: MutableMap<String, String>): Pair<Pa
     unknown.record("issuer", others)
     val vatNumber = values["vat_number"]?.takeIf { VAT_NUMBER.matches(it) }
         ?: throw FormatChanged("missing required field issuer VAT")
-    val lines = plain.map(::textOf).filter { it.isNotEmpty() }
-    val store = lines.firstNotNullOfOrNull(::storeAddress)
+    val (stores, lines) = plain.map(::textOf).filter { it.isNotEmpty() }
+        .partition { STORE.matches(it) }
+    lines.drop(1).dropLast(1).forEach { unknown["issuer.$it"] = it }
     val party = Party(
         countryCode = "GR",
         vatNumber = vatNumber,
         legalName = name,
-        activity = lines.firstOrNull { address(it) == null && storeAddress(it) == null },
+        activity = lines.dropLast(1).firstOrNull(),
         taxOffice = values["tax_office"]?.ifEmpty { null },
-        address = lines.firstNotNullOfOrNull(::address),
+        address = lines.lastOrNull()?.let(::addressOf),
     )
-    return party to store
+    val store = stores.firstOrNull()?.let { checkNotNull(STORE.matchEntire(it)).groupValues[1] }
+    return party to store?.let(::addressOf)
 }
 
 private fun lines(document: HtmlDocument, unknown: MutableMap<String, String>): List<Line> {
@@ -358,7 +366,8 @@ private fun line(
         if (key == null) unknown["line$number.$label"] = value else values[key] = value
     }
     fun decimal(key: String): BigDecimal? = values[key]?.let {
-        amount(it, checkNotNull(LINE_CULTURE[key]), "line $number $key")
+        val culture = if (key == DISCOUNT) discountCulture(it) else checkNotNull(LINE_CULTURE[key])
+        amount(it, culture, "line $number $key")
     }
     fun need(key: String, what: String): BigDecimal =
         decimal(key) ?: throw FormatChanged("missing required field line $number $what")
@@ -372,7 +381,7 @@ private fun line(
         unitLabel = values["unit"]?.ifEmpty { null },
         unitPrice = decimal("unit_price"),
         unitPriceBasis = PriceBasis.NET,
-        discount = decimal("discount")?.takeIf { it.signum() != 0 },
+        discount = decimal(DISCOUNT)?.takeIf { it.signum() != 0 },
         net = need("net", "net"),
         vatRate = rate,
         vatCategoryCode = vatCategoryForRate(rate),
@@ -382,10 +391,18 @@ private fun line(
     )
 }
 
-/** "Σύνολα Παραστατικού": a list of labels beside a list of values. */
+/**
+ * The discount column's culture: only "0" was seen, printed unlike the amounts (no euro sign,
+ * no decimals). A comma is a decimal comma, as in the amounts; otherwise a decimal point, as in
+ * the quantities. A number with both ("1,234.50") is read as Greek and refused.
+ */
+private fun discountCulture(text: String): Culture = if (',' in text) Culture.EL else Culture.EN
+
+/** "Σύνολα Παραστατικού": a list of labels beside a list of values; a blank value is absent. */
 private fun totals(block: Element, unknown: MutableMap<String, String>): Map<String, String> {
-    val (values, others) = labelMap(listPairs(block, "totals"), TOTAL_FIELDS)
+    val (printed, others) = labelMap(listPairs(block, "totals"), TOTAL_FIELDS)
     unknown.record("totals", others)
+    val values = printed.filterValues { it.isNotEmpty() }
     if ("gross" !in values) throw FormatChanged("missing required field total")
     return values
 }
@@ -416,20 +433,20 @@ private fun payments(
 ): List<Payment> {
     val rows = section(document, INFO_TITLE)?.let(::tableRows).orEmpty()
         .map { (label, value) -> textOf(label).trimEnd(':') to textOf(value) }
-    val known = INFO_FIELDS.keys.map(::keyOf).toSet()
     for ((label, _) in rows) {
-        if (keyOf(label) !in known) unknown["info.$label"] = ""
+        if (keyOf(label) !in INFO_KEYS) unknown["info.$label"] = ""
     }
     val methods = rows.filter { (label, _) -> keyOf(label) == PAYMENT_METHOD }.map { it.second }
     val several = methods.size > 1
-    for (label in methods) {
-        if (several || paymentMethod(label) == null) unknown["payment_label.$label"] = label
+    val read = methods.associateWith(::paymentMethod)
+    for ((label, method) in read) {
+        if (several || method == null) unknown["payment_label.$label"] = label
     }
     return methods.singleOrNull()?.let { label ->
         listOf(
             Payment(
                 amount = num(payable, "amount payable"),
-                method = paymentMethod(label),
+                method = read[label],
                 methodLabel = label,
             ),
         )

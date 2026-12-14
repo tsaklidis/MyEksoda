@@ -8,7 +8,8 @@ import java.util.Locale
 //
 // The receipt's QR code links to www.eskap.gr/invoice/{token}, the token being 32 letters and
 // digits (observed 2026-12-14, a supermarket's retail receipt). The token is the access token,
-// read by the site in any case (it is canonicalized to upper case): it is not the myDATA UID,
+// read by the site in any case (checked 2026-12-14: the token in lower case opened the same
+// receipt), so it is canonicalized to upper case. It is not the myDATA UID,
 // and the link carries no VAT number. The page never prints the token. The bare eskap.gr host
 // has no certificate for its name, so it is not a receipt host.
 

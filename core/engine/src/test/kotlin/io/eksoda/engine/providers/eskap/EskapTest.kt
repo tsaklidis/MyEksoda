@@ -217,7 +217,8 @@ class EskapTest {
         assertThat(receipt.document.issuedAt.toString()).isEqualTo("2026-12-14T00:00+02:00")
         assertThat(receipt.coverage.issueTime).isEqualTo(IssueTime.DATE_ONLY)
         assertThat(receipt.branch).isNull()
-        assertThat(receipt.issuer.address).isNull()
+        assertThat(receipt.issuer.address?.street).isEqualTo("ΔΗΜΟΚΡΑΤΙΑΣ 39 ΚΟΖΑΝΗ")
+        assertThat(receipt.issuer.address?.postalCode).isNull()
         assertThat(receipt.issuer.activity)
             .isEqualTo("ΛΙΑΝΙΚΟ ΕΜΠΟΡΙΟ SUPER MARKET, ΜΕ ΕΜΦΑΣΗ ΣΤΟ ΕΜΠΟΡΙΟ ΤΡΟΦΙΜΩΝ")
         assertThat(receipt.lines.first().discount?.toPlainString()).isEqualTo("0.10")
@@ -239,6 +240,81 @@ class EskapTest {
                 "payment_label.Κουπόνι" to "Κουπόνι",
             ),
         )
+    }
+
+    @Test
+    fun `an address of another shape is not taken for the activity, nor the store's for it`() {
+        val page = changed { document ->
+            document.li("ΔΗΜΟΚΡΑΤΙΑΣ 39 - ΚΟΖΑΝΗ - 50100").text("ΔΗΜΟΚΡΑΤΙΑΣ 39 ΚΟΖΑΝΗ")
+            document.li("ΔΗΜΟΚΡΑΤΙΑΣ 39: ΔΗΜΟΚΡΑΤΙΑΣ 39 - ΚΟΖΑΝΗ - 50100")
+                .text("ΚΑΤΑΣΤΗΜΑ 1: ΟΔΟΣ 5 - ΚΟΖΑΝΗ - 50100")
+        }
+        val receipt = parse(page)
+        assertThat(receipt.issuer.activity)
+            .isEqualTo("ΛΙΑΝΙΚΟ ΕΜΠΟΡΙΟ SUPER MARKET, ΜΕ ΕΜΦΑΣΗ ΣΤΟ ΕΜΠΟΡΙΟ ΤΡΟΦΙΜΩΝ")
+        assertThat(receipt.issuer.address?.street).isEqualTo("ΔΗΜΟΚΡΑΤΙΑΣ 39 ΚΟΖΑΝΗ")
+        assertThat(receipt.branch?.address?.street).isEqualTo("ΟΔΟΣ 5")
+        assertThat(receipt.branch?.address?.postalCode).isEqualTo("50100")
+    }
+
+    @Test
+    fun `the address is the last unlabeled line, the activity the first before it`() {
+        val noActivity = changed { document ->
+            document.li("ΛΙΑΝΙΚΟ ΕΜΠΟΡΙΟ SUPER MARKET, ΜΕ ΕΜΦΑΣΗ ΣΤΟ ΕΜΠΟΡΙΟ ΤΡΟΦΙΜΩΝ").remove()
+            document.li("ΔΗΜΟΚΡΑΤΙΑΣ 39: ΔΗΜΟΚΡΑΤΙΑΣ 39 - ΚΟΖΑΝΗ - 50100")
+                .text("ΚΑΤΑΣΤΗΜΑ 1: ΟΔΟΣ 5")
+        }
+        val receipt = parse(noActivity)
+        assertThat(receipt.issuer.activity).isNull()
+        assertThat(receipt.issuer.address?.city).isEqualTo("ΚΟΖΑΝΗ")
+        assertThat(receipt.branch?.address?.street).isEqualTo("ΟΔΟΣ 5")
+        val extra = changed { document ->
+            document.li("ΔΗΜΟΚΡΑΤΙΑΣ 39 - ΚΟΖΑΝΗ - 50100").before("<li>ΑΛΛΗ ΓΡΑΜΜΗ</li>")
+        }
+        assertThat(parse(extra).issuer.address?.postalCode).isEqualTo("50100")
+        assertThat(parse(extra).unknownFields)
+            .isEqualTo(mapOf("issuer.ΑΛΛΗ ΓΡΑΜΜΗ" to "ΑΛΛΗ ΓΡΑΜΜΗ"))
+    }
+
+    @Test
+    fun `a discount is read with a decimal comma or point`() {
+        for ((printed, read) in listOf(
+            "0,50€" to "0.50",
+            "0.5" to "0.5",
+            "1.234,50€" to "1234.50",
+        )) {
+            val page = changed { it.lineRows()[0].child(9).text(printed) }
+            assertThat(parse(page).lines.first().discount?.toPlainString()).isEqualTo(read)
+        }
+        val both = changed { it.lineRows()[0].child(9).text("1,234.50") }
+        assertFailure { parse(both) }.isInstanceOf<FormatChanged>()
+    }
+
+    @Test
+    fun `a blank total is absent`() {
+        val page = changed { document ->
+            document.valueOf("Πληρωτέο:").text("")
+            document.valueOf("Καθαρή Αξία:").text("")
+        }
+        val receipt = parse(page)
+        assertThat(receipt.totals.net).isNull()
+        assertThat(receipt.payments.single().amount.toPlainString()).isEqualTo("24.86")
+        val noGross = changed { it.valueOf("Συνολική Αξία:").text("") }
+        assertFailure { parse(noGross) }
+            .isInstanceOf<FormatChanged>()
+            .hasMessage("provider_format_changed: missing required field total")
+    }
+
+    @Test
+    fun `lines without their VAT amounts say so`() {
+        assertThat(parse().coverage.lineTaxAmounts).isEqualTo(true)
+        val page = changed { document ->
+            document.select("th").first { it.text() == "Αξία Φ.Π.Α." }.remove()
+            document.lineRows().forEach { it.child(7).remove() }
+        }
+        val receipt = parse(page)
+        assertThat(receipt.lines.first().vat).isNull()
+        assertThat(receipt.coverage.lineTaxAmounts).isEqualTo(false)
     }
 
     @Test
@@ -324,5 +400,33 @@ class EskapTest {
         assertThat(ESKAP.sanitize(result.html).replaced).isEmpty()
         // The faked page still reads.
         assertThat(parse(result.html).totals.gross.toPlainString()).isEqualTo("24.86")
+    }
+
+    @Test
+    fun `sanitizing fakes values in layouts not seen, and removes comments`() {
+        val page = changed { document ->
+            val buyer = document.td("Επωνυμία:").parents().first { it.hasClass("border") }
+            buyer.appendElement("p").text("ΑΦΜ 123456789, Οδός Πελάτη 5")
+            // A row of another shape: every cell is faked, none taken for a label.
+            document.td("Επωνυμία:").parent()!!.after(
+                "<tr><td>Παππάς Α.Ε.</td><td>Αθήνα</td><td>Οδός Πελάτη 8</td></tr>",
+            )
+            val info = document.td("Τρόπος Πληρωμής:").parents().first { it.hasClass("border") }
+            info.appendElement("div").text("Παράδοση: Οδός Πελάτη 7")
+            val card = document.li("Αξία").parents().first { it.hasClass("border") }
+            card.appendElement("li").text("Κάρτα 4111")
+            document.body().appendChild(Comment(" <td>Οδός Πελάτη 9</td> "))
+        }
+        val result = ESKAP.sanitize(page)
+        for (secret in listOf("123456789", "Οδός Πελάτη", "Παππάς", "Αθήνα", "4111")) {
+            assertThat(result.html).doesNotContain(secret)
+        }
+        assertThat(result.html).doesNotContain("<!--")
+        for (kept in listOf("Επωνυμία:", "Στοιχεία Συναλλασσόμενου", "POS / e-POS", "Φιλοδώρημα")) {
+            assertThat(result.html).contains(kept)
+        }
+        assertThat(result.replaced)
+            .isEqualTo(mapOf("party" to 4, "info" to 1, "card_transaction" to 1))
+        assertThat(ESKAP.sanitize(result.html).replaced).isEmpty()
     }
 }
