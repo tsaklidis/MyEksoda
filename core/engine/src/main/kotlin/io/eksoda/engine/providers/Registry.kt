@@ -3,6 +3,7 @@ package io.eksoda.engine.providers
 import io.eksoda.engine.providers.aadefhm.AADE_FHM
 import io.eksoda.engine.providers.entersoft.ENTERSOFT
 import io.eksoda.engine.providers.epsilon.EPSILON
+import io.eksoda.engine.providers.eskap.ESKAP
 import io.eksoda.engine.providers.impact.IMPACT
 import io.eksoda.engine.providers.iview.IVIEW
 import io.eksoda.engine.providers.parochos.PAROCHOS
@@ -19,6 +20,6 @@ public val REGISTRY: ProviderRegistry =
     ProviderRegistry(
         listOf(
             IMPACT, ENTERSOFT, AADE_FHM, EPSILON, S1ECOS, PAROCHOS, RAPIDSIGN, IVIEW, PRIMER,
-            PEGASUS,
+            PEGASUS, ESKAP,
         ),
     )

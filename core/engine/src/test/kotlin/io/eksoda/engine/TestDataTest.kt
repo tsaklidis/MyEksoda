@@ -29,6 +29,7 @@ class TestDataTest {
             "iview",
             "primer",
             "pegasus",
+            "eskap",
         )
         providers.forEach { provider ->
             val metaFiles = provider.listFiles { file ->

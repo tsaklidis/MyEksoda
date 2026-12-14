@@ -67,6 +67,7 @@ class CriticalJourneysTest {
                     "aade_fhm",
                     "entersoft",
                     "epsilon",
+                    "eskap",
                     "impact",
                     "iview",
                     "parochos",
