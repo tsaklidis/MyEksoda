@@ -2,7 +2,9 @@ package io.eksoda.engine.providers.impact
 
 import io.eksoda.engine.providers.childCells
 import io.eksoda.engine.providers.textOf
+import io.eksoda.engine.text.collapseWhitespace
 import org.jsoup.nodes.Element
+import java.util.Locale
 
 // Extraction of the two views of an Impact receipt page into plain string maps.
 //
@@ -15,6 +17,43 @@ private fun strMap(): StrMap = LinkedHashMap()
 
 internal fun fieldName(element: Element): String? =
     element.classNames().firstOrNull { it.startsWith("field-") }?.removePrefix("field-")
+
+// --- Pickup at the store ------------------------------------------------------------------------
+
+/** The tax view's labels of an address cell's street and postal code. */
+private const val TAX_STREET_LABEL = "Οδός"
+private const val TAX_POSTAL_LABEL = "ΤΚ"
+
+/** A place by its street and postal code (case and spacing ignored), or null without a street. */
+private fun placeKey(street: String?, postal: String?): String? {
+    val key = collapseWhitespace(street.orEmpty()).uppercase(Locale.ROOT)
+    return key.ifEmpty { null }?.let { "$it|${collapseWhitespace(postal.orEmpty())}" }
+}
+
+private fun commercialPlace(page: Element, section: String): String? {
+    fun field(name: String) = page.selectFirst("$section .field-$name .value")?.let(::textOf)
+    return placeKey(field("Street"), field("Postal"))
+}
+
+private fun taxPlace(page: Element, cell: String): String? {
+    val rows = page.select("td.$cell tr").map { childCells(it, "td") }.filter { it.size == 2 }
+        .associate { textOf(it[0]) to textOf(it[1]) }
+    return placeKey(rows[TAX_STREET_LABEL], rows[TAX_POSTAL_LABEL])
+}
+
+/**
+ * Whether the goods were picked up at the store: either view prints the place they left from
+ * (same street and postal code) as where they were delivered (observed 2026-12-14). That place
+ * then tells where the buyer was: the parser never reads it and the sanitizer fakes it.
+ */
+internal fun isPickup(page: Element): Boolean {
+    val commercial = commercialPlace(page, Labels.COMMERCIAL_ORIGIN)
+    val tax = taxPlace(page, Labels.TAX_LOADING_ADDRESS)
+    val commercialPickup =
+        commercial != null && commercial == commercialPlace(page, Labels.COMMERCIAL_DELIVERY)
+    val taxPickup = tax != null && tax == taxPlace(page, Labels.TAX_DELIVERY_ADDRESS)
+    return commercialPickup || taxPickup
+}
 
 // --- Commercial view ----------------------------------------------------------------------------
 
@@ -161,7 +200,7 @@ private fun Element.parent(tag: String, cssClass: String? = null): Element? =
  * The tax-view section of a label/value row and the element that groups it. Rows of one line
  * or one payment share a group element; [extractTaxView] turns each group into one row map.
  */
-private fun sectionOf(tr: Element): Pair<String, Element?> {
+private fun sectionOf(tr: Element, pickup: Boolean): Pair<String, Element?> {
     val table = tr.parent("table")
     val classes = table?.classNames().orEmpty()
     val party = tr.parent("table", "Party")
@@ -180,6 +219,9 @@ private fun sectionOf(tr: Element): Pair<String, Element?> {
         // Where the goods were delivered: the buyer's address.
         tr.parent("td", Labels.TAX_DELIVERY_ADDRESS) != null -> "counterparty" to table
 
+        // Where a pickup's goods left from: the store, where the buyer was.
+        pickup && tr.parent("td", Labels.TAX_LOADING_ADDRESS) != null -> "counterparty" to table
+
         tr.parent("div", "InvoiceHeader") != null -> "header" to table
 
         else -> "identifiers" to table
@@ -196,7 +238,8 @@ private fun keyFor(section: String, label: String): String? {
     return key
 }
 
-internal fun extractTaxView(container: Element): TaxView {
+/** The tax view in [container]; on a [pickup] the place the goods left from is not read. */
+internal fun extractTaxView(container: Element, pickup: Boolean): TaxView {
     val view = TaxView()
     // group element → (section, row map), in document order. Jsoup elements compare by identity.
     val groups = LinkedHashMap<Element?, Pair<String, StrMap>>()
@@ -205,7 +248,7 @@ internal fun extractTaxView(container: Element): TaxView {
         val label = if (cells.size == 2) textOf(cells[0]) else ""
         if (label.isEmpty() || label in Labels.TAX_DROP) continue
         val value = textOf(cells[1])
-        val (section, group) = sectionOf(tr)
+        val (section, group) = sectionOf(tr, pickup)
         // Buyer data (the counterparty section) is personal: never read.
         if (section != "counterparty") {
             val key = keyFor(section, label)

@@ -84,15 +84,37 @@ internal object Labels {
      */
     const val COMMERCIAL_ORDER = ".section-distributordetails"
 
-    /** The e-shop's order number is headed "Αρ. Παρ. Eshop" on some pages (observed 2026-12-10). */
-    val COMMERCIAL_ORDER_FIELDS =
-        setOf("OrderNumber", "ReferenceCode", "EliseCore-DistributionDetails-Project")
+    /**
+     * The e-shop's order number is headed "Αρ. Παρ. Eshop" on some pages (observed 2026-12-10);
+     * "Κωδικός Παραγγελίας" is `OrderCode` (an electronics chain, observed 2026-12-14).
+     */
+    val COMMERCIAL_ORDER_FIELDS = setOf(
+        "OrderNumber",
+        "OrderCode",
+        "ReferenceCode",
+        "EliseCore-DistributionDetails-Project",
+    )
 
     /** The cell holding the delivery (buyer's) address in the tax view's header. */
     const val TAX_DELIVERY_ADDRESS = "OtherDeliveryNoteHeaderDeliveryAddress"
 
+    /** The cell holding where the goods left from in the tax view's header (the shop's). */
+    const val TAX_LOADING_ADDRESS = "OtherDeliveryNoteHeaderLoadingAddress"
+
     /** The commercial view's delivery details: the buyer's address (never read). */
     const val COMMERCIAL_DELIVERY = ".section-distributiondetails-destination"
+
+    /**
+     * The commercial view's recipient ("Παραλήπτης", never read): the buyer's name and address
+     * again, beside the customer's own block (an electronics chain, observed 2026-12-14).
+     */
+    const val COMMERCIAL_RECIPIENT = ".Recipient"
+
+    /** The commercial view's issuer header (the shop's own name and addresses). */
+    const val COMMERCIAL_HEADER = ".section-header"
+
+    /** The commercial view's dispatch details: where the goods left from (never read). */
+    const val COMMERCIAL_ORIGIN = ".section-distributiondetails-origin"
     val TAX_SUMMARY = mapOf(
         "Σύνολο Καθαρής Αξίας" to "net",
         "Σύνολο ΦΠΑ" to "vat",

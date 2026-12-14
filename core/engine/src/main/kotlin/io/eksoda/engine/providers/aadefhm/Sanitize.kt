@@ -29,10 +29,10 @@ public fun sanitizeHtml(rawHtml: String): SanitizeResult {
     return finish(document, secrets)
 }
 
-/** AADE cash-register (ΦΗΜ) receipt check page (www1.aade.gr). */
+/** AADE cash-register (ΦΗΜ) receipt check page (www1.aade.gr, or www1.gsis.gr). */
 public val AADE_FHM: Provider = Provider(
     code = PROVIDER_CODE,
-    hosts = setOf(HOST),
+    hosts = HOSTS,
     layouts = LAYOUTS,
     recognize = ::recognize,
     parseHtml = ::parseHtml,
