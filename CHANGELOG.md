@@ -3,6 +3,20 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.29 - Receipts from ESKAP
+
+Receipts from one more e-receipt site now import. Install it over 0.3.28 as usual: your data
+stays.
+
+### New
+
+- **ESKAP receipts** (`www.eskap.gr`, a supermarket's receipt, for one): the receipt's lines,
+  VAT rates, total and payment are read from the page ESKAP shows. The page gives only the
+  date of the purchase, so its time is taken from when the receipt was sent to AADE that day.
+  Your details as the buyer and the card payment's details are not saved.
+- Receipts from this site that Eksoda refused before ("not supported") were not saved: scan
+  their QR codes again to import them.
+
 ## 0.3.28 - More receipt links recognized
 
 Install it over 0.3.27 as usual: your data stays.
