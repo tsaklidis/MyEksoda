@@ -3,6 +3,23 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.28 - More receipt links recognized
+
+Install it over 0.3.27 as usual: your data stays.
+
+### Fixed
+
+- **Impact receipts scanned from their QR code** (`einvoice.impact.gr/v/…`, Kotsovolos, for
+  one) now import. When a shop splits an item into several lines on the receipt, such as a
+  carrier bag and its environmental fee, they are added up into the one item you bought.
+- **AADE cash-register checks on `www1.gsis.gr`**, AADE's older site name that some QR codes
+  still print, now import like those on `www1.aade.gr`.
+- **Entersoft receipts whose link ends in a document format** (`e-invoicing.gr/…/EN16931`,
+  printed by IKEA, Leroy Merlin and some pharmacies) are now recognized instead of being
+  refused as an unknown link. Thanks to @konet-gr for the fix.
+- Receipts from these links that Eksoda refused before were not saved: scan their QR codes
+  again to import them.
+
 ## 0.3.27 - Easier category choice
 
 Install it over 0.3.26 as usual: your data stays.
