@@ -149,7 +149,7 @@ both under the write lock.
 A full screen with its own destination (`SyncDestination` in `app/ui/Destinations.kt`,
 wired in `MainNavHost`), opened from a "Household sync" row in Settings whose subtitle says
 "Off" or "On · last synced <time>". Back returns to Settings. Follows the UI pattern in
-OVERVIEW.md and `docs/design/ui-redesign.md`. Nothing about sync appears anywhere else, except
+`docs/codemap/ui.md` and `docs/design/ui-redesign.md`. Nothing about sync appears anywhere else, except
 that Settings row and the note on synced receipts; it is not a tab, and the bottom bar does
 not change.
 

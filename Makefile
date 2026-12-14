@@ -11,7 +11,7 @@ KOVER := :core:engine:koverVerify :core:data:koverVerifyDebug \
 	$(foreach feature,$(FEATURES),:feature:$(feature):koverVerifyDebug)
 
 .PHONY: build test lint coverage no-telemetry check install install_rc qr_samples format clean \
-	codemap release_key bump release_check publish
+	codemap codemap_check release_key bump release_check publish
 
 # Version part bump raises: patch (0.1.0 -> 0.1.1), minor (-> 0.2.0) or major (-> 1.0.0).
 BUMP ?= patch
@@ -33,7 +33,7 @@ coverage:  ## Kover floors: engine 97% lines/87% branches, data 95%/79%, feature
 no-telemetry:  ## Fails if a telemetry, analytics or crash SDK is on the app's classpath
 	$(GRADLE) :app:checkNoTelemetry
 
-check:  ## Everything above in one Gradle run. Must pass before a task counts as done.
+check: codemap  ## Everything above in one Gradle run, after regenerating SYMBOLS.md. Must pass before a task counts as done.
 	$(GRADLE) spotlessCheck $(DETEKT) lintDebug \
 		:core:engine:test :core:model:test testDebugUnitTest \
 		$(KOVER) \
@@ -57,6 +57,9 @@ format:  ## Apply ktlint formatting
 
 codemap:  ## Regenerate docs/codemap/SYMBOLS.md (declaration index)
 	python3 scripts/codemap.py
+
+codemap_check:  ## Fail if docs/codemap/SYMBOLS.md is stale (CI runs it)
+	python3 scripts/codemap.py --check
 
 release_key:  ## Once: create the release signing key in ~/.eksoda (then back it up)
 	bash scripts/release_key.sh

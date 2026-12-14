@@ -33,6 +33,11 @@ jobs:
       - name: Check out
         uses: actions/checkout@v5
 
+      # Agents and contributors trust SYMBOLS.md's line numbers, so it must match the sources.
+      # First, because it takes a second and the fix is `make codemap`.
+      - name: SYMBOLS.md is current
+        run: make codemap_check
+
       # The same JDK as Android Studio's bundled one, which builds the app locally.
       - name: Set up JDK 25
         uses: actions/setup-java@v5

@@ -1,7 +1,7 @@
 // The rules of an expense entered by hand, for a purchase without a receipt to scan (cash at a
 // kiosk, a market stall, a paper receipt without a QR code). It is not a receipt: no provider or
 // document, only what the user says they paid, optionally at one of their shops and line by line
-// (docs/codemap/OVERVIEW.md, "Manual expenses").
+// (docs/codemap/data-layer.md, "Manual expenses").
 package io.eksoda.engine.expenses
 
 import io.eksoda.engine.text.collapseWhitespace

@@ -14,6 +14,7 @@
 - [ ] New code paths have tests, error paths included
 - [ ] New strings are in `values/`, `values-el/` and `values-en/`
 - [ ] A schema change has a migration and a `MigrationTest` case
-- [ ] `make codemap` run if declarations were added, moved or renamed
+- [ ] `docs/codemap/SYMBOLS.md` committed as `make check` left it; the topic file updated if
+      the change alters a pipeline step, a pattern or a rule
 - [ ] Release: `make bump` committed with release notes, or left for the maintainer, or the
       pull request ships no release (docs, CI or scripts only)

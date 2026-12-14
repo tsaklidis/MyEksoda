@@ -6,12 +6,15 @@ lives. Regenerate after adding, moving or renaming declarations:
 
     make codemap        # or: python3 scripts/codemap.py
 
+`--check` writes nothing and fails when SYMBOLS.md is not what the sources generate (CI).
+
 Only non-private declarations at file level and one level inside a class are listed.
 Data-class constructor properties and `override` members are skipped (they are noise here).
 """
 
 from __future__ import annotations
 
+import difflib
 import re
 import sys
 from pathlib import Path
@@ -72,7 +75,7 @@ def declarations(lines: list[str]) -> list[str]:
     return out
 
 
-def main() -> int:
+def generate() -> tuple[str, int]:
     files = sorted(
         p
         for p in ROOT.rglob("*.kt")
@@ -103,11 +106,37 @@ def main() -> int:
         out.append(f"## {module}\n")
         out.append("\n\n".join(by_module[module]))
         out.append("")
+    return "\n".join(out) + "\n", len(files)
+
+
+def check(text: str) -> int:
+    rel = OUT.relative_to(ROOT).as_posix()
+    current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
+    if current == text:
+        print(f"{rel} is current")
+        return 0
+    diff = list(
+        difflib.unified_diff(
+            current.splitlines(), text.splitlines(), rel, "generated", n=0, lineterm=""
+        )
+    )
+    print(f"{rel} is stale: run `make codemap` and commit it. First differences:")
+    print("\n".join(diff[:40]))
+    return 1
+
+
+def main(args: list[str]) -> int:
+    text, count = generate()
+    if args == ["--check"]:
+        return check(text)
+    if args:
+        print("usage: codemap.py [--check]", file=sys.stderr)
+        return 2
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text("\n".join(out) + "\n", encoding="utf-8")
-    print(f"wrote {OUT.relative_to(ROOT)}: {len(files)} files")
+    OUT.write_text(text, encoding="utf-8")
+    print(f"wrote {OUT.relative_to(ROOT)}: {count} files")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

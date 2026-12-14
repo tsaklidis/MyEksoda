@@ -176,7 +176,7 @@ python3 tools/decrypt_backup.py your_backup.eksoda [output_archive.zip]
 
 | Document | Description |
 |---|---|
-| [`docs/codemap/OVERVIEW.md`](docs/codemap/OVERVIEW.md) | Architecture, modules, import pipeline, data layer, backup, and rules |
+| [`docs/codemap/OVERVIEW.md`](docs/codemap/OVERVIEW.md) | Modules and rules, and the index of the topic files beside it: import pipeline, providers, data layer and backup, sync, UI, testing |
 | [`docs/design/household-sync.md`](docs/design/household-sync.md) | Household sync: pairing, protocol, merge rules |
 | [`docs/design/ui-redesign.md`](docs/design/ui-redesign.md) | UI rules: colors, type, components, charts |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Setting up, the rules, pull requests, CI and releases |
