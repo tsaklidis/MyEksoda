@@ -11,7 +11,7 @@ line range. Keep this file current when a change adds a module, a pipeline step 
 
 Your receipts never leave the phone: no account, no analytics, no crash reporting.
 The only network traffic is HTTPS GETs to the receipt providers (Impact, s1ecos, Entersoft,
-AADE, Epsilon Digital, Parochos, RapidSign, iView, Pegasus; and Primer, asked with a JSON POST of the
+AADE, Epsilon Digital, Parochos, RapidSign, iView, Pegasus, ESKAP; and Primer, asked with a JSON POST of the
 receipt's UID to its API host), and, only when the user turns household sync on, encrypted sessions with
 the household's phones on the local network (private addresses, never the internet).
 The one other request is the update check: a GET to `api.github.com` for the latest release,
@@ -163,7 +163,7 @@ right after its identity checks and before reading amounts, which a delivery not
 (Impact, Epsilon/Parochos, Entersoft, AADE FHM); `parseWithLayouts` calls it again on the
 parsed receipt, so a layout that forgets cannot store one.
 
-Providers: `engine/providers/{impact,s1ecos,entersoft,aadefhm,epsilon,parochos,rapidsign,iview,primer,pegasus}/` each with
+Providers: `engine/providers/{impact,s1ecos,entersoft,aadefhm,epsilon,parochos,rapidsign,iview,primer,pegasus,eskap}/` each with
 `Urls.kt` (recognize), `Parser.kt` (layouts → `CanonicalReceipt`), `Sanitize.kt`; Impact also
 `Labels.kt`, `Views.kt`. Shared: `Base.kt` (`Provider`, `Layout`, `UrlIdentity`,
 `maskUrl`), `Registry.kt` (`REGISTRY`), `Html.kt` (`textOf`, `linesOf`: text split at `<br>`,
@@ -316,6 +316,29 @@ also in the print button's `onclick`), the inline images (the QR image encodes t
 every text in the payment rows beside the method and amount (`rowsAfterTitle`, shared with the
 parser), and removes HTML comments. An unknown token answers the search page, "Το Παραστατικό που επιλέξατε δεν
 υπάρχει" (`receipt_not_found`).
+ESKAP (`www.eskap.gr`, Kappa Development; the bare `eskap.gr` has no certificate for its name):
+the link is `/invoice/<32 letters and digits>`, the access token in any case (canonicalized to
+upper case), not the UID; the receipt page never prints it, so there is no link to compare
+(`eskap/Urls.kt`). The page is one Bootstrap document of titled boxes (`eskap/Parser.kt`
+`section`): the issuer (name; unlabeled lines: the store, told by its colon, "<name>: <address>"
+read as the branch, the address, the last other line, "<street> - <town> - <postal code>" or kept
+whole as the street, and the activity, a line before it; labeled VAT and tax office), the document (a list of
+labels beside a list of values: type abbreviation, transmission time, issue date, series,
+number), the lines (`table#materialTable`, by column labels), the totals, and "Σήμανση" (UID,
+the provider's authentication code, MARK). Only the issue date is printed; the myDATA
+transmission time on the same day stands in for it (`APPROXIMATE`). Amounts have a decimal comma
+and a euro sign; quantities, unit prices (before VAT: `PriceBasis.NET`) and VAT rates a decimal
+point, so each line column has its own culture (`LINE_COLUMNS`); the discount (only "0" seen) is
+read by its separator (`discountCulture`). A blank total is absent (the payment falls back to the
+gross). The one payment method ("Πληροφορίες") is paid the amount payable; with several methods
+no payment is read. The buyer's box, the card transactions and every other "Πληροφορίες" row are
+never read (an unknown row is named in the unknown fields without its value). The sanitizer fakes
+every text of those boxes but their title, labels and known values (`Sanitizing.kt`
+`fakeTexts`, so a layout not seen before is faked too; the card transaction's time, amount and
+tip stay), removes HTML comments (`removeComments`, shared with Pegasus), and fakes the
+authentication code (it opens the print view; also in the print handler), any `/invoice/<token>`
+address (the not-found page's `og:url` echoes the token) and the QR image. An unknown token
+answers "Το αρχείο δεν βρέθηκε" (HTTP 200, `receipt_not_found`).
 Fixtures: `testdata/fixtures/<provider>/` (sample page + expected JSON), edited with the parser.
 `EpsilonTest` compares its fixture with the golden JSON and, on a difference, writes the
 actual output to `core/engine/build/golden/` for review.
