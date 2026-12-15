@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.eksoda.core.designsystem.component.EksodaButton
+import io.eksoda.core.designsystem.component.rememberSheetScrollFling
 import io.eksoda.core.model.Category
 import io.eksoda.core.model.ProductDraft
 import io.eksoda.core.ui.text.appLocale
@@ -88,11 +90,14 @@ internal fun ProductFormSheet(
         draft.packageUnit != initial.packageUnit
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    val scrollState = rememberScrollState()
+
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .nestedScroll(rememberSheetScrollFling(scrollState))
+                .verticalScroll(scrollState)
                 .imePadding()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

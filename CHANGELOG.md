@@ -5,11 +5,15 @@ What changed in each release of Eksoda. Earlier releases are described on the
 
 ## 0.3.30 - Safety checks, tested further
 
-A maintenance release: nothing changes in how you use the app. Install it over 0.3.29 as usual:
-your data stays.
+A maintenance release with one fix you can feel. Install it over 0.3.29 as usual: your data
+stays.
 
 ### Fixed
 
+- Scrolling fast to the end of the list of categories, when you change a product's category,
+  no longer makes the list jump and ignore your tap. The same goes for the other lists that
+  slide up from the bottom: picking or merging products, the product form and the receipt
+  filter.
 - The check that keeps Eksoda from reaching addresses on your own network or device now reads
   every form of an internet address correctly. It already refused all the private ones; a
   public address written in one rare IPv6 form was refused as well, and is now allowed.

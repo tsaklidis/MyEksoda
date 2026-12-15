@@ -39,12 +39,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.eksoda.core.designsystem.component.OverlineText
+import io.eksoda.core.designsystem.component.rememberSheetScrollFling
 import io.eksoda.core.designsystem.theme.EksodaTheme
 import io.eksoda.core.model.Category
 import io.eksoda.core.ui.text.categoryName
@@ -175,7 +177,13 @@ internal fun CategoryPickerSheet(
                 onChange = { query = it },
                 placeholder = stringResource(R.string.categories_search),
             )
-            LazyColumn(state = listState, modifier = Modifier.weight(1f).selectableGroup()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .nestedScroll(rememberSheetScrollFling(listState))
+                    .selectableGroup(),
+            ) {
                 if (!searching) {
                     item(key = NONE_KEY) {
                         val none = stringResource(R.string.category_none)
