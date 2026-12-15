@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.eksoda.core.designsystem.component.OverlineText
+import io.eksoda.core.designsystem.component.rememberSheetScrollFling
 import io.eksoda.core.designsystem.theme.EksodaTheme
 import io.eksoda.core.model.Category
 import io.eksoda.core.ui.text.categoryName
@@ -178,7 +179,10 @@ internal fun CategoryPickerSheet(
             )
             LazyColumn(
                 state = listState,
-                modifier = Modifier.weight(1f).nestedScroll(SheetListFling).selectableGroup(),
+                modifier = Modifier
+                    .weight(1f)
+                    .nestedScroll(rememberSheetScrollFling(listState))
+                    .selectableGroup(),
             ) {
                 if (!searching) {
                     item(key = NONE_KEY) {
