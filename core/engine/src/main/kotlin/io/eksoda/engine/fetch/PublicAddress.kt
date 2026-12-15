@@ -5,8 +5,24 @@ import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 
+private const val IPV4_BYTES = 4
+private const val IPV6_BYTES = 16
+
+/** The two 0xFF bytes before the IPv4 address in "::ffff:a.b.c.d". */
+private val IPV4_MAPPED_MARK = byteArrayOf(-1, -1)
+
+/**
+ * The address's bytes. Java parses "::ffff:a.b.c.d" as the IPv4 address a.b.c.d; an IPv6
+ * network keeps its 16 bytes, so "::ffff:0:0/96" matches IPv4-mapped IPv6 addresses.
+ */
+private fun bytesOf(text: String): ByteArray {
+    val bytes = InetAddress.getByName(text).address
+    if (':' !in text || bytes.size != IPV4_BYTES) return bytes
+    return ByteArray(IPV6_BYTES - IPV4_BYTES - IPV4_MAPPED_MARK.size) + IPV4_MAPPED_MARK + bytes
+}
+
 private class Network(cidr: String) {
-    val address: ByteArray = InetAddress.getByName(cidr.substringBefore('/')).address
+    val address: ByteArray = bytesOf(cidr.substringBefore('/'))
     val prefix: Int = cidr.substringAfter('/').toInt()
 
     fun contains(candidate: ByteArray): Boolean {
@@ -48,7 +64,6 @@ private val IPV6_GLOBAL_EXCEPTIONS = networks(
     "2001:30::/28",
 )
 private val IPV4_MAPPED = Network("::ffff:0:0/96")
-private const val IPV4_BYTES = 4
 private const val BYTE_MASK = 0xFF
 
 /** True only for globally routable unicast addresses. */

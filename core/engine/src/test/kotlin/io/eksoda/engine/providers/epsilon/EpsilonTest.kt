@@ -294,6 +294,13 @@ class EpsilonTest {
     fun `lines that do not add up to the summary are refused`() {
         val wrong = fixture.replace("<netValue>5.96<", "<netValue>9.96<")
         assertFailure { parse(wrong) }.isInstanceOf<InconsistentSource>()
+            .transform { it.detail }
+            .isEqualTo("the line net values do not add up to the net total")
+        // The net values still add up, the VAT amounts no longer do.
+        val wrongVat = fixture.replace("<vatAmount>1.92<", "<vatAmount>2.92<")
+        assertFailure { parse(wrongVat) }.isInstanceOf<InconsistentSource>()
+            .transform { it.detail }
+            .isEqualTo("the line VAT amounts do not add up to the VAT total")
     }
 
     @Test

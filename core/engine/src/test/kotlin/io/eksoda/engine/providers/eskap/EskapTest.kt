@@ -403,6 +403,27 @@ class EskapTest {
     }
 
     @Test
+    fun `sanitizing removes the QR image and an authentication code in any link`() {
+        // The QR image encodes the receipt link, a credential; the print view's address opens it.
+        val qr = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4"
+        val code = "0123456789abcdef0123456789ABCDEF01234567"
+        val page = changed { document ->
+            document.selectFirst("img[alt=qrcode]")!!.attr("src", qr)
+            document.body().appendElement("a")
+                .attr("href", "/invoice_print.php?authentication_code=$code").text("Εκτύπωση")
+        }
+        val result = ESKAP.sanitize(page)
+        assertThat(result.html).doesNotContain("iVBORw0KGgo")
+        assertThat(result.html).doesNotContain(code)
+        assertThat(result.html).contains("authentication_code=${"0".repeat(10)}XXXXXX")
+        // The logo is no one's and stays.
+        assertThat(result.html).contains("/assets/v2/img/eskap_logo_eng.png")
+        assertThat(result.replaced)
+            .isEqualTo(mapOf("image" to 1, "authentication_code" to 1))
+        assertThat(ESKAP.sanitize(result.html).replaced).isEmpty()
+    }
+
+    @Test
     fun `sanitizing fakes values in layouts not seen, and removes comments`() {
         val page = changed { document ->
             val buyer = document.td("Επωνυμία:").parents().first { it.hasClass("border") }

@@ -8,6 +8,7 @@ import assertk.assertions.doesNotContain
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import io.eksoda.engine.FormatChanged
 import io.eksoda.engine.InconsistentSource
@@ -686,5 +687,25 @@ class ImpactTest {
         assertThat(country!!.text()).isEqualTo("XXXXXX")
         // A VAT number of zeros is no one's: kept.
         assertThat(result.html).contains("<span class=\"value\"> EL000000000 </span>")
+    }
+
+    @Test
+    fun `an order code is faked in attributes only when it is long enough to be its own`() {
+        fun sanitized(order: String): String {
+            val document = Jsoup.parse(kotsovolos)
+            document.selectFirst(".field-OrderCode .value")!!.text(order)
+            document.body().appendElement("div").attr("id", "EL094062259-$order-1")
+            document.body().appendElement("div").attr("data-width", "x120x")
+            return sanitizeHtml(document.outerHtml()).html
+        }
+        // The receipt element's id repeats a long code: faked there too.
+        val long = Jsoup.parse(sanitized("98765"))
+        assertThat(long.html()).doesNotContain("98765")
+        assertThat(long.getElementById("EL094062259-00000-1")).isNotNull()
+        // A short one could be part of any number: faked where printed, attributes untouched.
+        val short = Jsoup.parse(sanitized("12"))
+        assertThat(short.selectFirst(".field-OrderCode .value")!!.text()).isEqualTo("00")
+        assertThat(short.getElementById("EL094062259-12-1")).isNotNull()
+        assertThat(short.selectFirst("[data-width]")!!.attr("data-width")).isEqualTo("x120x")
     }
 }
