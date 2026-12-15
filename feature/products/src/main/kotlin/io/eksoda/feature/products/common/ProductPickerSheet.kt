@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -78,7 +79,7 @@ internal fun ProductPickerSheet(
                 )
             }
             PickerSearchField(query, onQueryChange, stringResource(R.string.products_search))
-            LazyColumn(modifier = Modifier.weight(1f)) {
+            LazyColumn(modifier = Modifier.weight(1f).nestedScroll(SheetListFling)) {
                 items(count = items.itemCount, key = items.itemKey { it.id }) { index ->
                     val product = items[index] ?: return@items
                     if (product.id == excludeId) return@items
