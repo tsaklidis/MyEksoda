@@ -156,6 +156,16 @@ class SafeFetcherTest {
         // A malformed length is not trusted; the body is still capped while reading.
         val small = fetcher(maxBytes = 10) { response(it, body = "tiny", contentLength = "n/a") }
         assertThat(small.fetch().text()).isEqualTo("tiny")
+        // A lying length does not let a larger body through.
+        assertFailure {
+            fetcher(maxBytes = 10) { response(it, body = "x".repeat(11), contentLength = "4") }
+                .fetch()
+        }.isInstanceOf<ResponseTooLarge>()
+        // Exactly the limit, declared and read, is accepted.
+        val full = fetcher(maxBytes = 10) {
+            response(it, body = "x".repeat(10), contentLength = "10")
+        }
+        assertThat(full.fetch().text()).isEqualTo("x".repeat(10))
     }
 
     @Test

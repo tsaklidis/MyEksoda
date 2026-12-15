@@ -3,6 +3,7 @@ package io.eksoda.engine.fetch
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import org.junit.jupiter.api.Test
+import java.net.Inet6Address
 import java.net.InetAddress
 
 class PublicAddressTest {
@@ -46,6 +47,33 @@ class PublicAddressTest {
             "::ffff:8.8.8.8" to true,
         ).forEach { (address, expected) ->
             assertThat(public(address), name = address).isEqualTo(expected)
+        }
+    }
+
+    /**
+     * "::ffff:a.b.c.d" as an [Inet6Address], as a resolver may answer it ([InetAddress.getByName]
+     * turns the text form into an IPv4 address, so the cases above never see one).
+     */
+    private fun mapped(ipv4: String): Inet6Address {
+        val bytes = ByteArray(16).also {
+            it[10] = 0xFF.toByte()
+            it[11] = 0xFF.toByte()
+        }
+        InetAddress.getByName(ipv4).address.copyInto(bytes, destinationOffset = 12)
+        return Inet6Address.getByAddress(null, bytes, 0)
+    }
+
+    @Test
+    fun `an IPv4-mapped IPv6 address is judged as the IPv4 address it reaches`() {
+        mapOf(
+            "8.8.8.8" to true,
+            "10.0.0.1" to false,
+            "127.0.0.1" to false,
+            "169.254.169.254" to false, // a cloud metadata service
+            "192.168.1.1" to false,
+            "0.0.0.0" to false,
+        ).forEach { (ipv4, expected) ->
+            assertThat(isPublicAddress(mapped(ipv4)), name = ipv4).isEqualTo(expected)
         }
     }
 }

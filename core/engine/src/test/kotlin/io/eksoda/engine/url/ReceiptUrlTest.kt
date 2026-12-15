@@ -66,6 +66,41 @@ class ReceiptUrlTest {
     }
 
     @Test
+    fun `hosts, ports and schemes that could pass for another are invalid`() {
+        listOf(
+            // A trailing dot or an empty label: never compared equal to a provider host.
+            "https://example.com./",
+            "https://example..com/",
+            "https://παράδειγμα.gr./",
+            // A name over 253 characters, each label within 63.
+            "https://" + List(4) { "a".repeat(63) }.joinToString(".") + ".gr/",
+            // A label too long once encoded, ASCII or not.
+            "https://παράδειγμα." + "a".repeat(64) + "/",
+            "https://" + "π".repeat(70) + ".gr/",
+            // Ports in digits Python's urlsplit refuses: signed, full-width, Arabic-Indic.
+            "https://example.com:+443/",
+            "https://example.com:４４３/",
+            "https://example.com:٤٤٣/",
+            // A scheme must start with an ASCII letter.
+            "1https://example.com/",
+            "ħttps://example.com/",
+            // Brackets in the userinfo do not hide it.
+            "https://[::1]@example.com/",
+            // DEL is a control character.
+            "https://example.com/\u007F",
+        ).forEach { raw ->
+            assertFailure { parseSubmittedUrl(raw) }.isInstanceOf<InvalidUrl>()
+        }
+    }
+
+    @Test
+    fun `a host that gains a delimiter under NFKC is refused`() {
+        // A full-width "#" becomes "#" under NFKC: the host would turn into evil.example.
+        assertFailure { parseSubmittedUrl("https://www.eskap.gr＃@evil.example/") }
+            .isInstanceOf<IllegalArgumentException>()
+    }
+
+    @Test
     fun `malformed brackets fail like urlsplit`() {
         listOf(
             "https://[abc/",

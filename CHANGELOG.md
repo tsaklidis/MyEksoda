@@ -3,6 +3,27 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.30 - Safety checks, tested further
+
+A maintenance release with one fix you can feel. Install it over 0.3.29 as usual: your data
+stays.
+
+### Fixed
+
+- Scrolling fast to the end of the list of categories, when you change a product's category,
+  no longer makes the list jump and ignore your tap. The same goes for the other lists that
+  slide up from the bottom: picking or merging products, the product form and the receipt
+  filter.
+- The check that keeps Eksoda from reaching addresses on your own network or device now reads
+  every form of an internet address correctly. It already refused all the private ones; a
+  public address written in one rare IPv6 form was refused as well, and is now allowed.
+
+### Under the hood
+
+- More tests guard the checks that protect you: which receipt links are accepted, how much a
+  receipt site may send, how your details are removed from a page you send in a bug report,
+  and how refunds and cancellations are told apart from purchases.
+
 ## 0.3.29 - Receipts from ESKAP
 
 Receipts from one more e-receipt site now import. Install it over 0.3.28 as usual: your data

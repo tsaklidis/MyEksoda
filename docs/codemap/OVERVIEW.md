@@ -631,6 +631,10 @@ Text helpers (stored keys depend on their exact behavior; reuse them, don't rein
   same day of last month (`totalBySameDay`).
 - Screens without a `Scaffold` (Home, Insights) set `LocalContentColor` to `colors.ink`
   themselves, or plain `Text` draws black.
+- **Scrolling content in a `ModalBottomSheet`** (a `LazyColumn` or a `verticalScroll` column)
+  takes `Modifier.nestedScroll(rememberSheetScrollFling(state))` before its scroll modifier
+  (core:designsystem). Without it, a fast fling into an end of the content springs the sheet
+  and taps are lost while it moves.
 - **Top-level tabs share one header:** core:designsystem `TabHeader` (optional overline, the
   title as a heading, actions on the same line; they move above the title when both do not
   fit). Home and Insights put it at the top of their scroll, Receipts and Products in the

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import io.eksoda.core.designsystem.component.EksodaButton
+import io.eksoda.core.designsystem.component.rememberSheetScrollFling
 import io.eksoda.core.model.Product
 import io.eksoda.feature.products.R
 
@@ -78,7 +81,11 @@ internal fun ProductPickerSheet(
                 )
             }
             PickerSearchField(query, onQueryChange, stringResource(R.string.products_search))
-            LazyColumn(modifier = Modifier.weight(1f)) {
+            val listState = rememberLazyListState()
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f).nestedScroll(rememberSheetScrollFling(listState)),
+            ) {
                 items(count = items.itemCount, key = items.itemKey { it.id }) { index ->
                     val product = items[index] ?: return@items
                     if (product.id == excludeId) return@items

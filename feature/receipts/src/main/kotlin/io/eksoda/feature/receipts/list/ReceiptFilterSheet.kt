@@ -37,12 +37,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.eksoda.core.designsystem.component.CategoryIcon
+import io.eksoda.core.designsystem.component.rememberSheetScrollFling
 import io.eksoda.core.model.DocumentKind
 import io.eksoda.core.model.Option
 import io.eksoda.core.model.PeriodPreset
@@ -83,6 +85,7 @@ internal fun ReceiptFilterSheet(
     LaunchedEffect(draft.merchant) { onMerchantPicked(draft.merchant?.id) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -91,7 +94,8 @@ internal fun ReceiptFilterSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .nestedScroll(rememberSheetScrollFling(scrollState))
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
