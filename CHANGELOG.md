@@ -3,6 +3,23 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.30 - Safety checks, tested further
+
+A maintenance release: nothing changes in how you use the app. Install it over 0.3.29 as usual:
+your data stays.
+
+### Fixed
+
+- The check that keeps Eksoda from reaching addresses on your own network or device now reads
+  every form of an internet address correctly. It already refused all the private ones; a
+  public address written in one rare IPv6 form was refused as well, and is now allowed.
+
+### Under the hood
+
+- More tests guard the checks that protect you: which receipt links are accepted, how much a
+  receipt site may send, how your details are removed from a page you send in a bug report,
+  and how refunds and cancellations are told apart from purchases.
+
 ## 0.3.29 - Receipts from ESKAP
 
 Receipts from one more e-receipt site now import. Install it over 0.3.28 as usual: your data
