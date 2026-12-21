@@ -1,0 +1,50 @@
+{
+  "branch": {"address": null, "number": "1"},
+  "coverage": {"cross_checked": true, "issue_time": "exact", "line_items": true, "line_tax_amounts": true, "mydata_registered": true, "official_codes": true},
+  "culture": "el",
+  "document": {"currency": "EUR", "formatted_number": "TEST-42", "issued_at": "2025-01-02T10:00:00+02:00", "issued_date": "2025-01-02", "kind": "sale", "number": "42", "series": "TEST", "type_code": "11.1", "type_label": null},
+  "identity": {"cancellation_mark": null, "mark": "123456789012345", "source_key": null, "transmission_failure": false, "uid": "1111111111111111111111111111111111111111"},
+  "issuer": {"activity": null, "address": null, "country_code": "GR", "gemi_number": null, "legal_name": "Example Retail Ltd", "tax_office": null, "vat_number": "000000001"},
+  "lines": [
+    {
+      "annotation_code": null, "barcode": null, "deductions": null, "description": "Sample item", "digital_fee": null,
+      "discount": null, "fees": null, "gross": "12.40", "gross_before_discount": null, "line_number": 1,
+      "line_type_code": "0", "merchant_product_code": "SAMPLE-1", "net": "10.00", "other_taxes": null, "quantity": "1.0000",
+      "raw": {
+        "commercial.Description1": "Sample item", "commercial.Quantity": "1", "commercial.Total": "12,40", "commercial.UnitPrice": "12,40",
+        "tax.code": "SAMPLE-1", "tax.deduction_right": "Ναι", "tax.description": "Sample item", "tax.line_number": "1",
+        "tax.line_type_code": "0", "tax.net": "10,00", "tax.not_vat_relevant": "Όχι", "tax.quantity": "1,0000",
+        "tax.unit_code": "1", "tax.vat": "2,40", "tax.vat_category": "1"
+      },
+      "stamp_duty": null, "unit": "piece", "unit_code": "1", "unit_label": null, "unit_price": "12.40",
+      "unit_price_basis": "gross", "vat": "2.40", "vat_category_code": "1", "vat_exemption_code": null, "vat_rate": "24", "withheld": null
+    }
+  ],
+  "notices": [],
+  "parser_version": "s1ecos/1",
+  "payments": [{"amount": "12.40", "derived": false, "method": "card", "method_code": "7", "method_label": null, "tip": "0"}],
+  "provider_code": "s1ecos",
+  "provider_payload": {
+    "commercial": {
+      "branch": {},
+      "certification": {"Mark": "123456789012345", "Uid": "1111111111111111111111111111111111111111"},
+      "head_office": {},
+      "identity": {"DateIssued": "02/01/2025 10:00 π.μ.", "IssuerFormatedInvoiceSeriesNumber": "TEST-42"},
+      "issuer": {"RegisteredName": "Example Retail Ltd", "Vat": "000000001"},
+      "summary": {"CurrencyCode": "EUR"}
+    },
+    "tax": {
+      "header": {"currency": "EUR", "issue_date": "02/01/2025", "number": "42", "self_billing": "Όχι", "series": "TEST", "type_code": "11.1"},
+      "identifiers": {"mark": "123456789012345", "transmission_failure": "0", "uid": "1111111111111111111111111111111111111111"},
+      "issuer": {"branch": "1", "country": "GR", "vat": "000000001"},
+      "summary": {"deductions": "0,00", "digital_fee": "0,00", "fees": "0,00", "gross": "12,40", "net": "10,00", "other_taxes": "0,00", "vat": "2,40", "withheld": "0,00"}
+    }
+  },
+  "source_url": "https://einvoice.s1ecos.gr/p/EL000000001/1111111111111111111111111111111111111111/00000000000000000000000000000000",
+  "totals": {
+    "deductions": "0.00", "digital_fee": "0.00", "discount": null, "fees": "0.00", "gross": "12.40",
+    "gross_before_discount": null, "net": "10.00", "other_taxes": "0.00", "stamp_duty": null, "vat": "2.40", "withheld": "0.00"
+  },
+  "unknown_fields": {"tax.header.Ισοτιμία": "1,00000", "tax.header.Συσχετιζόμενα Παραστατικά": ""},
+  "vat_breakdown": []
+}

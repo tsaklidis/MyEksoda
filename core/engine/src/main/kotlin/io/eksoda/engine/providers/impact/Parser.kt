@@ -28,6 +28,7 @@ import io.eksoda.engine.providers.UrlIdentity
 import io.eksoda.engine.providers.amount
 import io.eksoda.engine.providers.parseWithLayouts
 import io.eksoda.engine.providers.required
+import io.eksoda.engine.providers.textOf
 import io.eksoda.engine.text.Culture
 import io.eksoda.engine.text.DateFormatError
 import io.eksoda.engine.text.DateOrder
@@ -131,6 +132,64 @@ internal class ImpactLayoutV1(private val site: Site) : Layout {
         val tax = extractTaxView(
             checkNotNull(document.selectFirst("div.InvoicesDocDetailed")),
             pickup = isPickup(document),
+        )
+        return Builder(site, commercial, tax, culture, identity).build()
+    }
+}
+
+/** Number of columns in the compact retail card's commercial line table. */
+private const val RETAIL_CARD_LINE_COLUMNS: Int = 5
+private const val RETAIL_CARD_TOTAL_COLUMN_INDEX: Int = 4
+
+/** Retail exchange card with myDATA data and a compact commercial table (s1ecos). */
+internal class RetailCardLayout(private val site: Site) : Layout {
+    override val name: String = "${site.parserVersion}/retail-card"
+
+    override fun matches(document: HtmlDocument): Boolean =
+        document.selectFirst("div.invoice .lianikis-table") != null &&
+            document.selectFirst("div.InvoicesDocDetailed") != null
+
+    override fun parse(document: HtmlDocument, identity: UrlIdentity): CanonicalReceipt {
+        val invoice = checkNotNull(document.selectFirst("div.invoice"))
+        val code = invoice.attr("data-culture").ifEmpty { invoice.attr("lang") }
+        val culture = Culture.fromCode(code) ?: throw FormatChanged("unknown page culture '$code'")
+        val commercial = CommercialView()
+        val tax =
+            extractTaxView(checkNotNull(document.selectFirst("div.InvoicesDocDetailed")), false)
+        val issuerName = invoice.selectFirst(
+            ".section-issuer .font-weight-bold",
+        )?.let(::textOf).orEmpty()
+        if (issuerName.isEmpty()) throw FormatChanged("missing retail-card issuer name")
+        commercial.issuer["RegisteredName"] = issuerName
+        commercial.issuer["Vat"] = tax.issuer["vat"].orEmpty()
+        commercial.summary["CurrencyCode"] = tax.header["currency"].orEmpty()
+        commercial.certification["Uid"] =
+            invoice.selectFirst(".field-Uid .value")?.let(::textOf).orEmpty()
+        commercial.certification["Mark"] =
+            invoice.selectFirst(".field-Mark .value")?.let(::textOf).orEmpty()
+        val dateTime = invoice.select(".section-issuer span").asSequence().map(::textOf)
+            .firstOrNull { it.matches(Regex("""\d{2}/\d{2}/\d{4}.*\d{1,2}:\d{2}.*""")) }
+            ?: throw FormatChanged("missing retail-card issue time")
+        commercial.identity["DateIssued"] = dateTime
+        commercial.identity["IssuerFormatedInvoiceSeriesNumber"] =
+            listOfNotNull(tax.header["series"], tax.header["number"]).filter {
+                it.isNotEmpty()
+            }.joinToString("-")
+        val product = invoice.select(".lianikis-table tbody tr").firstOrNull { row ->
+            val cells = row.select("td")
+            cells.size == RETAIL_CARD_LINE_COLUMNS &&
+                cells[RETAIL_CARD_TOTAL_COLUMN_INDEX].text().trim().matches(
+                    Regex("""\d+[,.]\d{2}"""),
+                )
+        } ?: throw FormatChanged("missing retail-card line total")
+        val cells = product.select("td")
+        commercial.lines = listOf(
+            linkedMapOf(
+                "Description1" to textOf(cells[0]),
+                "Quantity" to textOf(cells[1]),
+                "UnitPrice" to textOf(cells[2]),
+                "Total" to textOf(cells[RETAIL_CARD_TOTAL_COLUMN_INDEX]),
+            ),
         )
         return Builder(site, commercial, tax, culture, identity).build()
     }
