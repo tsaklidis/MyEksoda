@@ -175,22 +175,25 @@ internal class RetailCardLayout(private val site: Site) : Layout {
             listOfNotNull(tax.header["series"], tax.header["number"]).filter {
                 it.isNotEmpty()
             }.joinToString("-")
-        val product = invoice.select(".lianikis-table tbody tr").firstOrNull { row ->
+        val products = invoice.select(".lianikis-table tbody tr").mapNotNull { row ->
             val cells = row.select("td")
-            cells.size == RETAIL_CARD_LINE_COLUMNS &&
-                cells[RETAIL_CARD_TOTAL_COLUMN_INDEX].text().trim().matches(
+            if (
+                cells.size != RETAIL_CARD_LINE_COLUMNS ||
+                !cells[RETAIL_CARD_TOTAL_COLUMN_INDEX].text().trim().matches(
                     Regex("""\d+[,.]\d{2}"""),
                 )
-        } ?: throw FormatChanged("missing retail-card line total")
-        val cells = product.select("td")
-        commercial.lines = listOf(
+            ) {
+                return@mapNotNull null
+            }
             linkedMapOf(
                 "Description1" to textOf(cells[0]),
                 "Quantity" to textOf(cells[1]),
                 "UnitPrice" to textOf(cells[2]),
                 "Total" to textOf(cells[RETAIL_CARD_TOTAL_COLUMN_INDEX]),
-            ),
-        )
+            )
+        }
+        if (products.isEmpty()) throw FormatChanged("missing retail-card line total")
+        commercial.lines = products
         return Builder(site, commercial, tax, culture, identity).build()
     }
 }
