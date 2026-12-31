@@ -13,6 +13,7 @@ import io.eksoda.core.data.sync.MerchantVatRepair
 import io.eksoda.core.data.sync.SyncRuntime
 import io.eksoda.core.ui.text.AppLanguage
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -56,5 +57,11 @@ class EksodaApplication :
             runCatching { autoCategoryBackfill.get().run() }
         }
         applicationScope.launch { runCatching { syncRuntime.get().start() } }
+        // Imports whose run never starts get a new one (issue #108); later, so that a run that
+        // woke the app has claimed its job first.
+        applicationScope.launch {
+            delay(ImportStartup.STALE_SWEEP_DELAY_MILLIS)
+            runCatching { importStartup.get().requeueStale() }
+        }
     }
 }

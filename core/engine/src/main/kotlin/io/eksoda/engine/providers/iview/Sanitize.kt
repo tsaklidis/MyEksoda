@@ -11,6 +11,13 @@ import io.eksoda.engine.providers.redactMydataQr
 import io.eksoda.engine.providers.stripActiveContent
 import io.eksoda.engine.providers.textNodes
 import io.eksoda.engine.providers.textOf
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.jsoup.nodes.DataNode
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.TextNode
 
@@ -22,6 +29,9 @@ import org.jsoup.nodes.TextNode
 // delivery details (the destination names the buyer), the remarks and the payment terms and
 // comments note (an order number), the customer balance and the myDATA QR token. The issuer's
 // details are a business's and stay, as do the MARK and the UID.
+//
+// The app page (2026-12-29) holds the same values in its JSON ([APP_DATA]); they are faked there
+// ([sanitizeAppData]) and the script is kept, since the parser reads it.
 
 /** Group 1: the document code in a link or form action. */
 private val CODE_IN_LINK = Regex("""iview\.gr/(\d{12,30})""")
@@ -49,7 +59,9 @@ public fun sanitizeHtml(rawHtml: String): SanitizeResult {
     secrets.replaceElement(document.selectFirst("#customer_afm"), "buyer")
     val printable: Element? = document.selectFirst(PRINTABLE)
     if (printable != null) sanitizePrintable(printable, secrets)
-    stripActiveContent(document)
+    val appData: Element? = document.selectFirst(APP_DATA)
+    if (appData != null) sanitizeAppData(appData, secrets)
+    stripActiveContent(document) { it.`is`(APP_DATA) }
     secrets.replacePattern(CODE_IN_LINK, { DIGIT.replace(it, "0") }, "document_code")
     secrets.redactMydataQr()
     return finish(document, secrets)
@@ -140,6 +152,102 @@ private fun fake(node: TextNode, range: IntRange, secrets: Secrets, category: St
     if (original.isBlank() || original == fake) return
     node.text(text.replaceRange(range, fake))
     secrets.record(original.trim(), category)
+}
+
+/**
+ * Where the app page's JSON holds personal data: a path of keys ("*": every array item) and how
+ * to fake it. A path to an object or array fakes every value under it.
+ */
+private val APP_SPOTS: List<Pair<List<String>, String>> = listOf(
+    listOf("props", "code") to "document_code",
+    listOf("props", "document", "code") to "document_code",
+    listOf("url") to "document_code",
+    listOf("props", "document", "customer_name") to "buyer",
+    listOf("props", "document", "customer_vat") to "buyer",
+    listOf("props", "document", "mydata_auth_code") to "authentication_code",
+    listOf("props", "document", "payment_url") to "payment",
+    listOf("props", "sheet", "provider", "fields") to "authentication_code",
+    listOf("props", "sheet", "qrImage") to "qr_code",
+    // Null on the pages seen; an image here (the AADE QR encodes the myDATA token) is emptied.
+    listOf("props", "sheet", "aadeQr") to "qr_code",
+    listOf("props", "sheet", "stamp") to "qr_code",
+    listOf("props", "sheet", "customer") to "buyer",
+    listOf("props", "sheet", "notes", "text") to "remarks",
+    listOf("props", "sheet", "terms", "paragraphs") to "remarks",
+    listOf("props", "sheet", "lines", "rowNotes") to "remarks",
+    listOf("props", "sheet", "balance", "*", "value") to "balance",
+    listOf("props", "sheet", "shipping") to "delivery",
+    listOf("props", "sheet", "payment") to "payment",
+    listOf("props", "sheet", "signatures") to "signature",
+    listOf("props", "sheet", "receipt", "customer") to "buyer",
+)
+
+/** Labels in the faked parts that are kept: the provider block's UID stays. */
+private val APP_KEPT_LABELS = setOf("label", "align")
+
+/** Fakes the app page's JSON in place ([APP_SPOTS]); the UID label and value stay. */
+private fun sanitizeAppData(script: Element, secrets: Secrets) {
+    val data = try {
+        Json.parseToJsonElement(script.data())
+    } catch (_: kotlinx.serialization.SerializationException) {
+        return
+    }
+    val sanitized = APP_SPOTS.fold(data) { element, (path, category) ->
+        element.fakeAt(path, category, secrets)
+    }
+    script.empty()
+    script.appendChild(DataNode(Json.encodeToString(JsonElement.serializer(), sanitized)))
+}
+
+private fun JsonElement.fakeAt(
+    path: List<String>,
+    category: String,
+    secrets: Secrets,
+): JsonElement {
+    val key = path.firstOrNull() ?: return fakeAll(category, secrets)
+    val rest = path.drop(1)
+    return when {
+        key == "*" && this is JsonArray -> JsonArray(map { it.fakeAt(rest, category, secrets) })
+
+        this is JsonObject && key in this -> JsonObject(
+            mapValues { (name, value) ->
+                if (name == key) value.fakeAt(rest, category, secrets) else value
+            },
+        )
+
+        else -> this
+    }
+}
+
+/**
+ * Every value under [this] faked, but labels; in the provider block's fields, the UID's value
+ * stays (it is no secret: the MARK and UID are kept everywhere).
+ */
+private fun JsonElement.fakeAll(category: String, secrets: Secrets): JsonElement = when (this) {
+    is JsonObject -> if ((this["label"] as? JsonPrimitive)?.content == "UID") {
+        this
+    } else {
+        JsonObject(
+            mapValues { (name, value) ->
+                if (name in APP_KEPT_LABELS) value else value.fakeAll(category, secrets)
+            },
+        )
+    }
+
+    is JsonArray -> JsonArray(map { it.fakeAll(category, secrets) })
+
+    JsonNull -> this
+
+    is JsonPrimitive -> {
+        val value = content
+        val fake = if (category == "qr_code") "" else fakeLike(value)
+        if (!isString || value.isBlank() || fake == value) {
+            this
+        } else {
+            secrets.record(value.trim(), category)
+            JsonPrimitive(fake)
+        }
+    }
 }
 
 /** iView (Oxygen Pelatologio) receipt page (www.iview.gr). */

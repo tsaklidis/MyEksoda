@@ -6,6 +6,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import java.util.concurrent.TimeUnit
@@ -50,6 +51,17 @@ class ImportScheduler(private val workManager: WorkManager, private val sdkInt: 
      */
     fun runNow(jobId: String) =
         enqueue(jobId, delayMillis = 0, ExistingWorkPolicy.REPLACE, expedited = true)
+
+    /**
+     * A job left importing with no run in sight (a run lost, or kept queued but never started):
+     * its queued run is replaced by a new one. Not expedited: the app is starting, not the user
+     * asking.
+     */
+    fun requeue(jobId: String) = enqueue(jobId, delayMillis = 0, ExistingWorkPolicy.REPLACE)
+
+    /** Whether a run of the job is running now. */
+    fun isRunning(jobId: String): Boolean = workManager.getWorkInfosForUniqueWork("import-$jobId")
+        .get().any { it.state == WorkInfo.State.RUNNING }
 
     /** Stops the queued runs of a job that no longer exists (after a restore). */
     fun cancel(jobId: String) {

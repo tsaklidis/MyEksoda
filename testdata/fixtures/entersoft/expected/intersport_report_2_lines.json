@@ -1,0 +1,152 @@
+{
+  "branch": null,
+  "coverage": {
+    "cross_checked": false,
+    "issue_time": "exact",
+    "line_items": true,
+    "line_tax_amounts": false,
+    "mydata_registered": true,
+    "official_codes": false
+  },
+  "culture": "el",
+  "document": {
+    "currency": "EUR",
+    "formatted_number": "ΛΝ-ΚΖ01_00288975",
+    "issued_at": "2026-12-19T17:19:11+02:00",
+    "issued_date": "2026-12-19",
+    "kind": "sale",
+    "number": "00288975",
+    "series": "ΛΝ-ΚΖ01",
+    "type_code": "11.1",
+    "type_label": "ΑΠΟΔΕΙΞΗ ΛΙΑΝΙΚΗΣ ΠΩΛΗΣΗΣ"
+  },
+  "identity": {
+    "cancellation_mark": null,
+    "mark": "400016449456886",
+    "source_key": null,
+    "transmission_failure": false,
+    "uid": "B66C6D609F0D9C385B5C0AB4176FC45E5E1B9E8F"
+  },
+  "issuer": {
+    "activity": null,
+    "address": null,
+    "country_code": "GR",
+    "gemi_number": null,
+    "legal_name": "INTERSPORT ATHLETICS AEE",
+    "tax_office": null,
+    "vat_number": "099757685"
+  },
+  "lines": [
+    {
+      "annotation_code": null,
+      "barcode": null,
+      "deductions": null,
+      "description": "3P TENNIS ΛΕΥΚΟ-35-38",
+      "digital_fee": null,
+      "discount": null,
+      "fees": null,
+      "gross": "9.99",
+      "gross_before_discount": null,
+      "line_number": 1,
+      "line_type_code": null,
+      "merchant_product_code": "2210044029001",
+      "net": null,
+      "other_taxes": null,
+      "quantity": "1",
+      "raw": {
+        "item.code": "2210044029001",
+        "item.description": "3P TENNIS ΛΕΥΚΟ-35-38",
+        "item.gross": "9.99",
+        "item.quantity": "1",
+        "item.unit_price": "9.99",
+        "item.vat_rate": "24 %"
+      },
+      "stamp_duty": null,
+      "unit": null,
+      "unit_code": null,
+      "unit_label": null,
+      "unit_price": "9.99",
+      "unit_price_basis": "gross",
+      "vat": null,
+      "vat_category_code": "1",
+      "vat_exemption_code": null,
+      "vat_rate": "24",
+      "withheld": null
+    },
+    {
+      "annotation_code": null,
+      "barcode": null,
+      "deductions": null,
+      "description": "3P TENNIS ΛΕΥΚΟ-43-46",
+      "digital_fee": null,
+      "discount": null,
+      "fees": null,
+      "gross": "9.99",
+      "gross_before_discount": null,
+      "line_number": 2,
+      "line_type_code": null,
+      "merchant_product_code": "2210044029003",
+      "net": null,
+      "other_taxes": null,
+      "quantity": "1",
+      "raw": {
+        "item.code": "2210044029003",
+        "item.description": "3P TENNIS ΛΕΥΚΟ-43-46",
+        "item.gross": "9.99",
+        "item.quantity": "1",
+        "item.unit_price": "9.99",
+        "item.vat_rate": "24 %"
+      },
+      "stamp_duty": null,
+      "unit": null,
+      "unit_code": null,
+      "unit_label": null,
+      "unit_price": "9.99",
+      "unit_price_basis": "gross",
+      "vat": null,
+      "vat_category_code": "1",
+      "vat_exemption_code": null,
+      "vat_rate": "24",
+      "withheld": null
+    }
+  ],
+  "notices": [],
+  "parser_version": "entersoft/2",
+  "payments": [
+    {
+      "amount": "19.98",
+      "derived": false,
+      "method": null,
+      "method_code": null,
+      "method_label": "Viva",
+      "tip": "0"
+    }
+  ],
+  "provider_code": "entersoft",
+  "provider_payload": {},
+  "source_url": "https://e-invoicing.gr/edocuments/ViewInvoice/-1/00000000-0000-4000-8000-000000000000_x000x00",
+  "totals": {
+    "deductions": null,
+    "digital_fee": null,
+    "discount": null,
+    "fees": null,
+    "gross": "19.98",
+    "gross_before_discount": null,
+    "net": "16.12",
+    "other_taxes": null,
+    "stamp_duty": null,
+    "vat": "3.86",
+    "withheld": null
+  },
+  "unknown_fields": {
+    "payment_label.Viva": "Viva"
+  },
+  "vat_breakdown": [
+    {
+      "category_code": "1",
+      "net": "16.12",
+      "rate": "24.00",
+      "vat": "3.86"
+    }
+  ]
+}

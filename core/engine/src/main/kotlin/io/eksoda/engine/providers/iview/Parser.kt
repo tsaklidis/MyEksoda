@@ -119,11 +119,13 @@ internal object IviewLayoutV1 : Layout {
         build(document, identity)
 }
 
-public val LAYOUTS: List<Layout> = listOf(IviewLayoutV1)
+/** Newest first. */
+public val LAYOUTS: List<Layout> = listOf(IviewAppLayout, IviewLayoutV1)
 
 public fun parseHtml(html: String, identity: UrlIdentity): CanonicalReceipt {
     val document = io.eksoda.engine.providers.parseHtml(html)
-    if (document.selectFirst(PRINTABLE) == null && NOT_FOUND in normalizeText(textOf(document))) {
+    val printable = document.selectFirst(PRINTABLE) != null
+    if (!printable && (NOT_FOUND in normalizeText(textOf(document)) || appSaysNotFound(document))) {
         throw ReceiptNotFound("iView has no document with this code")
     }
     return parseWithLayouts(document, identity, LAYOUTS)

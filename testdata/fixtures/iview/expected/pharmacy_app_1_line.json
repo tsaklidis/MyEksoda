@@ -1,0 +1,125 @@
+{
+  "branch": {
+    "address": {
+      "city": null,
+      "country": null,
+      "number": null,
+      "postal_code": "17236",
+      "street": "Hλιουπόλεως 186 Αθήνα"
+    },
+    "number": null
+  },
+  "coverage": {
+    "cross_checked": true,
+    "issue_time": "exact",
+    "line_items": true,
+    "line_tax_amounts": false,
+    "mydata_registered": true,
+    "official_codes": false
+  },
+  "culture": "en",
+  "document": {
+    "currency": "EUR",
+    "formatted_number": "OA-8120",
+    "issued_at": "2026-12-25T21:10:00+02:00",
+    "issued_date": "2026-12-25",
+    "kind": "sale",
+    "number": "8120",
+    "series": "OA",
+    "type_code": "11.1",
+    "type_label": "ΑΠΟΔΕΙΞΗ ΛΙΑΝΙΚΗΣ ΠΩΛΗΣΗΣ"
+  },
+  "identity": {
+    "cancellation_mark": null,
+    "mark": "400016520413948",
+    "source_key": null,
+    "transmission_failure": false,
+    "uid": "A133A110B2D13CEAF843AF3FAF9D6FB0D3925B26"
+  },
+  "issuer": {
+    "activity": "ΦΑΡΜΑΚΕΙΟ",
+    "address": null,
+    "country_code": "GR",
+    "gemi_number": null,
+    "legal_name": "ΦΑΡΜΑΚΕΙΟ ΝΙΚΟΛΑΟΥ ΧΡΙΣΤΙΝΑΚΗ ΚΑΙ ΣΙΑ Ο Ε",
+    "tax_office": "Ηλιούπολης",
+    "vat_number": "801468905"
+  },
+  "lines": [
+    {
+      "annotation_code": null,
+      "barcode": null,
+      "deductions": null,
+      "description": "76144 - OTRISALIN ΕΥΚΑΜΠΤΑ ΑΝΤΑΛΛΑΚΤΙΚΑ ΓΙΑ ΣΥΣΚΕΥΗ ΡΙΝΙΚΗΣ ΑΠΟΦΡΑΞΗΣ 20τμχ + ΔΩΡΟ 10τμχ",
+      "digital_fee": null,
+      "discount": null,
+      "fees": null,
+      "gross": "20.25",
+      "gross_before_discount": null,
+      "line_number": 1,
+      "line_type_code": null,
+      "merchant_product_code": null,
+      "net": "16.33",
+      "other_taxes": null,
+      "quantity": "3.00",
+      "raw": {
+        "discount": "0.00 %",
+        "gross": "20.25",
+        "net": "16.33",
+        "quantity": "3.00",
+        "unit": "ΤΜΧ",
+        "unit_price": "5.44",
+        "value_before_discount": "16.33",
+        "vat_rate": "24.00"
+      },
+      "stamp_duty": null,
+      "unit": "piece",
+      "unit_code": null,
+      "unit_label": "ΤΜΧ",
+      "unit_price": "5.44",
+      "unit_price_basis": "net",
+      "vat": null,
+      "vat_category_code": "1",
+      "vat_exemption_code": null,
+      "vat_rate": "24.00",
+      "withheld": null
+    }
+  ],
+  "notices": [],
+  "parser_version": "iview/2",
+  "payments": [
+    {
+      "amount": "20.25",
+      "derived": false,
+      "method": "other",
+      "method_code": null,
+      "method_label": "Επί Πιστώσει",
+      "tip": "0"
+    }
+  ],
+  "provider_code": "iview",
+  "provider_payload": {},
+  "source_url": "https://www.iview.gr/00000000000000000000",
+  "totals": {
+    "deductions": null,
+    "digital_fee": null,
+    "discount": null,
+    "fees": null,
+    "gross": "20.25",
+    "gross_before_discount": null,
+    "net": "16.33",
+    "other_taxes": null,
+    "stamp_duty": null,
+    "vat": "3.92",
+    "withheld": null
+  },
+  "unknown_fields": {},
+  "vat_breakdown": [
+    {
+      "category_code": "1",
+      "net": "16.33",
+      "rate": "24.00",
+      "vat": "3.92"
+    }
+  ]
+}

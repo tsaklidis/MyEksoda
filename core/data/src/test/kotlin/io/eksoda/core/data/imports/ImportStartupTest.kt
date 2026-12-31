@@ -150,4 +150,25 @@ class ImportStartupTest {
         assertThat(runs(jobId).last()).isEqualTo(WorkInfo.State.ENQUEUED)
         assertThat(status(jobId)).isEqualTo("pending")
     }
+
+    @Test
+    fun `pending imports are queued again even when the retry after an update fails`() = runTest {
+        val jobId = app.queue(MYMARKET)
+        app.workManager.cancelUniqueWork("import-$jobId")
+        // Preferences that cannot be read: a directory where their file should be.
+        folder.root.resolve("broken.preferences_pb").mkdirs()
+
+        startupWith("broken").run()
+        assertThat(runs(jobId).last()).isEqualTo(WorkInfo.State.ENQUEUED)
+    }
+
+    @Test
+    fun `scanning a link whose import lost its run queues it again`() = runTest {
+        val jobId = app.queue(MYMARKET)
+        app.workManager.cancelUniqueWork("import-$jobId")
+
+        assertThat(app.service.submit(Fixtures.url(MYMARKET)))
+            .isEqualTo(ImportSubmission.AlreadyPending(jobId))
+        assertThat(runs(jobId).last()).isEqualTo(WorkInfo.State.ENQUEUED)
+    }
 }

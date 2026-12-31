@@ -3,6 +3,26 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
+## 0.3.31 - S1, iView and e-invoicing receipts
+
+### New
+
+- Retail exchange-card receipts on `einvoice.s1ecos.gr` now import. Earlier refused receipts
+  were not saved; scan them again to import them.
+- Receipts on `www.iview.gr`'s new page (a pharmacy's e-shop receipt, for one) import again,
+  now with the time of purchase.
+- Receipts on `e-invoicing.gr` drawn as a printed report (Intersport's store receipts, a
+  pharmacy's e-shop receipts) now import.
+
+Receipts that failed because their company changed its page are tried again by themselves
+when you install this version.
+
+### Fixed
+
+- An import could stay "Importing…" for days without ever failing or finishing. It now ends
+  with an error you can act on, and scanning its link again, or opening the app, gets it
+  going.
+
 ## 0.3.30 - Safety checks, tested further
 
 A maintenance release with one fix you can feel. Install it over 0.3.29 as usual: your data

@@ -72,6 +72,8 @@ public fun sanitizeHtml(rawHtml: String): SanitizeResult {
         }
     }
 
+    sanitizeReport(document, secrets)
+
     for (element in document.select("[data-download-token]")) {
         secrets.replaceAttribute(element, "data-download-token", "download_token")
     }
@@ -86,6 +88,65 @@ public fun sanitizeHtml(rawHtml: String): SanitizeResult {
     secrets.replacePattern(LEGACY_ID, { FAKE_LEGACY_ID }, "url_access_token")
     secrets.replacePattern(LEGACY_TOKEN, ::fakeToken, "url_access_token")
     return finish(document, secrets)
+}
+
+/**
+ * A document drawn as a report ([EntersoftReportLayout]): the customer block (from its title to
+ * the lines: name, address, loyalty card and points), the values of the provider signature and
+ * the cashier, and the inline images (the QR code encodes the receipt).
+ */
+private fun sanitizeReport(document: org.jsoup.nodes.Document, secrets: Secrets) {
+    if (document.select("td[data-title]").isNotEmpty()) return
+    val rows = reportRows(document)
+    val texts = rows.map { row -> row.map(::textOf) }
+    val start = customerTitleIndex(texts)
+    val end = linesStartIndex(texts)
+    if (start >= 0) {
+        val last = if (end > start) end else rows.size
+        for (row in rows.subList(start + 1, last)) {
+            row.filterNot {
+                textOf(it).endsWith(":")
+            }.forEach { secrets.replaceElement(it, "customer") }
+        }
+    }
+    fakeReportRemarks(rows, texts, secrets)
+    for (row in rows) {
+        row.forEachIndexed { index, cell ->
+            if (keyOf(textOf(cell)) in REPORT_SECRET_LABELS) {
+                secrets.replaceElement(row.getOrNull(index + 1), "signature")
+            }
+        }
+    }
+    for (image in document.select(
+        "img[src^=data:]",
+    )) {
+        secrets.replaceAttribute(image, "src", "image")
+    }
+}
+
+private val REMARKS_LABEL = keyOf("ΠΑΡΑΤΗΡΗΣΕΙΣ")
+private val PROVIDER_LABEL = keyOf("Πάροχος")
+
+/**
+ * The remarks (free text: an order number, the buyer's name): what follows the "ΠΑΡΑΤΗΡΗΣΕΙΣ:"
+ * label on its row (or in its cell), and the rows after it up to the provider block.
+ */
+private fun fakeReportRemarks(
+    rows: List<List<org.jsoup.nodes.Element>>,
+    texts: List<List<String>>,
+    secrets: Secrets,
+) {
+    val start = texts.indexOfFirst { row -> keyOf(row.first()).startsWith(REMARKS_LABEL) }
+    if (start < 0) return
+    val label = rows[start].first()
+    // "ΠΑΡΑΤΗΡΗΣΕΙΣ: <text>" in one cell: the whole cell is faked.
+    if (keyOf(textOf(label)) != REMARKS_LABEL) secrets.replaceElement(label, "remarks")
+    rows[start].drop(1).forEach { secrets.replaceElement(it, "remarks") }
+    val provider = texts.drop(start + 1).indexOfFirst { keyOf(it.first()) == PROVIDER_LABEL }
+    // Without the provider block the remarks' end is unknown: only the label's row is faked.
+    if (provider < 0) return
+    rows.subList(start + 1, start + 1 + provider).flatten()
+        .forEach { secrets.replaceElement(it, "remarks") }
 }
 
 public val HOSTS: Set<String> = setOf(HOST)

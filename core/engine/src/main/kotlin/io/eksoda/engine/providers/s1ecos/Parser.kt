@@ -4,6 +4,7 @@ import io.eksoda.engine.canonical.CanonicalReceipt
 import io.eksoda.engine.providers.Layout
 import io.eksoda.engine.providers.UrlIdentity
 import io.eksoda.engine.providers.impact.ImpactLayoutV1
+import io.eksoda.engine.providers.impact.RetailCardLayout
 import io.eksoda.engine.providers.impact.Site
 import io.eksoda.engine.providers.impact.parsePage
 
@@ -16,7 +17,7 @@ public const val PARSER_VERSION: String = "s1ecos/1"
 private val SITE = Site(PROVIDER_CODE, PARSER_VERSION, ::printsLink)
 
 /** Newest first. */
-public val LAYOUTS: List<Layout> = listOf(ImpactLayoutV1(SITE))
+public val LAYOUTS: List<Layout> = listOf(RetailCardLayout(SITE), ImpactLayoutV1(SITE))
 
 public fun parseHtml(html: String, identity: UrlIdentity): CanonicalReceipt =
     parsePage(html, identity, LAYOUTS)
