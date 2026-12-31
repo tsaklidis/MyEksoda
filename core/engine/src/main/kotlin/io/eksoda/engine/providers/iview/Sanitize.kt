@@ -168,6 +168,9 @@ private val APP_SPOTS: List<Pair<List<String>, String>> = listOf(
     listOf("props", "document", "payment_url") to "payment",
     listOf("props", "sheet", "provider", "fields") to "authentication_code",
     listOf("props", "sheet", "qrImage") to "qr_code",
+    // Null on the pages seen; an image here (the AADE QR encodes the myDATA token) is emptied.
+    listOf("props", "sheet", "aadeQr") to "qr_code",
+    listOf("props", "sheet", "stamp") to "qr_code",
     listOf("props", "sheet", "customer") to "buyer",
     listOf("props", "sheet", "notes", "text") to "remarks",
     listOf("props", "sheet", "terms", "paragraphs") to "remarks",

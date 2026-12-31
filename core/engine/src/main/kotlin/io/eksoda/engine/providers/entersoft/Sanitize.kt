@@ -109,6 +109,7 @@ private fun sanitizeReport(document: org.jsoup.nodes.Document, secrets: Secrets)
             }.forEach { secrets.replaceElement(it, "customer") }
         }
     }
+    fakeReportRemarks(rows, texts, secrets)
     for (row in rows) {
         row.forEachIndexed { index, cell ->
             if (keyOf(textOf(cell)) in REPORT_SECRET_LABELS) {
@@ -121,6 +122,31 @@ private fun sanitizeReport(document: org.jsoup.nodes.Document, secrets: Secrets)
     )) {
         secrets.replaceAttribute(image, "src", "image")
     }
+}
+
+private val REMARKS_LABEL = keyOf("ΠΑΡΑΤΗΡΗΣΕΙΣ")
+private val PROVIDER_LABEL = keyOf("Πάροχος")
+
+/**
+ * The remarks (free text: an order number, the buyer's name): what follows the "ΠΑΡΑΤΗΡΗΣΕΙΣ:"
+ * label on its row (or in its cell), and the rows after it up to the provider block.
+ */
+private fun fakeReportRemarks(
+    rows: List<List<org.jsoup.nodes.Element>>,
+    texts: List<List<String>>,
+    secrets: Secrets,
+) {
+    val start = texts.indexOfFirst { row -> keyOf(row.first()).startsWith(REMARKS_LABEL) }
+    if (start < 0) return
+    val label = rows[start].first()
+    // "ΠΑΡΑΤΗΡΗΣΕΙΣ: <text>" in one cell: the whole cell is faked.
+    if (keyOf(textOf(label)) != REMARKS_LABEL) secrets.replaceElement(label, "remarks")
+    rows[start].drop(1).forEach { secrets.replaceElement(it, "remarks") }
+    val provider = texts.drop(start + 1).indexOfFirst { keyOf(it.first()) == PROVIDER_LABEL }
+    // Without the provider block the remarks' end is unknown: only the label's row is faked.
+    if (provider < 0) return
+    rows.subList(start + 1, start + 1 + provider).flatten()
+        .forEach { secrets.replaceElement(it, "remarks") }
 }
 
 public val HOSTS: Set<String> = setOf(HOST)

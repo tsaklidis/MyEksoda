@@ -127,6 +127,14 @@ class EntersoftReportTest {
     }
 
     @Test
+    fun `the issuer VAT is the first nine digits of its value`() {
+        for (printed in listOf("099757685 ΤΗΛ 2102806060", "EL 099 757 685")) {
+            val receipt = parse(replaced(roll, "099757685", printed))
+            assertThat(receipt.issuer.vatNumber, name = printed).isEqualTo("099757685")
+        }
+    }
+
+    @Test
     fun `a VAT category column that holds no rate gives no rate`() {
         val receipt = parse(replaced(roll, "24.00", "1"))
         assertThat(receipt.vatBreakdown.single().rate).isNull()
@@ -154,6 +162,22 @@ class EntersoftReportTest {
         assertThat(result.html).doesNotContain("LC12345678")
         assertThat(result.html).doesNotContain("B1435A26E781F69FE2189CA9B6F76F1CFF257E80")
         assertThat(result.html).contains("099757685")
+        assertThat(ENTERSOFT.sanitize(result.html).replaced).isEmpty()
+    }
+
+    @Test
+    fun `the sanitizer fakes the remarks`() {
+        val document = Jsoup.parse(pharmacy)
+        val label = document.select("td").first { textOf(it) == "ΠΑΡΑΤΗΡΗΣΕΙΣ:" }
+        label.nextElementSibling()!!.text("Skroutz 261225-1234567 Παπαδόπουλος")
+        val raw = document.outerHtml()
+        assertThat(parse(raw).totals.gross).isEqualTo(BigDecimal("15.70"))
+
+        val result = ENTERSOFT.sanitize(raw)
+        assertThat(result.html).doesNotContain("261225-1234567")
+        assertThat(result.html).doesNotContain("Παπαδόπουλος")
+        // The provider block after the remarks stays readable.
+        assertThat(parse(result.html).identity.mark).isEqualTo("400016462636546")
         assertThat(ENTERSOFT.sanitize(result.html).replaced).isEmpty()
     }
 }

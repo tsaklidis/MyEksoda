@@ -165,4 +165,19 @@ class IviewAppTest {
         assertThat(result.html).contains("801468905")
         assertThat(IVIEW.sanitize(result.html).replaced).isEmpty()
     }
+
+    @Test
+    fun `the sanitizer empties the AADE QR and the stamp`() {
+        val qr = "data:image/png;base64,QUFERVFSVG9rZW5JbWFnZURhdGE="
+        val raw = edited { props ->
+            val sheet = props.obj("sheet")
+                .with("aadeQr", JsonObject(mapOf("image" to JsonPrimitive(qr))))
+                .with("stamp", JsonPrimitive("data:image/png;base64,U3RhbXBJbWFnZURhdGFIZXJl"))
+            props.with("sheet", sheet)
+        }
+        val result = IVIEW.sanitize(raw)
+        assertThat(result.html).doesNotContain("QUFERVFSVG9rZW5JbWFnZURhdGE=")
+        assertThat(result.html).doesNotContain("U3RhbXBJbWFnZURhdGFIZXJl")
+        assertThat(IVIEW.sanitize(result.html).replaced).isEmpty()
+    }
 }

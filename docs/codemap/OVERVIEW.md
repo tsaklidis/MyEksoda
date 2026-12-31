@@ -129,9 +129,11 @@ Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link alr
      package suggestion, normalized prices)
  → ImportNotifier (opt-in, only when app not visible, never the URL)
 ImportStartup (app start): after-update retry of format_changed/inconsistent/internal
-failures once per versionCode; requeue pending jobs (a job on its first attempt untouched for
-`STALE_MILLIS` has its queued run replaced, `ImportScheduler.requeue`; the requeue runs even
-when the after-update retry fails). The worker records any Throwable but cancellation as an
+failures once per versionCode; requeue pending jobs, keeping queued runs (this runs even
+when the after-update retry fails). `requeueStale`, `STALE_SWEEP_DELAY_MILLIS` after the start
+(the start may be WorkManager waking the app for a run, which claims its job meanwhile),
+replaces the queued run of a job on its first attempt untouched for `STALE_MILLIS`, unless its
+run is running (`ImportScheduler.requeue`, `isRunning`). The worker records any Throwable but cancellation as an
 internal error (an Error left the job "importing" forever, issue #108); a run that cannot claim
 its job returns `Result.retry()`. Scanning a link still on its first attempt (`AlreadyPending`)
 enqueues it again (KEEP), so a lost run is never left stuck.

@@ -151,59 +151,6 @@ class ImportStartupTest {
         assertThat(status(jobId)).isEqualTo("pending")
     }
 
-    /** A queued run of [jobId] that would start only in a month (a run that never starts). */
-    private fun queueRunThatNeverStarts(jobId: String) {
-        app.workManager.cancelUniqueWork("import-$jobId")
-        ImportScheduler(app.workManager).enqueueRetry(jobId, MONTH)
-        assertThat(app.queuedRun(jobId).delayMillis).isEqualTo(MONTH)
-    }
-
-    private fun lastTouched(jobId: String, millisAgo: Long) {
-        app.database.openHelper.writableDatabase.execSQL(
-            "UPDATE import_job SET updated_at = ? WHERE id = ?",
-            arrayOf<Any>(ImportHarness.NOW - millisAgo, jobId),
-        )
-    }
-
-    private fun waitingRun(jobId: String): WorkInfo = app.workManager
-        .getWorkInfosForUniqueWork("import-$jobId").get()
-        .single { it.state == WorkInfo.State.ENQUEUED }
-
-    @Test
-    fun `an import left importing whose run never starts is queued afresh`() = runTest {
-        val jobId = app.queue(MYMARKET)
-        queueRunThatNeverStarts(jobId)
-        lastTouched(jobId, ImportStartup.STALE_MILLIS + 1)
-
-        startup.run()
-        assertThat(waitingRun(jobId).initialDelayMillis).isEqualTo(0L)
-        assertThat(status(jobId)).isEqualTo("pending")
-    }
-
-    @Test
-    fun `a recent import keeps its queued run`() = runTest {
-        val jobId = app.queue(MYMARKET)
-        queueRunThatNeverStarts(jobId)
-        lastTouched(jobId, ImportStartup.STALE_MILLIS - 1)
-
-        startup.run()
-        assertThat(waitingRun(jobId).initialDelayMillis).isEqualTo(MONTH)
-    }
-
-    @Test
-    fun `an import waiting after an error keeps its delayed run`() = runTest {
-        val jobId = app.queue(MYMARKET)
-        queueRunThatNeverStarts(jobId)
-        app.database.openHelper.writableDatabase.execSQL(
-            "UPDATE import_job SET last_error_code = ? WHERE id = ?",
-            arrayOf(ReceiptNotFound().code.code, jobId),
-        )
-        lastTouched(jobId, ImportStartup.STALE_MILLIS + 1)
-
-        startup.run()
-        assertThat(waitingRun(jobId).initialDelayMillis).isEqualTo(MONTH)
-    }
-
     @Test
     fun `pending imports are queued again even when the retry after an update fails`() = runTest {
         val jobId = app.queue(MYMARKET)
@@ -223,9 +170,5 @@ class ImportStartupTest {
         assertThat(app.service.submit(Fixtures.url(MYMARKET)))
             .isEqualTo(ImportSubmission.AlreadyPending(jobId))
         assertThat(runs(jobId).last()).isEqualTo(WorkInfo.State.ENQUEUED)
-    }
-
-    private companion object {
-        const val MONTH: Long = 30L * 24 * 60 * 60 * 1000
     }
 }

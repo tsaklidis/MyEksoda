@@ -39,19 +39,25 @@ class ImportStartup @Inject constructor(
         val retried = runCatching { retryAfterUpdate() }
         (retried.exceptionOrNull() as? CancellationException)?.let { throw it }
         // WorkManager keeps queued work across restarts; this also covers work that was lost
-        // (e.g. a restored database). Queued runs are kept, so nothing runs twice, except for a
-        // job still on its first attempt that nothing has touched for [STALE_MILLIS]: an attempt
-        // counts itself when it starts and ends well within that, so its run was lost or never
-        // starts (a run an older version queued), and it is replaced (issue #108). A job
-        // waiting after an error keeps its delayed run.
+        // (e.g. a restored database). Queued runs are kept, so nothing runs twice. A run that
+        // never starts is replaced later, by [requeueStale].
+        jobs.pending().forEach { scheduler.enqueue(it.id) }
+    }
+
+    /**
+     * Replaces the queued run of each job still on its first attempt that nothing has touched for
+     * [STALE_MILLIS] (issue #108): an attempt counts itself when it starts and ends well within
+     * that, so its run was lost or never starts (a run an older version queued). Called a while
+     * after the app starts ([STALE_SWEEP_DELAY_MILLIS]), not at once: the start may be
+     * WorkManager waking the app for that very run, which by then has claimed its job (touching
+     * it) or is running, and is left alone. A job waiting after an error keeps its delayed run.
+     */
+    suspend fun requeueStale() {
         val now = clock.millis()
-        for (job in jobs.pending()) {
-            if (job.lastErrorCode == null && now - job.updatedAt > STALE_MILLIS) {
-                scheduler.requeue(job.id)
-            } else {
-                scheduler.enqueue(job.id)
-            }
-        }
+        jobs.pending()
+            .filter { it.lastErrorCode == null && now - it.updatedAt > STALE_MILLIS }
+            .filterNot { scheduler.isRunning(it.id) }
+            .forEach { scheduler.requeue(it.id) }
     }
 
     /**
@@ -71,9 +77,12 @@ class ImportStartup @Inject constructor(
         preferences.edit { it[LAST_VERSION_KEY] = appVersion.code }
     }
 
-    internal companion object {
+    companion object {
         /** How long a job on its first attempt may go untouched before its run is replaced. */
         const val STALE_MILLIS: Long = 60 * 60 * 1000L
+
+        /** How long after the app starts [requeueStale] runs. */
+        const val STALE_SWEEP_DELAY_MILLIS: Long = 60 * 1000L
 
         private val LAST_VERSION_KEY = longPreferencesKey("last_started_version_code")
 

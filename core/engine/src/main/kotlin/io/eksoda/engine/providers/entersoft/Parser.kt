@@ -149,6 +149,10 @@ private const val VAT_SEPARATOR = "[ .\\-/ ]"
 private val ISSUER_VAT = Regex("""^\D*(\d{9})(?!\d)""")
 private val GROUPED_VAT = Regex("""^\D*((?:\d$VAT_SEPARATOR?){8}\d)(?!$VAT_SEPARATOR?\d)""")
 private val VAT_SEPARATORS = Regex(VAT_SEPARATOR)
+
+/** The issuer VAT in an "Α.Φ.Μ" value ([ISSUER_VAT], else [GROUPED_VAT]); null without one. */
+internal fun issuerVatOf(text: String): String? = (ISSUER_VAT.find(text) ?: GROUPED_VAT.find(text))
+    ?.groupValues?.get(1)?.replace(VAT_SEPARATORS, "")
 private val NOT_CURRENCY = pyRegex("""[\d.,\s-]""")
 private val HEADER_FIELD_KEYS = HEADER_FIELDS.keys.map(::keyOf).toSet()
 private const val VAT_COLUMNS = 3
@@ -312,8 +316,7 @@ private class Builder(private val document: HtmlDocument, private val url: UrlId
         val remarks = remarks(freeRows)
         val totalsRaw = labelMap(freeRows, TOTAL_LABELS).first
         val vatText = required(header, "vat", "issuer VAT")
-        val vatNumber = (ISSUER_VAT.find(vatText) ?: GROUPED_VAT.find(vatText))
-            ?.groupValues?.get(1)?.replace(VAT_SEPARATORS, "")
+        val vatNumber = issuerVatOf(vatText)
             ?: throw FormatChanged("the issuer VAT is not a nine-digit number")
         val lines = lines(vatNumber)
         val totals = totals(totalsRaw)

@@ -129,7 +129,6 @@ private const val TICKET_RATE = 5
 
 /** Headings a lines table names at least (with "ΠΕΡΙΓΡΑΦΗ"). */
 private const val MIN_LINE_HEADINGS = 3
-private const val ISSUER_VAT_DIGITS = 9
 
 /** The report's rows: each `<tr>`'s non-empty cells, in page order. */
 internal fun reportRows(document: HtmlDocument): List<List<Element>> =
@@ -274,10 +273,9 @@ private class Report(private val rows: List<List<String>>, private val url: UrlI
             ?: throw FormatChanged("no document type on the page")
         val (typeCode, kind) = documentType(title)
         requirePurchase(typeCode)
-        val vatNumber = required(fields, "vat", "issuer VAT").filter(Char::isDigit)
-        if (vatNumber.length != ISSUER_VAT_DIGITS) {
-            throw FormatChanged("the issuer VAT is not a nine-digit number")
-        }
+        // The first nine digits, as on the Bootstrap page: some issuers print more after them.
+        val vatNumber = issuerVatOf(required(fields, "vat", "issuer VAT"))
+            ?: throw FormatChanged("the issuer VAT is not a nine-digit number")
         val uid = fields["uid"]?.uppercase(Locale.ROOT)?.ifEmpty { null }
         val mark = fields["mark"]?.ifEmpty { null }
         if (uid == null && mark == null) throw FormatChanged("neither UID nor MARK on the page")

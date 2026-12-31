@@ -141,6 +141,12 @@ internal class ImpactLayoutV1(private val site: Site) : Layout {
 private const val RETAIL_CARD_LINE_COLUMNS: Int = 5
 private const val RETAIL_CARD_TOTAL_COLUMN_INDEX: Int = 4
 
+/**
+ * A line total: an amount with two decimals, maybe negative (a return) and with thousands
+ * separators ("1.299,00"). A row without one (an empty fee row) is no line.
+ */
+private val RETAIL_CARD_AMOUNT = Regex("""-?(?:\d{1,3}(?:[.,]\d{3})+|\d+)[,.]\d{2}""")
+
 /** Retail exchange card with myDATA data and a compact commercial table (s1ecos). */
 internal class RetailCardLayout(private val site: Site) : Layout {
     override val name: String = "${site.parserVersion}/retail-card"
@@ -179,9 +185,7 @@ internal class RetailCardLayout(private val site: Site) : Layout {
             val cells = row.select("td")
             if (
                 cells.size != RETAIL_CARD_LINE_COLUMNS ||
-                !cells[RETAIL_CARD_TOTAL_COLUMN_INDEX].text().trim().matches(
-                    Regex("""\d+[,.]\d{2}"""),
-                )
+                !textOf(cells[RETAIL_CARD_TOTAL_COLUMN_INDEX]).matches(RETAIL_CARD_AMOUNT)
             ) {
                 return@mapNotNull null
             }

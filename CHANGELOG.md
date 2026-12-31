@@ -3,7 +3,7 @@
 What changed in each release of Eksoda. Earlier releases are described on the
 [Releases](https://github.com/tsaklidis/MyEksoda/releases) page.
 
-## 0.3.31 - More S1 receipts
+## 0.3.31 - S1, iView and e-invoicing receipts
 
 ### New
 

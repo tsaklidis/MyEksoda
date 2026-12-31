@@ -27,4 +27,18 @@ class CaptureS1ecosPageTest {
         assertThat(receipt.lines.single().description).isEqualTo("Sample item")
         assertThat(S1ECOS.sanitize(page).replaced).isEmpty()
     }
+
+    @Test
+    fun `a line of a thousand euros or more is read`() {
+        // Every amount of the sample times 100: "1.240,00", with a thousands separator.
+        val bigger = page.replace("12,40", "1.240,00").replace("10,00", "1.000,00")
+            .replace("2,40", "240,00")
+        val link = Json.parseToJsonElement(
+            directory.resolve("laidis_exchange_card.meta.json").readText(),
+        ).jsonObject.getValue("url").jsonPrimitive.content
+        val (provider, identity) = REGISTRY.resolveUrl(link)
+        val receipt = provider.parseHtml(bigger, identity)
+        assertThat(receipt.lines.single().gross.toPlainString()).isEqualTo("1240.00")
+        assertThat(receipt.totals.gross.toPlainString()).isEqualTo("1240.00")
+    }
 }
