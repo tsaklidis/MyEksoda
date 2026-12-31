@@ -23,6 +23,8 @@ private fun <T> index(vararg table: Pair<String, T>): Map<String, T> =
 
 public val DOCUMENT_TYPE_LABELS: Map<String, String> = index(
     "Απόδειξη Λιανικής Πώλησης" to "11.1",
+    // The short label (an Entersoft report receipt, 2026-12-30).
+    "Απόδειξη Λιανικής" to "11.1",
     "ΑΛΠ" to "11.1",
     "ΑΛΠ (Απόδειξη Λιανικής Πώλησης)" to "11.1",
     "Απόδειξη Παροχής Υπηρεσιών" to "11.2",

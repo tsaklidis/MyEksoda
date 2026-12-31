@@ -191,7 +191,8 @@ internal object EntersoftLayoutV1 : Layout {
         Builder(document, identity).build()
 }
 
-public val LAYOUTS: List<Layout> = listOf(EntersoftLayoutV1)
+/** Newest first. */
+public val LAYOUTS: List<Layout> = listOf(EntersoftReportLayout, EntersoftLayoutV1)
 
 public fun parseHtml(html: String, identity: UrlIdentity): CanonicalReceipt {
     if (isNotFound(html)) throw ReceiptNotFound("the provider shows its page-not-found message")

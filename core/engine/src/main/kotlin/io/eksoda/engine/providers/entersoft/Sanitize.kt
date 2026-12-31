@@ -72,6 +72,8 @@ public fun sanitizeHtml(rawHtml: String): SanitizeResult {
         }
     }
 
+    sanitizeReport(document, secrets)
+
     for (element in document.select("[data-download-token]")) {
         secrets.replaceAttribute(element, "data-download-token", "download_token")
     }
@@ -86,6 +88,39 @@ public fun sanitizeHtml(rawHtml: String): SanitizeResult {
     secrets.replacePattern(LEGACY_ID, { FAKE_LEGACY_ID }, "url_access_token")
     secrets.replacePattern(LEGACY_TOKEN, ::fakeToken, "url_access_token")
     return finish(document, secrets)
+}
+
+/**
+ * A document drawn as a report ([EntersoftReportLayout]): the customer block (from its title to
+ * the lines: name, address, loyalty card and points), the values of the provider signature and
+ * the cashier, and the inline images (the QR code encodes the receipt).
+ */
+private fun sanitizeReport(document: org.jsoup.nodes.Document, secrets: Secrets) {
+    if (document.select("td[data-title]").isNotEmpty()) return
+    val rows = reportRows(document)
+    val texts = rows.map { row -> row.map(::textOf) }
+    val start = customerTitleIndex(texts)
+    val end = linesStartIndex(texts)
+    if (start >= 0) {
+        val last = if (end > start) end else rows.size
+        for (row in rows.subList(start + 1, last)) {
+            row.filterNot {
+                textOf(it).endsWith(":")
+            }.forEach { secrets.replaceElement(it, "customer") }
+        }
+    }
+    for (row in rows) {
+        row.forEachIndexed { index, cell ->
+            if (keyOf(textOf(cell)) in REPORT_SECRET_LABELS) {
+                secrets.replaceElement(row.getOrNull(index + 1), "signature")
+            }
+        }
+    }
+    for (image in document.select(
+        "img[src^=data:]",
+    )) {
+        secrets.replaceAttribute(image, "src", "image")
+    }
 }
 
 public val HOSTS: Set<String> = setOf(HOST)

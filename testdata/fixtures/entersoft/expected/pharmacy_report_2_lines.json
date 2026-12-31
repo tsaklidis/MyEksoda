@@ -1,0 +1,156 @@
+{
+  "branch": null,
+  "coverage": {
+    "cross_checked": false,
+    "issue_time": "approximate",
+    "line_items": true,
+    "line_tax_amounts": false,
+    "mydata_registered": true,
+    "official_codes": false
+  },
+  "culture": "el",
+  "document": {
+    "currency": "EUR",
+    "formatted_number": "ΔΑΛ-SK-224374",
+    "issued_at": "2026-12-21T10:07:26+02:00",
+    "issued_date": "2026-12-21",
+    "kind": "sale",
+    "number": "ΔΑΛ-SK-224374",
+    "series": null,
+    "type_code": "11.1",
+    "type_label": "Απόδειξη Λιανικής"
+  },
+  "identity": {
+    "cancellation_mark": null,
+    "mark": "400016462636546",
+    "source_key": null,
+    "transmission_failure": false,
+    "uid": "39FC0B0ECDA9B1F26895BD36302AC3CB3822B9C9"
+  },
+  "issuer": {
+    "activity": null,
+    "address": null,
+    "country_code": "GR",
+    "gemi_number": null,
+    "legal_name": "TFM ΙΔΙΩΤΙΚΗ ΚΕΦΑΛΑΙΟΥΧΙΚΗ ΕΤΑΙΡΕΙΑ",
+    "tax_office": null,
+    "vat_number": "801622292"
+  },
+  "lines": [
+    {
+      "annotation_code": null,
+      "barcode": null,
+      "deductions": null,
+      "description": "ΕΞΟΔΑ ΑΠΟΣΤΟΛΗΣ",
+      "digital_fee": null,
+      "discount": "4.03",
+      "fees": null,
+      "gross": "0.00",
+      "gross_before_discount": "4.03",
+      "line_number": 1,
+      "line_type_code": null,
+      "merchant_product_code": "0009009435686",
+      "net": null,
+      "other_taxes": null,
+      "quantity": "1.00000",
+      "raw": {
+        "item.before_discount": "4,03",
+        "item.code": "0009009435686",
+        "item.description": "ΕΞΟΔΑ ΑΠΟΣΤΟΛΗΣ",
+        "item.discount": "4,03",
+        "item.gross": "0,00",
+        "item.quantity": "1,00000",
+        "item.unit": "ΤΕΜ",
+        "item.unit_price": "4,03000",
+        "item.vat_rate": "24%"
+      },
+      "stamp_duty": null,
+      "unit": "piece",
+      "unit_code": null,
+      "unit_label": "ΤΕΜ",
+      "unit_price": "4.03000",
+      "unit_price_basis": "gross",
+      "vat": null,
+      "vat_category_code": "1",
+      "vat_exemption_code": null,
+      "vat_rate": "24",
+      "withheld": null
+    },
+    {
+      "annotation_code": null,
+      "barcode": null,
+      "deductions": null,
+      "description": "Centrum Women Πολυβιταμίνη Ειδικά Σχεδιασμένη Για Τη Γυναίκα 60 Δισκία",
+      "digital_fee": null,
+      "discount": "14.13",
+      "fees": null,
+      "gross": "15.70",
+      "gross_before_discount": "29.83",
+      "line_number": 2,
+      "line_type_code": null,
+      "merchant_product_code": "0009009479898",
+      "net": null,
+      "other_taxes": null,
+      "quantity": "1.00000",
+      "raw": {
+        "item.before_discount": "29,83",
+        "item.code": "0009009479898",
+        "item.description": "Centrum Women Πολυβιταμίνη Ειδικά Σχεδιασμένη Για Τη Γυναίκα 60 Δισκία",
+        "item.discount": "14,13",
+        "item.gross": "15,70",
+        "item.quantity": "1,00000",
+        "item.unit": "ΤΕΜ",
+        "item.unit_price": "29,83000",
+        "item.vat_rate": "24%"
+      },
+      "stamp_duty": null,
+      "unit": "piece",
+      "unit_code": null,
+      "unit_label": "ΤΕΜ",
+      "unit_price": "29.83000",
+      "unit_price_basis": "gross",
+      "vat": null,
+      "vat_category_code": "1",
+      "vat_exemption_code": null,
+      "vat_rate": "24",
+      "withheld": null
+    }
+  ],
+  "notices": [],
+  "parser_version": "entersoft/2",
+  "payments": [
+    {
+      "amount": "15.70",
+      "derived": false,
+      "method": "cash",
+      "method_code": null,
+      "method_label": "Μετρητά",
+      "tip": "0"
+    }
+  ],
+  "provider_code": "entersoft",
+  "provider_payload": {},
+  "source_url": "https://e-invoicing.gr/edocuments/ViewInvoice/-1/00000000-0000-4000-8000-000000000000_x000x00",
+  "totals": {
+    "deductions": null,
+    "digital_fee": null,
+    "discount": null,
+    "fees": null,
+    "gross": "15.70",
+    "gross_before_discount": null,
+    "net": "12.67",
+    "other_taxes": null,
+    "stamp_duty": null,
+    "vat": "3.03",
+    "withheld": null
+  },
+  "unknown_fields": {},
+  "vat_breakdown": [
+    {
+      "category_code": "1",
+      "net": "12.67",
+      "rate": "24",
+      "vat": "3.03"
+    }
+  ]
+}
