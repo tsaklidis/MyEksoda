@@ -58,7 +58,18 @@ class ImportWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         val jobId = inputData.getString(KEY_JOB_ID) ?: return Result.success()
-        val attempt = claim(jobId) ?: return Result.success()
+        val claimed = try {
+            kotlin.Result.success(claim(jobId))
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (
+            @Suppress("TooGenericExceptionCaught") exception: Exception,
+        ) {
+            kotlin.Result.failure(exception)
+        }
+        // The attempt could not even be counted (the database busy or not open yet): the job is
+        // still pending, and WorkManager runs it again later instead of dropping the run.
+        val attempt = claimed.getOrElse { return Result.retry() } ?: return Result.success()
         return try {
             val link = engine.resolve(attempt.submittedUrl)
             val parsed = engine.read(link)
@@ -92,8 +103,10 @@ class ImportWorker @AssistedInject constructor(
         } catch (exception: ReceiptException) {
             recordFailure(jobId, attempt.attemptCount, exception)
         } catch (
-            // Anything else is an internal error.
-            @Suppress("TooGenericExceptionCaught") exception: Exception,
+            // Anything else is an internal error, an Error too (a class missing on an old
+            // Android, a stack overflow): uncaught, it would end the run with the job left
+            // pending and no failure recorded, shown as importing forever (issue #108).
+            @Suppress("TooGenericExceptionCaught") exception: Throwable,
         ) {
             recordFailure(
                 jobId,

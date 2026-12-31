@@ -129,7 +129,12 @@ Scan/paste/share/photo (feature:scan; ScanViewModel: the camera skips a link alr
      package suggestion, normalized prices)
  → ImportNotifier (opt-in, only when app not visible, never the URL)
 ImportStartup (app start): after-update retry of format_changed/inconsistent/internal
-failures once per versionCode; requeue pending jobs.
+failures once per versionCode; requeue pending jobs (a job on its first attempt untouched for
+`STALE_MILLIS` has its queued run replaced, `ImportScheduler.requeue`; the requeue runs even
+when the after-update retry fails). The worker records any Throwable but cancellation as an
+internal error (an Error left the job "importing" forever, issue #108); a run that cannot claim
+its job returns `Result.retry()`. Scanning a link still on its first attempt (`AlreadyPending`)
+enqueues it again (KEEP), so a lost run is never left stuck.
 A failed job's remedy (core:model `ImportRemedy`) is one rule, the engine's `ErrorCode.remedy`
 (`remedyFor(code)`, mapped by `ImportService.remedyOf`): Retry when its error's policy lets the
 user (`userMayRetry`: transient, not found, internal, and the provider answers no receipt page
@@ -259,6 +264,16 @@ parser (`entersoft/Parser.kt` `unitPriceBasis`) takes the issuer's basis when it
 (`validation/Validation.kt` `inferPriceBasis`), with VAT on a tie. R5 checks a price before VAT
 with the line's VAT rate added. A merchant found printing prices before VAT is added to
 `NET_PRICED_ISSUERS`.
+Some merchants' documents are drawn as a report instead (`entersoft/ReportLayout.kt`
+`EntersoftReportLayout`, 2026-12-30): one table of sized cells, a template per merchant (an A4
+page with a lines table and the totals beside the VAT analysis; a receipt roll with "code -
+description" then "qty X price = total rate %" rows). It is read as rows of non-empty cells
+(`reportRows`), fields by their labels (a "label:" cell, a "label: value" cell, a two-cell row;
+a date may sit on the row under its label); numbers take a decimal comma or point, both on one
+page (`reportNumber`). The issue time is the printed time, else the same-day transmission time.
+A "ΚΑΤΗΓΟΡΙΑ" VAT column is kept as the rate only when net × rate gives the VAT. The customer
+block (its title to the lines: name, address, loyalty card and points) is never read; the
+sanitizer fakes it, the signature and cashier, and the inline images (the QR).
 RapidSign (`invoices.rapidsign.gr`, MAT Advanced Technology): the QR link is
 `/invoices/preview/qr/<issuer VAT>/<document UUID>`, printed in capitals (`rapidsign/Urls.kt`);
 the UUID is the access token, not the UID. The page shows the till's printout as text
@@ -280,6 +295,14 @@ payable (`crossChecked`). Amounts have a decimal point; the date has no time of 
 details (`#transfer_data`), the remarks and the customer balance are never read; the sanitizer
 fakes them, the code everywhere it appears, the QR image and the CSRF token. An unknown code
 answers "Δεν βρέθηκε παραστατικό" (`receipt_not_found`).
+Since 2026-12-29 the page is an app (`iview/AppLayout.kt` `IviewAppLayout`, `iview/2`): an empty
+shell whose `script[data-page=app]` holds the receipt as JSON (Inertia.js). `props.document` is
+the summary (code, issuer VAT, amount, UID, MARK), cross-checked against `props.sheet`, the
+printable document (title, labeled meta, issuer, lines as columns and rows, totals, VAT
+breakdown, printed link); the printed receipt's header gives the time of day (`EXACT`). An
+unknown code has `document` and `sheet` null (`receipt_not_found`). The sanitizer fakes the
+JSON in place (`APP_SPOTS`: codes, buyer, authentication code, terms, notes, balance, QR) and
+keeps the script.
 Primer (`primer.gr/mydatasearch/<40-hex>`, or the viewer `mydata.primer.gr/<40-hex>` it
 redirects to): the 40-hex id is the myDATA UID and all the viewer needs, so the UID is the
 credential (fixtures zero it). The viewer is a script; the receipt is read from its API instead

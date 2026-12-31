@@ -1,6 +1,7 @@
 package io.eksoda.core.data.imports
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.ListenableWorker
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import io.eksoda.core.data.imports.ImportHarness.Companion.MYMARKET
@@ -47,6 +48,25 @@ class ImportWorkerTest {
         assertThat(listOf(job.status, job.lastErrorCode))
             .isEqualTo(listOf("failed", InternalError().code.code))
         assertThat(app.count("SELECT COUNT(*) FROM receipt")).isEqualTo(0)
+    }
+
+    @Test
+    fun `an Error during an attempt is recorded instead of leaving the job importing`() = runTest {
+        val jobId = app.queue(MYMARKET)
+        // A class missing on an old Android, a stack overflow: not an Exception (issue #108).
+        app.fetcher.hold = { throw NoClassDefFoundError("missing") }
+        app.runWorker(jobId)
+        val job = checkNotNull(app.jobs.get(jobId))
+        assertThat(job.lastErrorCode).isEqualTo(InternalError().code.code)
+        assertThat(app.count("SELECT COUNT(*) FROM receipt")).isEqualTo(0)
+    }
+
+    @Test
+    fun `a run that cannot claim its job is run again later`() = runTest {
+        val jobId = app.queue(MYMARKET)
+        // The database cannot answer (here: no job table at all).
+        app.database.openHelper.writableDatabase.execSQL("DROP TABLE import_job")
+        assertThat(app.runWorker(jobId)).isEqualTo(ListenableWorker.Result.retry())
     }
 
     @Test

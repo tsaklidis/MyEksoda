@@ -10,6 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.eksoda.core.data.db.WriteCoordinator
 import io.eksoda.core.database.dao.ImportJobDao
 import io.eksoda.engine.ErrorCode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.time.Clock
 import javax.inject.Inject
@@ -33,10 +34,24 @@ class ImportStartup @Inject constructor(
     private val clock: Clock,
 ) {
     suspend fun run() {
-        retryAfterUpdate()
+        // The pending jobs below are queued again whatever goes wrong here; the update's retry
+        // is tried again at the next start (the version is recorded only on success).
+        val retried = runCatching { retryAfterUpdate() }
+        (retried.exceptionOrNull() as? CancellationException)?.let { throw it }
         // WorkManager keeps queued work across restarts; this also covers work that was lost
-        // (e.g. a restored database). Queued runs are kept, so nothing runs twice.
-        jobs.pending().forEach { scheduler.enqueue(it.id) }
+        // (e.g. a restored database). Queued runs are kept, so nothing runs twice, except for a
+        // job still on its first attempt that nothing has touched for [STALE_MILLIS]: an attempt
+        // counts itself when it starts and ends well within that, so its run was lost or never
+        // starts (a run an older version queued), and it is replaced (issue #108). A job
+        // waiting after an error keeps its delayed run.
+        val now = clock.millis()
+        for (job in jobs.pending()) {
+            if (job.lastErrorCode == null && now - job.updatedAt > STALE_MILLIS) {
+                scheduler.requeue(job.id)
+            } else {
+                scheduler.enqueue(job.id)
+            }
+        }
     }
 
     /**
@@ -56,10 +71,15 @@ class ImportStartup @Inject constructor(
         preferences.edit { it[LAST_VERSION_KEY] = appVersion.code }
     }
 
-    private companion object {
-        val LAST_VERSION_KEY = longPreferencesKey("last_started_version_code")
+    internal companion object {
+        /** How long a job on its first attempt may go untouched before its run is replaced. */
+        const val STALE_MILLIS: Long = 60 * 60 * 1000L
+
+        private val LAST_VERSION_KEY = longPreferencesKey("last_started_version_code")
 
         /** The engine's list: the imports screen promises this retry for the same codes. */
-        val AFTER_UPDATE_CODES = ErrorCode.entries.filter { it.retriedAfterUpdate }.map { it.code }
+        private val AFTER_UPDATE_CODES = ErrorCode.entries.filter {
+            it.retriedAfterUpdate
+        }.map { it.code }
     }
 }

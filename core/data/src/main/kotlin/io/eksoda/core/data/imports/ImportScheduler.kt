@@ -51,6 +51,13 @@ class ImportScheduler(private val workManager: WorkManager, private val sdkInt: 
     fun runNow(jobId: String) =
         enqueue(jobId, delayMillis = 0, ExistingWorkPolicy.REPLACE, expedited = true)
 
+    /**
+     * A job left importing with no run in sight (a run lost, or kept queued but never started):
+     * its queued run is replaced by a new one. Not expedited: the app is starting, not the user
+     * asking.
+     */
+    fun requeue(jobId: String) = enqueue(jobId, delayMillis = 0, ExistingWorkPolicy.REPLACE)
+
     /** Stops the queued runs of a job that no longer exists (after a restore). */
     fun cancel(jobId: String) {
         workManager.cancelUniqueWork("import-$jobId")

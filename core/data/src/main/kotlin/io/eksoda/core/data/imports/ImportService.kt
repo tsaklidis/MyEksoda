@@ -83,12 +83,16 @@ class ImportService @Inject constructor(
                 else -> ImportSubmission.AlreadyPending(existing.id)
             }
         }
-        if (submission is ImportSubmission.Queued) {
-            if (triedNow) {
-                scheduler.runNow(submission.jobId)
-            } else {
+        when {
+            submission is ImportSubmission.Queued && triedNow -> scheduler.runNow(submission.jobId)
+
+            submission is ImportSubmission.Queued ->
                 scheduler.enqueue(submission.jobId, userInitiated = true)
-            }
+
+            // Still on its first attempt: its queued or running run is kept (KEEP), and one that
+            // was lost is queued again, so scanning the link again never leaves it stuck.
+            submission is ImportSubmission.AlreadyPending ->
+                scheduler.enqueue(submission.jobId, userInitiated = true)
         }
         return submission
     }
